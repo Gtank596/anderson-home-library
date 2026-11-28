@@ -66,7 +66,7 @@ function tonightPicks(records, reader, genre, includeUnknown) {
   return choices.slice(0,3);
 }
 function copyLink(r) {
-  return '<button class="copy-link" data-copy="'+esc(r.id)+'">'+esc(r.data.Title)+' · '+(r.loan?'Out on loan':esc(r.data['Shelf Code'] || 'Shelf unknown'))+'</button>';
+  return '<button class="copy-link" data-copy="'+esc(r.id)+'">'+esc(r.data.Title)+' · '+(r.loan?'Out on loan':esc(r.data['Shelf Code'] || r.data.location || 'Location unrecorded'))+'</button>';
 }
 function drawSeries() {
   const name = $('#series-name').value;

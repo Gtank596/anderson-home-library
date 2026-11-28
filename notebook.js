@@ -4,6 +4,7 @@ function todayForLoan() {
   return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
 }
 function homeShelf(r) {
+  if(r.collectionId)return r.data.location || 'Location unrecorded';
   return [r.data['Shelf Area'],r.data['Shelf Code']].filter(Boolean).join(' · ') || 'Shelf unrecorded';
 }
 function saveLoans(ids,loan) {
@@ -24,7 +25,7 @@ function setupLoan(copy) {
   if (copy.historicalOnly || (copy.deleted && !copy.loan)) return;
   if (copy.loan) {
     region.innerHTML='<h3>Out on loan</h3><p>'+esc(copy.loan.borrower)+' · '+esc(copy.loan.date)+'</p><button id="detail-return">Mark returned</button>';
-    $('#remove-copy').disabled=true;
+    if($('#remove-copy'))$('#remove-copy').disabled=true;
     $('#detail-return').onclick=()=>returnCopy(copy.id,true);
     return;
   }
@@ -41,14 +42,18 @@ function setupLoan(copy) {
 function returnCopy(id,inDetail) {
   if (!saveLoans([id],null)) return;
   const copy=state.records.find(r=>r.id===id);
-  const msg=copy.data['Shelf Code'] || copy.data['Shelf Area'] ? 'Returned. Reshelve at '+homeShelf(copy)+'.' : 'Returned. This copy has no recorded shelf.';
+  const msg=copy.data.location || copy.data['Shelf Code'] || copy.data['Shelf Area'] ? 'Returned. Reshelve at '+homeShelf(copy)+'.' : 'Returned. This copy has no recorded shelf.';
   render();$('#loan-notice').textContent=msg;
   if (inDetail) {detail(id);const p=document.createElement('p');p.setAttribute('role','status');p.textContent=msg;$('#loan-controls').prepend(p);}
 }
 function drawLoans() {
+  const mixed=state.records.some(r=>r.collectionId && !r.deleted);
+  const caption=mixed?'Lend items':'Lend books';
+  const start=$('#loan-start');start.querySelector('span').textContent=caption;start.setAttribute('aria-label',caption);start.title=caption;
+  $('#checkout-heading').textContent=caption;
   const loans=state.records.filter(r=>r.loan && !r.historicalOnly).sort((a,b)=>a.loan.date.localeCompare(b.loan.date));
-  $('#loan-list').innerHTML=loans.map(r=>'<li>'+copyLink(r)+'<p>'+esc(binding(r.data))+' · Lent to '+esc(r.loan.borrower)+' on '+esc(r.loan.date)+'</p><button data-return="'+esc(r.id)+'">Mark returned</button></li>').join('') ||
-    '<li>All books are checked in.</li>';
+  $('#loan-list').innerHTML=loans.map(r=>'<li>'+copyLink(r)+'<p>'+esc(r.collectionId?catalogSchema(r.collectionId).name+' / '+r.id.slice(-8):binding(r.data))+' · Lent to '+esc(r.loan.borrower)+' on '+esc(r.loan.date)+'</p><button data-return="'+esc(r.id)+'">Mark returned</button></li>').join('') ||
+    (mixed?'<li>All items are checked in.</li>':'<li>All books are checked in.</li>');
 }
 $('#loan-list').onclick=e=>{
   const button=e.target.closest('button');
@@ -93,22 +98,23 @@ $('#wish-list').onclick=e=>{
 };
 const checkoutIds=new Set();
 function checkoutLabel(copy) {
+  if(copy.collectionId)return [catalogSchema(copy.collectionId).name,copy.data.Title,homeShelf(copy),copy.id,...Object.values(copy.data)].join(' · ');
   return [copy.data.Title,copy.data.Author,binding(copy.data),homeShelf(copy),copy.data['Edition / Cover']].filter(Boolean).join(' · ');
 }
 function checkoutChoices() {
   const words=bookstoreWords($('#checkout-query').value);
-  const available=active().filter(r=>!r.loan);
+  const available=lendable().filter(r=>!r.loan);
   const matches=available.filter(r=>{
     const text=norm(checkoutLabel(r)+' '+(r.data.ISBN||'')+' '+canonicalISBN(r.data.ISBN));
     return words.every(word=>text.includes(word));
   }).sort((a,b)=>String(a.data.Title).localeCompare(String(b.data.Title),undefined,{numeric:true}));
   $('#checkout-choices').innerHTML=matches.map(r=>'<label class="checkout-choice"><input type="checkbox" value="'+esc(r.id)+'"'+(checkoutIds.has(r.id)?' checked':'')+'><span><strong>'+esc(r.data.Title)+'</strong><small>'+
-    esc([r.data.Author,binding(r.data),homeShelf(r),r.data['Edition / Cover']].filter(Boolean).join(' · '))+'</small></span></label>').join('') || '<p>No available copies match this search.</p>';
+    esc([r.data.Author,r.collectionId?catalogSchema(r.collectionId).name+' / '+r.id.slice(-8):binding(r.data),homeShelf(r),r.data['Edition / Cover']].filter(Boolean).join(' · '))+'</small></span></label>').join('') || '<p>No available copies match this search.</p>';
 }
 function checkoutSummary() {
   const selected=state.records.filter(r=>checkoutIds.has(r.id));
   $('#checkout-selection').textContent=selected.length+' '+(selected.length===1?'copy':'copies')+' selected';
-  $('#checkout-selected').innerHTML=selected.map(r=>'<button type="button" data-remove="'+esc(r.id)+'" aria-label="'+esc('Remove '+checkoutLabel(r))+'">'+esc([r.data.Title,binding(r.data),r.data['Shelf Code']].filter(Boolean).join(' · '))+' ×</button>').join(' ');
+  $('#checkout-selected').innerHTML=selected.map(r=>'<button type="button" data-remove="'+esc(r.id)+'" aria-label="'+esc('Remove '+checkoutLabel(r))+'">'+esc([r.data.Title,r.collectionId?catalogSchema(r.collectionId).name+' / '+r.id.slice(-8):binding(r.data),r.collectionId?r.data.location:r.data['Shelf Code']].filter(Boolean).join(' · '))+' ×</button>').join(' ');
   $('#checkout-save').disabled=!selected.length;
   $('#checkout-save').textContent=selected.length>1?'Save '+selected.length+' loans':'Save loan';
 }
@@ -135,7 +141,7 @@ $('#checkout-form').onsubmit=e=>{
   const count=checkoutIds.size;
   if(!saveLoans(checkoutIds,{borrower,date})){
     $('#checkout-message').textContent='Could not save this checkout. Review the available copies and try again.';
-    const available=new Set(active().filter(r=>!r.loan).map(r=>r.id));
+    const available=new Set(lendable().filter(r=>!r.loan).map(r=>r.id));
     for(const id of checkoutIds)if(!available.has(id))checkoutIds.delete(id);
     checkoutChoices();checkoutSummary();return;
   }

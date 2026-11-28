@@ -64,3 +64,9 @@ After a scan, use **That’s my copy** to choose the physical edition to update,
 Open a copy to find its Pretty Side cubby, add cover, spine or sprayed-edge photos, or recommend it to a named reader. Each reader’s profile shows personal picks and the volume following their latest finished numbered book in a series. Where a confirmed omnibus contains that volume, the link opens the physical omnibus. Personal picks travel with family sync and JSON backups. Photos are stored in IndexedDB on the device and can be downloaded individually from the copy detail.
 
 Open the hosted app online at least once on each device. Once Bookstore mode says **Ready for offline browsing**, the library, wish list and local ISBN matching can be reopened offline. Save unfamiliar ISBNs for later and use **Look up** after reconnecting. Saved ISBNs stay on that device. The service worker caches only the app, styles and baseline catalog under the library URL.
+
+## Collections
+
+Open the picker above the collection search to switch between Books, Puzzles and Movies. Choose **Create collection** for a blank schema or a template. Define text, number, date, photo, checkbox and choice fields. Choose a card title, a cover photo and up to three ordered details. The preview uses a saved copy when available. **Edit collection** lets you rename and hide fields while preserving values under permanent field IDs. Books keeps its specialized catalog, ISBN and reading tools.
+
+Every added item has a distinct copy ID. Check out books and items together under **Out on loan**. Custom definitions and item records travel in JSON backups and private family sync. Update all participating devices before syncing. Photos use the same device-local photo storage as book photos and can be downloaded from the item details. The two supplied puzzle CSVs contain headers only.

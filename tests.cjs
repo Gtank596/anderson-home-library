@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const path=require('node:path');process.chdir(__dirname);
 const nodes=new Map();function el(s){if(!nodes.has(s))nodes.set(s,{value:s==='#sort'?'source':'',innerHTML:'',textContent:'',dataset:{},classList:{toggle(){}},querySelectorAll(){return []},showModal(){this.open=true},close(){this.open=false}});return nodes.get(s)}
 const mem=new Map();const context=vm.createContext({document:{querySelector:el,querySelectorAll:()=>[]},localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)},structuredClone,alert:()=>{},console,crypto:crypto.webcrypto,setTimeout,Blob,URL});
-vm.runInContext(['data.js','handoff.js','handoff-ui.js','app.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n'),context);
+vm.runInContext(['data.js','handoff.js','handoff-ui.js','collections-model.js','app.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n'),context);
 const run=s=>vm.runInContext(s,context);
 assert.equal(run('active().length'),572);assert.equal(run('new Set(state.records.map(r=>r.id)).size'),574);
 assert.equal(run('JSON.stringify(original)'),JSON.stringify(JSON.parse(fs.readFileSync('source/books.json','utf8'))));
@@ -107,3 +107,13 @@ assert.equal(run(`(()=>{
   return html.includes('Volume 7') && html.includes('Omnibus 3');
 })()`),true);
 console.log('PASS: wish ISBN equivalence, found wishes excluded, next readable omnibus.');
+
+const customFixture=run("templateSchema('blank')");
+customFixture.id='set-fixture';
+customFixture.name='Games';
+context.customFixture=customFixture;
+assert.equal(run("validateBackup({...state,collections:[customFixture],records:[{id:'item-test',collectionId:'set-fixture',deleted:false,data:{Title:'Game'}}]}).records[0].data.Title"),'Game');
+assert.throws(()=>run("validateBackup({...state,collections:[],records:[{id:'item-test',collectionId:'set-missing',deleted:false,data:{Title:'Game'}}]})"),/unknown collection/);
+assert.throws(()=>run("validateCatalogs({collections:[{...customFixture,details:['missing']}],records:[]})"),/card layout/);
+assert.equal(run("catalogSchemas([]).map(s=>s.name).join(',')"),'Puzzles,Movies');
+console.log('PASS: collection templates, backup definitions, item references and layout validation.');

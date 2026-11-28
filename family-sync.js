@@ -4,8 +4,8 @@
   const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
   const defaults = new Map(HANDOFF.records.map(r=>[r.id,r]));
   const notice = message => { $('#sync-status').textContent=message; };
-  function snapshot(records, history, wishes=[]) {
-    return {...(wishes.length?{wishes}:{}),version:1,catalogRevision:HANDOFF.revision,records:records.filter(r=>!same(defaults.get(r.id),r)),history};
+  function snapshot(records, history, wishes=[], collections=[]) {
+    return {...(collections.length?{collections}:{}),...(wishes.length?{wishes}:{}),version:1,catalogRevision:HANDOFF.revision,records:records.filter(r=>!same(defaults.get(r.id),r)),history};
   }
   const empty = () => snapshot([],[]);
   function unpack(snapshot) {
@@ -78,11 +78,15 @@
       const baseWishes=byId(state.syncBase?.wishes), localWishes=byId(state.wishes), remoteWishes=byId(remote.wishes);
       const wishes=[...new Set([...localWishes.keys(),...remoteWishes.keys()])].map(id=>mergeValue(baseWishes.get(id),
         localWishes.get(id),remoteWishes.get(id),'Wish '+(localWishes.get(id)?.title||remoteWishes.get(id)?.title||id),resolve)).filter(Boolean);
-      const shared=snapshot(records,history,wishes);
+      const baseSets=byId(state.syncBase?.collections), mySets=byId(state.collections), theirSets=byId(remote.collections);
+      const collections=[...new Set([...mySets.keys(),...theirSets.keys()])].map(id=>
+        mergeValue(baseSets.get(id),mySets.get(id),theirSets.get(id),'Collection '+id,resolve)).filter(Boolean);
+      const shared=snapshot(records,history,wishes,collections);
+      validateCatalogs(shared);
       const content=encode(shared);
       if (content.length>1320000) throw Error('Shared history exceeds the supported file size. Export a backup.');
       const changes=!same(shared,remote);
-      const next={...state,records,history,wishes,syncRepo:s.repo,syncBase:structuredClone(remote)};
+      const next={...state,records,history,wishes,collections,syncRepo:s.repo,syncBase:structuredClone(remote)};
       if (!same(state,next)) {
         if (!commit(next)) throw Error('Browser storage could not save the merged catalog.');
         options(); render();
