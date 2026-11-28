@@ -59,7 +59,7 @@ function drawWishes() {
   const showFound=$('#wish-found').checked;
   const wishes=(state.wishes||[]).filter(w=>showFound || !w.found).sort((a,b)=>Number(a.found)-Number(b.found)||a.title.localeCompare(b.title));
   $('#wish-list').innerHTML=wishes.map(w=>'<li><h3>'+esc(w.title)+(w.found?' · Found':'')+'</h3><p>'+esc([w.author,w.edition||'Any edition',w.isbn].filter(Boolean).join(' · '))+'</p>'+
-    (w.reason?'<p>'+esc(w.reason)+'</p>':'')+'<button data-edit="'+esc(w.id)+'">Edit wish</button> <button data-toggle="'+esc(w.id)+'">'+
+    (w.reason?'<p>'+esc(w.reason)+'</p>':'')+'<button data-edit="'+esc(w.id)+'" aria-label="Edit wish" title="Edit wish" data-icon-button="only"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-edit"></use></svg></button> <button data-toggle="'+esc(w.id)+'">'+
     (w.found?'Look for again':'Mark found')+'</button></li>').join('') || '<li>No books on this list yet.</li>';
 }
 function editWish(id) {

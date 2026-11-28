@@ -60,3 +60,12 @@ dialog { max-height: 90dvh; overscroll-behavior: contain; }
   footer > button, .import-button { width: 100%; margin-right: 0; }
   .import-button input { max-width: 100%; }
 }
+
+@media (max-width:760px) {
+  header nav {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0}
+  header nav button[data-icon-button] {flex-direction:column;gap:.22rem;padding:.3rem 0;min-height:48px;font-size:.7rem;line-height:1.15}
+  header nav button .ui-icon {width:1.2rem;height:1.2rem}
+  .tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tools .search {grid-column:1/-1}
+  .tools button {width:100%}
+}
