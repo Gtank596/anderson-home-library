@@ -117,3 +117,9 @@ assert.throws(()=>run("validateBackup({...state,collections:[],records:[{id:'ite
 assert.throws(()=>run("validateCatalogs({collections:[{...customFixture,details:['missing']}],records:[]})"),/card layout/);
 assert.equal(run("catalogSchemas([]).map(s=>s.name).join(',')"),'Puzzles,Movies');
 console.log('PASS: collection templates, backup definitions, item references and layout validation.');
+const oldMovies=run("templateSchema('movies')");
+oldMovies.fields=oldMovies.fields.filter(f=>!['runtime','watchStatus'].includes(f.id));
+context.oldMovies=oldMovies;
+assert.equal(run("catalogSchemas([oldMovies]).find(s=>s.id==='set-movies').fields.filter(f=>f.id==='runtime').length"),1);
+assert.equal(oldMovies.fields.some(f=>f.id==='runtime'),false);
+console.log('PASS: legacy movie definitions gain activity filters without rewriting saved definitions.');

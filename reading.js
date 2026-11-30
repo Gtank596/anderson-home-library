@@ -86,6 +86,7 @@ function drawPicks() {
     '<li>No matching titles. Try another genre or include unrecorded reading statuses.</li>';
 }
 function updateReadingMenus() {
+  if(typeof activityMenus==='function')activityMenus();
   const records = active();
   const menus = [['#series-name',records.map(r=>r.data.Series)],['#pick-genre',records.flatMap(r=>genresOf(r.data))],
     ['#reader-names',[...records.flatMap(r=>[r.data['Owned By'],...(r.readers||[]).map(n=>n.name)]),...state.history.filter(h=>['create reader','reader pick'].includes(h?.action) && typeof h.reader==='string').map(h=>h.reader)]]];

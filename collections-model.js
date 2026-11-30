@@ -9,14 +9,20 @@ function templateSchema(template) {
   schema.name=puzzle?'Puzzles':'Movies';schema.icon=puzzle?'puzzle':'film';
   schema.fields.push(catalogField('cover',puzzle?'Box photo':'Cover image','photo'));
   if(puzzle) schema.fields.push(catalogField('pieces','Piece count','number'),catalogField('brand','Brand'),catalogField('condition','Condition','choice',['Complete','Missing pieces','Unchecked']),catalogField('completed','Last completed','date'),catalogField('finishedPhoto','Finished photo','photo'),catalogField('missing','Missing pieces'),catalogField('completions','Completion history'));
-  else schema.fields.push(catalogField('year','Release year','number'),catalogField('format','Format','choice',['DVD','Blu-ray','4K','VHS','Other']),catalogField('edition','Edition'),catalogField('watched','Last watched','date'),catalogField('history','Family watch history'));
+  else schema.fields.push(catalogField('year','Release year','number'),catalogField('format','Format','choice',['DVD','Blu-ray','4K','VHS','Other']),catalogField('edition','Edition'),catalogField('runtime','Runtime (minutes)','number'),catalogField('watchStatus','Watch status','choice',['Unwatched','Watched']),catalogField('watched','Last watched','date'),catalogField('history','Family watch history'));
   schema.fields.push(catalogField('location','Storage location'),catalogField('notes','Notes'));
   schema.cover='cover';schema.details=puzzle?['pieces','brand','location']:['year','format','location'];
   return schema;
 }
 const defaultSets=['puzzles','movies'].map(templateSchema);
 function catalogSchemas(overrides) {
-  return [...new Map([...defaultSets,...(overrides||[])].map(s=>[s.id,s])).values()];
+  const sets=new Map(defaultSets.map(s=>[s.id,s]));
+  for(const s of overrides||[]){
+    if(s.id!=='set-movies'){sets.set(s.id,s);continue;}
+    const missing=defaultSets[1].fields.filter(f=>['runtime','watchStatus'].includes(f.id) && !s.fields.some(old=>old.id===f.id));
+    sets.set(s.id,missing.length?{...s,fields:[...s.fields,...missing]}:s);
+  }
+  return [...sets.values()];
 }
 function catalogSchema(id) {return catalogSchemas(state.collections).find(s=>s.id===id);}
 function validateCatalogs(backup) {

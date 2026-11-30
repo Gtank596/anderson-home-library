@@ -4,7 +4,11 @@ function todayForLoan() {
   return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
 }
 function homeShelf(r) {
-  if(r.collectionId)return r.data.location || 'Location unrecorded';
+  if(r.collectionId){
+    if(r.data.location)return r.data.location;
+    const location=catalogSchema(r.collectionId)?.fields.find(f=>!f.hidden && /^(?:storage location|stored at|shelf(?: code)?|cabinet|location)$/i.test(f.label) && r.data[f.id]);
+    return location?String(r.data[location.id]):'Location unrecorded';
+  }
   return [r.data['Shelf Area'],r.data['Shelf Code']].filter(Boolean).join(' · ') || 'Shelf unrecorded';
 }
 function saveLoans(ids,loan) {

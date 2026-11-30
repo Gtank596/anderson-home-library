@@ -70,3 +70,11 @@ Open the hosted app online at least once on each device. Once Bookstore mode say
 Open the picker above the collection search to switch between Books, Puzzles and Movies. Choose **Create collection** for a blank schema or a template. Define text, number, date, photo, checkbox and choice fields. Choose a card title, a cover photo and up to three ordered details. The preview uses a saved copy when available. **Edit collection** lets you rename and hide fields while preserving values under permanent field IDs. Books keeps its specialized catalog, ISBN and reading tools.
 
 Every added item has a distinct copy ID. Check out books and items together under **Out on loan**. Custom definitions and item records travel in JSON backups and private family sync. Update all participating devices before syncing. Photos use the same device-local photo storage as book photos and can be downloaded from the item details. The two supplied puzzle CSVs contain headers only.
+
+## Family search, stack entry and photo backups
+
+Use Search scope → Everything to find available or loaned physical copies across collections. In an add form, expand Keep fields for the next copy, select reusable fields, then Save & add another. Each save creates a separate physical copy and clears titles and photos.
+
+Download family backup creates one JSON file with the catalog and photos stored on this device. Restore family backup previews collection totals, changed records and photo replacements before merging. Older catalog-only backups still import. Photos on another device must first be exported there. Private family sync still carries catalog data only.
+
+In Reading room, What should we do tonight? offers Books or any custom collection. Number fields provide maximums and choice or checkbox fields narrow suggestions. Movie runtime is in minutes. Record Unwatched explicitly for the watch-status filter. Only available items qualify.

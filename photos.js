@@ -38,7 +38,7 @@ async function resizePhoto(file) {
 }
 function showCopyPhotos(id) {
   const panel=$('#copy-photos');
-  panel.innerHTML='<div class="edition-gallery"></div><details><summary>Add an edition photo</summary><form class="photo-form"><label>Photo of<select name="kind">'+photoTypes.map(k=>'<option>'+k+'</option>').join('')+'</select></label><label>Image<input name="image" type="file" accept="image/*" required></label><button>Save photo</button><p class="small">Photos stay on this device, outside family sync and JSON backups. Select a saved photo to download it.</p></form></details><p role="status"></p>';
+  panel.innerHTML='<div class="edition-gallery"></div><details><summary>Add an edition photo</summary><form class="photo-form"><label>Photo of<select name="kind">'+photoTypes.map(k=>'<option>'+k+'</option>').join('')+'</select></label><label>Image<input name="image" type="file" accept="image/*" required></label><button>Save photo</button><p class="small">Family backups include photos saved on this device. Select a photo to download it individually.</p></form></details><p role="status"></p>';
   const form=panel.querySelector('form'), status=panel.querySelector('[role=status]');
   function gallery() {
     panel.querySelector('.edition-gallery').innerHTML=photoTypes.map(type=>{

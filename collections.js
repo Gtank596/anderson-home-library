@@ -33,10 +33,11 @@ function renderCollections() {
   $('#collection-options').innerHTML=sets.map(s=>'<button type="button" data-set="'+esc(s.id)+'"'+(s.id===selectedSet?' aria-current="true"':'')+'>'+collectionGlyph(s.icon)+' '+esc(s.name)+'</button>').join('')+
     '<button type="button" data-create>'+collectionGlyph('plus')+' Create collection</button>'+
     (schema?'<button type="button" data-configure>'+collectionGlyph('edit')+' Edit collection</button>':'');
-  if(!custom)return;
+  if(!custom){if(typeof drawGlobalSearch==='function')drawGlobalSearch(false);return;}
   $('#custom-search-label').textContent='Search '+schema.name;
   const noun=selectedSet==='set-puzzles'?'puzzle':selectedSet==='set-movies'?'movie':'item';
   $('#custom-add').innerHTML=collectionGlyph('plus')+' Add '+noun;
+  if(typeof drawGlobalSearch==='function')drawGlobalSearch(true);if($('#search-scope').value==='all')return;
   const words=bookstoreWords($('#custom-search').value);
   const visible=schema.fields.filter(f=>!f.hidden && f.type!=='photo');
   const rows=lendable().filter(r=>r.collectionId===selectedSet && words.every(w=>
@@ -166,12 +167,13 @@ async function saveItemPhoto(file) {
   });
   photoUrls.set(key,URL.createObjectURL(blob));return key;
 }
-function openItemEditor(schema,record=null) {
+function openItemEditor(schema,record=null,prefill={},continuing=false) {
   const form=$('#custom-item-form'), dialog=$('#custom-editor'), save=form.querySelector('button[type=submit]');
   const visible=schema.fields.filter(f=>!f.hidden);
   $('#item-heading').textContent=(record?'Edit item':'Add item')+' · '+schema.name;
-  $('#item-fields').innerHTML=visible.map(f=>'<label>'+esc(f.label)+itemInput(f,record?.data||{})+'</label>').join('');
-  $('#item-message').textContent='';dialog.showModal();
+  $('#item-fields').innerHTML=visible.map(f=>'<label>'+esc(f.label)+itemInput(f,record?.data||prefill)+'</label>').join('');
+  if(!continuing)setupStack('item',visible.filter(f=>f.id!==schema.title),!!record);
+  $('#item-message').textContent=continuing?'Copy saved. Ready for the next item.':'';if(!dialog.open)dialog.showModal();
   form.onsubmit=async e=>{
     e.preventDefault();if(save.disabled)return;
     const values={};
@@ -191,7 +193,7 @@ function openItemEditor(schema,record=null) {
       if(!copy){copy={id:'item-'+crypto.randomUUID(),collectionId:schema.id,deleted:false,data:{}};next.records.push(copy);}
       Object.assign(copy.data,values);
       next.history.push({id:copy.id,action:record?'edit item':'add item',at:new Date().toISOString()});
-      if(commit(next)){dialog.close();render();detail(copy.id);}
+      if(commit(next)){render();if(!record && e.submitter?.id==='item-another'){openItemEditor(schema,null,stackValues('item',values),true);form.elements.namedItem('Title').focus();}else{dialog.close();detail(copy.id);}}
     } catch(error){$('#item-message').textContent='Could not save item. '+error.message;}
     finally{save.disabled=false;cancel.disabled=false;dialog.removeEventListener('cancel',blockEscape);}
   };
