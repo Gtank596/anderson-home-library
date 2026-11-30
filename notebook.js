@@ -27,6 +27,11 @@ function saveLoans(ids,loan) {
 function setupLoan(copy) {
   const region=$('#loan-controls');
   if (copy.historicalOnly || (copy.deleted && !copy.loan)) return;
+  const location=homeShelf(copy);
+  if(!['Location unrecorded','Shelf unrecorded'].includes(location)){
+    const check=document.createElement('button');check.type='button';check.textContent='Check this shelf · '+location;
+    check.onclick=()=>{$('#detail').close();shelfInventory(location);};region.after(check);
+  }
   if (copy.loan) {
     region.innerHTML='<h3>Out on loan</h3><p>'+esc(copy.loan.borrower)+' · '+esc(copy.loan.date)+'</p><button id="detail-return">Mark returned</button>';
     if($('#remove-copy'))$('#remove-copy').disabled=true;
@@ -56,12 +61,13 @@ function drawLoans() {
   const start=$('#loan-start');start.querySelector('span').textContent=caption;start.setAttribute('aria-label',caption);start.title=caption;
   $('#checkout-heading').textContent=caption;
   const loans=state.records.filter(r=>r.loan && !r.historicalOnly).sort((a,b)=>a.loan.date.localeCompare(b.loan.date));
-  $('#loan-list').innerHTML=loans.map(r=>'<li>'+copyLink(r)+'<p>'+esc(r.collectionId?catalogSchema(r.collectionId).name+' / '+r.id.slice(-8):binding(r.data))+' · Lent to '+esc(r.loan.borrower)+' on '+esc(r.loan.date)+'</p><button data-return="'+esc(r.id)+'">Mark returned</button></li>').join('') ||
+  $('#loan-list').innerHTML=loans.map(r=>'<li>'+copyLink(r)+'<p>'+esc(r.collectionId?catalogSchema(r.collectionId).name+' / '+r.id.slice(-8):binding(r.data))+' · Lent to <button class="copy-link" data-borrower="'+esc(r.loan.borrower)+'">'+esc(r.loan.borrower)+'</button> on '+esc(r.loan.date)+'</p><button data-return="'+esc(r.id)+'">Mark returned</button></li>').join('') ||
     (mixed?'<li>All items are checked in.</li>':'<li>All books are checked in.</li>');
 }
 $('#loan-list').onclick=e=>{
   const button=e.target.closest('button');
-  if (button?.dataset.return) returnCopy(button.dataset.return,false);
+  if (button?.dataset.borrower) borrowerView(button.dataset.borrower);
+  else if (button?.dataset.return) returnCopy(button.dataset.return,false);
   else if (button?.dataset.copy) detail(button.dataset.copy);
 };
 function drawWishes() {

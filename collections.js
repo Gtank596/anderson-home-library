@@ -32,6 +32,7 @@ function renderCollections() {
   const sets=[{id:'books',icon:'collection',name:'Books'},...catalogSchemas(state.collections)];
   $('#collection-options').innerHTML=sets.map(s=>'<button type="button" data-set="'+esc(s.id)+'"'+(s.id===selectedSet?' aria-current="true"':'')+'>'+collectionGlyph(s.icon)+' '+esc(s.name)+'</button>').join('')+
     '<button type="button" data-create>'+collectionGlyph('plus')+' Create collection</button>'+
+    '<button data-inventory>'+collectionGlyph('shelves')+' Shelf inventory</button><button data-csv>'+collectionGlyph('plus')+' Import CSV</button>'+(schema?'<button data-retail>'+collectionGlyph('scan')+' Barcode lookup</button>':'')+
     (schema?'<button type="button" data-configure>'+collectionGlyph('edit')+' Edit collection</button>':'');
   if(!custom){if(typeof drawGlobalSearch==='function')drawGlobalSearch(false);return;}
   $('#custom-search-label').textContent='Search '+schema.name;
@@ -50,7 +51,10 @@ function renderCollections() {
 }
 $('#collection-options').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.set)chooseCollection(b.dataset.set);
+  if(b.hasAttribute('data-inventory'))shelfInventory();
+  else if(b.hasAttribute('data-csv'))importCollectionCSV(catalogSchema(selectedSet));
+  else if(b.hasAttribute('data-retail'))retailScanner(catalogSchema(selectedSet));
+  else if(b.dataset.set)chooseCollection(b.dataset.set);
   else {$('#collection-menu').open=false;openBuilder(b.hasAttribute('data-configure')?catalogSchema(selectedSet):null);}
 };
 $('#custom-search').oninput=renderCollections;
@@ -167,7 +171,7 @@ async function saveItemPhoto(file) {
   });
   photoUrls.set(key,URL.createObjectURL(blob));return key;
 }
-function openItemEditor(schema,record=null,prefill={},continuing=false) {
+function openItemEditor(schema,record=null,prefill={},continuing=false,barcode=null) {
   const form=$('#custom-item-form'), dialog=$('#custom-editor'), save=form.querySelector('button[type=submit]');
   const visible=schema.fields.filter(f=>!f.hidden);
   $('#item-heading').textContent=(record?'Edit item':'Add item')+' · '+schema.name;
@@ -191,7 +195,7 @@ function openItemEditor(schema,record=null,prefill={},continuing=false) {
       let copy=record?next.records.find(r=>r.id===record.id):null;
       if(record&&!copy)throw Error('This copy could not be found.');
       if(!copy){copy={id:'item-'+crypto.randomUUID(),collectionId:schema.id,deleted:false,data:{}};next.records.push(copy);}
-      Object.assign(copy.data,values);
+      Object.assign(copy.data,values);if(barcode)copy.barcode=barcode;
       next.history.push({id:copy.id,action:record?'edit item':'add item',at:new Date().toISOString()});
       if(commit(next)){render();if(!record && e.submitter?.id==='item-another'){openItemEditor(schema,null,stackValues('item',values),true);form.elements.namedItem('Title').focus();}else{dialog.close();detail(copy.id);}}
     } catch(error){$('#item-message').textContent='Could not save item. '+error.message;}
@@ -208,5 +212,5 @@ function showItemDetail(copy) {
   };
   $('#detail-body').innerHTML='<p class="eyebrow">'+collectionGlyph(schema.icon)+' '+esc(schema.name)+' · '+esc(copy.id.slice(-8))+'</p><h2>'+esc(fieldDisplay(schema.fields.find(f=>f.id===schema.title),copy.data[schema.title])||copy.data.Title)+'</h2><dl>'+visible.map(row).join('')+'</dl><div id="loan-controls"></div><button id="edit-item">'+collectionGlyph('edit')+' Edit item</button>';
   $('#edit-item').onclick=()=>{$('#detail').close();openItemEditor(schema,copy);};
-  setupLoan(copy);if(!$('#detail').open)$('#detail').showModal();
+  setupLoan(copy);activityLog(copy);if(!$('#detail').open)$('#detail').showModal();
 }

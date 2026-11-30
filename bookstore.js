@@ -114,7 +114,7 @@ const invertBits=s=>s.replace(/[01]/g,c=>c==='0'?'1':'0');
 const eanRight=eanLeft.map(invertBits);
 const eanEven=eanRight.map(s=>[...s].reverse().join(''));
 const parityCodes=['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
-function readEanBits(bits) {
+function readEanBits(bits,validate=canonicalISBN) {
   if (!bits.startsWith('101') || bits.slice(45,50)!=='01010' || !bits.endsWith('101')) return '';
   let left='',right='',parity='';
   for (let i=0;i<6;i++) {
@@ -125,9 +125,9 @@ function readEanBits(bits) {
     if (digit<0 || rightDigit<0) return '';
     left+=digit;right+=rightDigit;
   }
-  return canonicalISBN(String(parityCodes.indexOf(parity))+left+right);
+  return validate(String(parityCodes.indexOf(parity))+left+right);
 }
-function readBarcodeLine(pixels) {
+function readBarcodeLine(pixels,validate=canonicalISBN) {
   let min=255,max=0;
   for (const v of pixels) {min=Math.min(min,v);max=Math.max(max,v);}
   if (max-min<40) return '';
@@ -143,7 +143,7 @@ function readBarcodeLine(pixels) {
     if (pitch<1 || Math.abs(edges[i+1]-edges[i]-pitch)>pitch*.65) continue;
     let bits='';
     for (let j=0;j<95;j++) bits+=pixels[Math.floor(edges[i]+(j+.5)*pitch)]<threshold?'1':'0';
-    const isbn=readEanBits(bits)||readEanBits([...bits].reverse().join(''));
+    const isbn=readEanBits(bits,validate)||readEanBits([...bits].reverse().join(''),validate);
     if (isbn) return isbn;
   }
   return '';
