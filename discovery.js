@@ -6,7 +6,7 @@ function scannedEdition(copies) {
     Author:owned?.Author || $('#store-author').value.trim(),Format:owned?.Format || filledEdition?.binding || ''};
 }
 function wishedTitles(edition) {
-  return (state.wishes||[]).filter(w=>!w.found && (
+  return (state.wishes||[]).filter(w=>!w.found && !w.collectionId && (
     (edition.ISBN && canonicalISBN(w.isbn)===edition.ISBN) ||
     (edition.Title && (wordMatch(w.title,edition.Title)||wordMatch(edition.Title,w.title)))
   ));

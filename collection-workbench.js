@@ -42,7 +42,7 @@ function inventoryLocationKey(r) {
 }
 function shelfInventory(initial='') {
   const copies=lendable(),locations=[...new Set(copies.map(homeShelf))].filter(s=>!['Location unrecorded','Shelf unrecorded'].includes(s)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
-  openWorkbench('Shelf inventory','<label>Shelf or cabinet<select id="inv-place">'+locations.map(s=>optionTag(s,s,initial)).join('')+'</select></label><div id="inv-rows"></div>');
+  openWorkbench('Shelf inventory','<label>Shelf or cabinet<select id="inv-place">'+locations.map(s=>optionTag(s,s,initial)).join('')+'</select></label><button id="shelf-labels">Print QR labels</button><div id="inv-rows"></div>');
   const place=$('#inv-place'),rows=$('#inv-rows');
   function draw() {
     const location=place.value,expected=lendable().filter(r=>homeShelf(r)===location);
@@ -67,32 +67,37 @@ function shelfInventory(initial='') {
       if(commit(next)){render();draw();for(const box of rows.querySelectorAll('#inventory-check input'))if(checked.includes(box.value)||box.value===id)box.checked=true;}
     };
   }
-  place.onchange=draw;draw();
+  $('#shelf-labels').onclick=()=>printShelfLabels(place.value);place.onchange=draw;draw();
 }
 function retailCode(value) {
   let code=String(value||'').trim();if(!/^\d{12,13}$/.test(code))return '';
   code=code.padStart(13,'0');return [...code].reduce((n,c,i)=>n+Number(c)*(i%2?3:1),0)%10?'':code;
 }
 function retailScanner(schema) {
-  openWorkbench('Barcode lookup · '+schema.name,'<form id="retail-search"><label>UPC or EAN<input name="code" required inputmode="numeric"></label><button>Look up</button> <button type="button" id="retail-camera">Scan barcode</button></form><video id="retail-video" muted playsinline hidden style="max-width:100%"></video><div id="retail-result" aria-live="polite"></div>');
+  openWorkbench('Shopping check · '+schema.name,'<form id="retail-search"><label>UPC or EAN<input name="code" inputmode="numeric"></label><label>Product title (optional)<input name="title" placeholder="Check another edition by title"></label><button>Look up</button> <button type="button" id="retail-camera">Scan barcode</button></form><video id="retail-video" muted playsinline hidden style="max-width:100%"></video><div id="retail-result" aria-live="polite"></div>');
   const form=$('#retail-search'),result=$('#retail-result'),video=$('#retail-video');
   let sequence=0,stream=null,frame=null;
   function stop(){stream?.getTracks().forEach(t=>t.stop());stream=null;cancelAnimationFrame(frame);video.srcObject=null;video.hidden=true;}
   workDialog.addEventListener('close',()=>{sequence++;stop();},{once:true});
   form.onsubmit=async e=>{
     e.preventDefault();stop();const job=++sequence,code=retailCode(form.elements.code.value);
-    if(!code){result.textContent='Enter a valid 12-digit UPC or 13-digit EAN.';return;}
-    const matches=lendable().filter(r=>retailCode(r.barcode)===code);
-    let title='',message='';
-    if(!matches.length){
+    const typed=form.elements.title.value.trim();if(!code&&(form.elements.code.value.trim()||!typed)){result.textContent='Enter a valid UPC, EAN or product title.';return;}
+    const matches=lendable().filter(r=>code&&retailCode(r.barcode)===code);
+    let title=typed||matches[0]?.data.Title||'',message='';
+    if(code&&!matches.length&&!title){
       result.textContent='Looking up product…';
       try {const res=await fetch('https://api.upcitemdb.com/prod/trial/lookup?upc='+code,{signal:AbortSignal.timeout(7000)});if(!res.ok)throw Error();const product=(await res.json()).items?.find(p=>[p.ean,p.upc].some(v=>retailCode(v)===code));title=product?.title||'';message=title?'Product found · '+title:'No matching product found.';}
       catch{message='Online lookup unavailable.';}
     }
     if(sequence!==job||!workDialog.open)return;
-    result.innerHTML='<p>'+esc(message||'Matching copies in your library')+'</p>'+matches.map(r=>'<button data-retail-copy="'+esc(r.id)+'">'+esc(copyCaption(r))+'</button>').join('')+
-      '<p><a target="_blank" rel="noopener" href="https://www.upcitemdb.com/upc/'+code+'">View online listing</a></p><button id="retail-new">Add a copy</button><label>Attach barcode to an existing copy<select id="retail-existing"><option value="">Choose a copy</option>'+lendable().filter(r=>r.collectionId===schema.id&&!r.barcode).map(r=>optionTag(r.id,copyCaption(r),'')).join('')+'</select></label><button id="retail-link">Save barcode</button>';
+    result.innerHTML=shopMatches(schema,code,title,matches)+(message?'<p>'+esc(message)+'</p>':'')+matches.map(r=>'<button data-retail-copy="'+esc(r.id)+'">'+esc(copyCaption(r))+'</button>').join('')+
+      (code?'<p><a target="_blank" rel="noopener" href="https://www.upcitemdb.com/upc/'+code+'">View online listing</a></p>':'')+'<button id="retail-new">Add a copy</button><label>Attach barcode to an existing copy<select id="retail-existing"><option value="">Choose a copy</option>'+lendable().filter(r=>r.collectionId===schema.id&&!r.barcode).map(r=>optionTag(r.id,copyCaption(r),'')).join('')+'</select></label><button id="retail-link">Save barcode</button>';
     result.onclick=e=>{const id=e.target.closest('[data-retail-copy]')?.dataset.retailCopy;if(id){workDialog.close();detail(id);}};
+    $('#retail-link').disabled=!code;
+    const wish=$('#shopping-wish');if(wish)wish.onclick=()=>{
+      const next=structuredClone(state);next.wishes=mergeImportedWishes(next.wishes,[{id:crypto.randomUUID(),title,barcode:code,collectionId:schema.id,author:'',isbn:'',reason:'',edition:'',found:false}]);
+      if(commit(next)){render();form.elements.title.value=title;form.requestSubmit();}
+    };
     $('#retail-new').onclick=()=>{workDialog.close();openItemEditor(schema,null,{Title:title||matches[0]?.data.Title||''},false,code);};
     $('#retail-link').onclick=()=>{const id=$('#retail-existing').value;if(!id)return;const next=structuredClone(state);next.records.find(r=>r.id===id).barcode=code;if(commit(next)){workDialog.close();render();detail(id);}};
   };
@@ -107,7 +112,7 @@ function retailScanner(schema) {
         if(video.readyState>=2&&video.videoWidth){canvas.width=video.videoWidth;canvas.height=1;
           for(const ratio of [.5,.4,.6]){ctx.drawImage(video,0,Math.floor(video.videoHeight*ratio),canvas.width,1,0,0,canvas.width,1);
             const rgba=ctx.getImageData(0,0,canvas.width,1).data,line=Uint8Array.from({length:canvas.width},(_,i)=>rgba[i*4+1]);const code=readBarcodeLine(line,retailCode);
-            if(code){form.elements.code.value=code;form.requestSubmit();return;}}}
+            if(code){form.elements.code.value=code;form.elements.title.value='';form.requestSubmit();return;}}}
         frame=requestAnimationFrame(tick);};tick();
     }catch{if(job===sequence){stop();result.textContent='Camera unavailable. Type the barcode to look it up.';}}
   };

@@ -75,7 +75,7 @@ function pickActivity() {
     if(seen.has(key))continue;
     seen.add(key);picked.push(r);
   }
-  $('#activity-picks').innerHTML=picked.map(r=>'<li><button class="copy-link" data-copy="'+esc(r.id)+'">'+esc(r.data.Title)+' · '+esc(homeShelf(r))+'</button><p>'+schema.details.map(id=>{
+  $('#activity-picks').innerHTML=picked.map(r=>'<li><button class="copy-link" data-copy="'+esc(r.id)+'">'+esc(r.data.Title)+' · '+esc(homeShelf(r))+'</button>'+puzzleWarning(r)+'<p>'+schema.details.map(id=>{
     const f=schema.fields.find(f=>f.id===id);const value=f && fieldDisplay(f,r.data[id]);return value?esc(f.label)+' · '+esc(value):'';
   }).filter(Boolean).join(' / ')+'</p></li>').join('')||'<li>No available items match. Try a different filter.</li>';
 }

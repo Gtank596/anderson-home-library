@@ -32,7 +32,7 @@ function renderCollections() {
   const sets=[{id:'books',icon:'collection',name:'Books'},...catalogSchemas(state.collections)];
   $('#collection-options').innerHTML=sets.map(s=>'<button type="button" data-set="'+esc(s.id)+'"'+(s.id===selectedSet?' aria-current="true"':'')+'>'+collectionGlyph(s.icon)+' '+esc(s.name)+'</button>').join('')+
     '<button type="button" data-create>'+collectionGlyph('plus')+' Create collection</button>'+
-    '<button data-move-stack>'+collectionGlyph('shelves')+' Move a stack</button><button data-scan-stack>'+collectionGlyph('scan')+' Scan a stack</button><button data-inventory>'+collectionGlyph('shelves')+' Shelf inventory</button><button data-csv>'+collectionGlyph('plus')+' Import CSV</button>'+(schema?'<button data-retail>'+collectionGlyph('scan')+' Barcode lookup</button>':'')+
+    '<button data-move-stack>'+collectionGlyph('shelves')+' Move a stack</button><button data-scan-stack>'+collectionGlyph('scan')+' Scan a stack</button><button data-inventory>'+collectionGlyph('shelves')+' Shelf inventory</button><button data-csv>'+collectionGlyph('plus')+' Import CSV</button>'+(schema?'<button data-retail>'+collectionGlyph('scan')+' Shopping check / barcode lookup</button>':'')+
     (schema?'<button type="button" data-configure>'+collectionGlyph('edit')+' Edit collection</button>':'');
   if(!custom){if(typeof drawGlobalSearch==='function')drawGlobalSearch(false);return;}
   $('#custom-search-label').textContent='Search '+schema.name;
@@ -214,5 +214,5 @@ function showItemDetail(copy) {
   };
   $('#detail-body').innerHTML='<p class="eyebrow">'+collectionGlyph(schema.icon)+' '+esc(schema.name)+' · '+esc(copy.id.slice(-8))+'</p><h2>'+esc(fieldDisplay(schema.fields.find(f=>f.id===schema.title),copy.data[schema.title])||copy.data.Title)+'</h2><dl>'+visible.map(row).join('')+'</dl><div id="loan-controls"></div><button id="edit-item">'+collectionGlyph('edit')+' Edit item</button>';
   $('#edit-item').onclick=()=>{$('#detail').close();openItemEditor(schema,copy);};
-  setupLoan(copy);activityLog(copy);if(!$('#detail').open)$('#detail').showModal();
+  setupLoan(copy);activityLog(copy);puzzleCondition(copy);if(!$('#detail').open)$('#detail').showModal();
 }

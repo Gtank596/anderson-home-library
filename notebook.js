@@ -73,9 +73,9 @@ $('#loan-list').onclick=e=>{
 function drawWishes() {
   const showFound=$('#wish-found').checked;
   const wishes=(state.wishes||[]).filter(w=>showFound || !w.found).sort((a,b)=>Number(a.found)-Number(b.found)||a.title.localeCompare(b.title));
-  $('#wish-list').innerHTML=wishes.map(w=>'<li><h3>'+esc(w.title)+(w.found?' · Found':'')+'</h3><p>'+esc([w.author,w.edition||'Any edition',w.isbn].filter(Boolean).join(' · '))+'</p>'+
+  $('#wish-list').innerHTML=wishes.map(w=>'<li><h3>'+esc(w.title)+(w.found?' · Found':'')+'</h3><p>'+esc([w.collectionId?catalogSchema(w.collectionId)?.name:'',w.author,w.edition||'Any edition',w.isbn].filter(Boolean).join(' · '))+'</p>'+
     (w.reason?'<p>'+esc(w.reason)+'</p>':'')+'<button data-edit="'+esc(w.id)+'" aria-label="Edit wish" title="Edit wish" data-icon-button="only"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-edit"></use></svg></button> <button data-toggle="'+esc(w.id)+'">'+
-    (w.found?'Look for again':'Mark found')+'</button></li>').join('') || '<li>No books on this list yet.</li>';
+    (w.found?'Look for again':'Mark found')+'</button></li>').join('') || '<li>No wishes on this list yet.</li>';
 }
 function editWish(id) {
   const item=(state.wishes||[]).find(w=>w.id===id), form=$('#wish-form');
@@ -90,7 +90,7 @@ function editWish(id) {
     fields.isbn=canonicalISBN(fields.isbn);
     if (!fields.title) {form.elements.title.focus();return;}
     const next=structuredClone(state);
-    const wish={...fields,id:item?.id || crypto.randomUUID(),found:item?.found || false};
+    const wish={...item,...fields,id:item?.id || crypto.randomUUID(),found:item?.found || false};
     next.wishes=mergeImportedWishes(next.wishes,[wish]);
     if (commit(next)) {$('#wish-dialog').close();render();}
   };
