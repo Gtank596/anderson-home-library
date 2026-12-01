@@ -8,31 +8,31 @@
       content="The Anderson home library: a searchable catalog of physical books, shelves, and preserved catalog history."
     />
     <title>Anderson Home Library</title>
-    <link rel="stylesheet" href="style.css?v=home1" />
-    <link rel="stylesheet" href="mobile.css?v=home1" />
-    <script src="data.js?v=home1" defer></script>
-    <link rel="stylesheet" href="handoff.css?v=home1" />
-    <script src="handoff.js?v=home1" defer></script>
-    <script src="handoff-ui.js?v=home1" defer></script>
-    <script src="collections-model.js?v=home1" defer></script>
-    <script src="app.js?v=home1" defer></script>
-    <script src="mobile.js?v=home1" defer></script>
-    <script defer src="reading.js?v=home1"></script>
-    <script defer src="family-sync.js?v=home1"></script>
-    <script defer src="bookstore.js?v=home1"></script>
-    <script defer src="notebook.js?v=home1"></script>
-    <script defer src="discovery.js?v=home1"></script>
-    <script defer src="photos.js?v=home1"></script>
-    <script defer src="offline.js?v=home1"></script>
-    <script defer src="collections.js?v=home1"></script>
-    <script defer src="family-tools.js?v=home1"></script>
-    <script defer src="archive.js?v=home1"></script>
-    <script defer src="collection-workbench.js?v=home1"></script>
-    <script defer src="collection-csv.js?v=home1"></script>
-    <script defer src="stacks.js?v=home1"></script>
-    <script defer src="qr-label-code.js?v=home1"></script>
-    <script defer src="family-shelves.js?v=home1"></script>
-    <script defer src="navigation.js?v=home1"></script>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="mobile.css" />
+    <script src="data.js" defer></script>
+    <link rel="stylesheet" href="handoff.css" />
+    <script src="handoff.js" defer></script>
+    <script src="handoff-ui.js" defer></script>
+    <script src="collections-model.js" defer></script>
+    <script src="app.js" defer></script>
+    <script src="mobile.js" defer></script>
+    <script defer src="reading.js"></script>
+    <script defer src="family-sync.js"></script>
+    <script defer src="bookstore.js"></script>
+    <script defer src="notebook.js"></script>
+    <script defer src="discovery.js"></script>
+    <script defer src="photos.js"></script>
+    <script defer src="offline.js"></script>
+    <script defer src="collections.js"></script>
+    <script defer src="family-tools.js"></script>
+    <script defer src="archive.js"></script>
+    <script defer src="collection-workbench.js"></script>
+    <script defer src="collection-csv.js"></script>
+    <script defer src="stacks.js"></script>
+    <script defer src="qr-label-code.js"></script>
+    <script defer src="family-shelves.js"></script>
+    <script defer src="navigation.js"></script>
   </head>
   <body>
     <svg class="icon-definitions" width="0" height="0" aria-hidden="true" focusable="false">
@@ -662,6 +662,28 @@
       <button type="button" class="close" aria-label="Close">×</button>
       <h2 id="work-heading"></h2>
       <div id="work-body"></div>
+    </dialog>
+    <dialog id="sync-conflict" aria-labelledby="conflict-heading">
+      <h2 id="conflict-heading">Both devices changed this</h2>
+      <p id="conflict-count" class="small"></p>
+      <p id="conflict-label"></p>
+      <div class="conflict-sides">
+        <section>
+          <h3>This device</h3>
+          <div id="conflict-mine"></div>
+          <button type="button" value="local">Keep this device&rsquo;s version</button>
+        </section>
+        <section>
+          <h3>Shared</h3>
+          <div id="conflict-theirs"></div>
+          <button type="button" value="shared">Keep the shared version</button>
+        </section>
+      </div>
+      <button type="button" value="">Decide later</button>
+      <p class="small">
+        Deciding later changes nothing. Both versions stay as they are until you choose Sync now
+        again.
+      </p>
     </dialog>
     <dialog id="detail">
       <button

@@ -1,4 +1,48 @@
 'use strict';
+// handoff.js holds only what the November 21 handoff changed (HANDOFF_OVERLAY).
+// The full records, and the field-by-field list of changes, are rebuilt here
+// from the original catalog in data.js. reconciliation.json is the same result
+// written out in full, and tests.cjs checks the two are identical.
+const HANDOFF = (() => {
+  const { revision, rows, historicalOnly, added, ...rest } = HANDOFF_OVERLAY;
+  const records = [],
+    changes = [];
+  for (const book of LIBRARY_DATA.books) {
+    const row = book._source_row,
+      id = 'source-row-' + row;
+    // Changed fields keep their place; fields the handoff introduced follow in its order.
+    const data = { ...book, ...rows[row] };
+    records.push({
+      id,
+      data,
+      deleted: false,
+      ...(historicalOnly.includes(row) ? { historicalOnly: true } : {}),
+    });
+    for (const [field, value] of Object.entries(data)) {
+      const before = book[field] ?? null;
+      if (value !== before)
+        changes.push({
+          'Copy ID': id,
+          Title: data.Title,
+          Field: field,
+          Before: before,
+          After: value,
+          Evidence: '2026-11-21 full handoff',
+        });
+    }
+  }
+  return {
+    revision,
+    records: [...records, ...added],
+    placements: rest.placements,
+    changes,
+    review: rest.review,
+    ownerDetails: rest.ownerDetails,
+    displayNotes: rest.displayNotes,
+    directOwnerConfirmation: rest.directOwnerConfirmation,
+    identityGroups: rest.identityGroups,
+  };
+})();
 function migrateHandoff(saved) {
   if (saved.catalogRevision === HANDOFF.revision) return saved;
   const next = structuredClone(saved);

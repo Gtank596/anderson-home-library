@@ -93,6 +93,42 @@
       raw += String.fromCharCode(...bytes.subarray(i, i + 16000));
     return btoa(raw);
   }
+  // How one side of a conflict is shown: plain words for a single value, a list for a record.
+  function conflictValue(value) {
+    if (value === undefined) return '<em>Not there</em>';
+    if (value === null || value === '') return '<em>Empty</em>';
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (typeof value !== 'object') return esc(value);
+    if (Array.isArray(value))
+      return value.length
+        ? '<ul>' + value.map((item) => '<li>' + conflictValue(item) + '</li>').join('') + '</ul>'
+        : '<em>Empty</em>';
+    return (
+      '<dl>' +
+      Object.entries(value)
+        .map(([key, item]) => '<dt>' + esc(key) + '</dt><dd>' + conflictValue(item) + '</dd>')
+        .join('') +
+      '</dl>'
+    );
+  }
+  // Shows both versions of one conflicting value. Resolves to 'local', 'shared',
+  // or '' when the reader closes the dialog to decide later.
+  function askConflict({ label, mine, theirs }, number, total) {
+    const dialog = $('#sync-conflict');
+    $('#conflict-count').textContent = total > 1 ? 'Change ' + number + ' of ' + total : '';
+    $('#conflict-label').textContent = label;
+    $('#conflict-mine').innerHTML = conflictValue(mine);
+    $('#conflict-theirs').innerHTML = conflictValue(theirs);
+    return new Promise((done) => {
+      dialog.returnValue = '';
+      dialog.onclose = () => done(dialog.returnValue);
+      dialog.onclick = (e) => {
+        const button = e.target.closest('button[value]');
+        if (button) dialog.close(button.value);
+      };
+      dialog.showModal();
+    });
+  }
   async function sync(manual = false) {
     if (!session || busy || storageError || document.querySelector('dialog[open]')) return;
     busy = true;
@@ -128,32 +164,6 @@
       const base = unpack(state.syncBase || empty()),
         incoming = unpack(remote);
       const local = new Map(state.records.map((r) => [r.id, r]));
-      const resolve = (label, mine, theirs) => {
-        if (!manual) throw Error('Two devices changed ' + label + '. Choose Sync now to review.');
-        const choice = prompt(
-          'Both devices changed ' +
-            label +
-            '\n\nThis device: ' +
-            JSON.stringify(mine) +
-            '\n\nShared: ' +
-            JSON.stringify(theirs) +
-            '\n\nType local or shared. Cancel keeps both copies pending.',
-        );
-        if (choice === 'local') return mine;
-        if (choice === 'shared') return theirs;
-        throw Error('Conflict review paused. Both versions are preserved.');
-      };
-      const records = [...new Set([...local.keys(), ...incoming.keys()])]
-        .map((id) =>
-          mergeValue(
-            base.get(id),
-            local.get(id),
-            incoming.get(id),
-            (local.get(id)?.data.Title || id) + ' (' + id + ')',
-            resolve,
-          ),
-        )
-        .filter(Boolean);
       const history = [
         ...new Map(
           [...remote.history, ...state.history].map((h) => [JSON.stringify(h), h]),
@@ -163,31 +173,64 @@
       const baseWishes = byId(state.syncBase?.wishes),
         localWishes = byId(state.wishes),
         remoteWishes = byId(remote.wishes);
-      const wishes = [...new Set([...localWishes.keys(), ...remoteWishes.keys()])]
-        .map((id) =>
-          mergeValue(
-            baseWishes.get(id),
-            localWishes.get(id),
-            remoteWishes.get(id),
-            'Wish ' + (localWishes.get(id)?.title || remoteWishes.get(id)?.title || id),
-            resolve,
-          ),
-        )
-        .filter(Boolean);
       const baseSets = byId(state.syncBase?.collections),
         mySets = byId(state.collections),
         theirSets = byId(remote.collections);
-      const collections = [...new Set([...mySets.keys(), ...theirSets.keys()])]
-        .map((id) =>
-          mergeValue(
-            baseSets.get(id),
-            mySets.get(id),
-            theirSets.get(id),
-            'Collection ' + id,
-            resolve,
-          ),
-        )
-        .filter(Boolean);
+      // Merges this device's catalog with the shared one. `resolve` is asked about every
+      // value that both sides changed since the last sync, always in the same order.
+      const merge = (resolve) => {
+        const records = [...new Set([...local.keys(), ...incoming.keys()])]
+          .map((id) =>
+            mergeValue(
+              base.get(id),
+              local.get(id),
+              incoming.get(id),
+              (local.get(id)?.data.Title || id) + ' (' + id + ')',
+              resolve,
+            ),
+          )
+          .filter(Boolean);
+        const wishes = [...new Set([...localWishes.keys(), ...remoteWishes.keys()])]
+          .map((id) =>
+            mergeValue(
+              baseWishes.get(id),
+              localWishes.get(id),
+              remoteWishes.get(id),
+              'Wish ' + (localWishes.get(id)?.title || remoteWishes.get(id)?.title || id),
+              resolve,
+            ),
+          )
+          .filter(Boolean);
+        const collections = [...new Set([...mySets.keys(), ...theirSets.keys()])]
+          .map((id) =>
+            mergeValue(
+              baseSets.get(id),
+              mySets.get(id),
+              theirSets.get(id),
+              'Collection ' + id,
+              resolve,
+            ),
+          )
+          .filter(Boolean);
+        return { records, wishes, collections };
+      };
+      // First pass: find what both sides changed, deciding nothing.
+      const conflicts = [];
+      merge((label, mine, theirs) => {
+        conflicts.push({ label, mine, theirs });
+        return mine;
+      });
+      if (conflicts.length && !manual)
+        throw Error('Two devices changed ' + conflicts[0].label + '. Choose Sync now to review.');
+      const decisions = [];
+      for (const [i, conflict] of conflicts.entries()) {
+        const choice = await askConflict(conflict, i + 1, conflicts.length);
+        if (!choice) throw Error('Conflict review paused. Both versions are preserved.');
+        decisions.push(choice === 'local' ? conflict.mine : conflict.theirs);
+      }
+      // Second pass: the same conflicts come up in the same order, now with an answer each.
+      let answered = 0;
+      const { records, wishes, collections } = merge(() => decisions[answered++]);
       const shared = snapshot(records, history, wishes, collections);
       validateCatalogs(shared);
       const content = encode(shared);

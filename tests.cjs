@@ -90,6 +90,13 @@ for (const [name, hash] of Object.entries(
     name,
   );
 }
+// handoff.js stores only what differs from the original catalog. The records and the
+// list of changes rebuilt from it must equal the full reconciliation, key order included.
+assert.equal(
+  run('JSON.stringify(HANDOFF)'),
+  JSON.stringify(JSON.parse(fs.readFileSync('reconciliation.json', 'utf8'))),
+);
+assert.equal(run('HANDOFF.changes.length'), 1400);
 assert.equal(run('HANDOFF.placements.length'), 139);
 assert.equal(run("HANDOFF.placements.filter(p=>p.position==='P18').length"), 7);
 assert.equal(run("active().filter(r=>r.data['Shelf Code']==='P18').length"), 7);
