@@ -22,7 +22,7 @@ function saveLoans(ids,loan) {
     next.history.push({id:copy.id,action:loan?'lend':'return',at,before:copy.loan||null,after:loan});
     copy.loan=loan;
   }
-  return commit(next);
+  return commit(next,loan?undefined:'return of '+copies.length+' '+(copies.length===1?'copy':'copies'));
 }
 function setupLoan(copy) {
   const region=$('#loan-controls');

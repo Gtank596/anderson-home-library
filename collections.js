@@ -32,7 +32,7 @@ function renderCollections() {
   const sets=[{id:'books',icon:'collection',name:'Books'},...catalogSchemas(state.collections)];
   $('#collection-options').innerHTML=sets.map(s=>'<button type="button" data-set="'+esc(s.id)+'"'+(s.id===selectedSet?' aria-current="true"':'')+'>'+collectionGlyph(s.icon)+' '+esc(s.name)+'</button>').join('')+
     '<button type="button" data-create>'+collectionGlyph('plus')+' Create collection</button>'+
-    '<button data-inventory>'+collectionGlyph('shelves')+' Shelf inventory</button><button data-csv>'+collectionGlyph('plus')+' Import CSV</button>'+(schema?'<button data-retail>'+collectionGlyph('scan')+' Barcode lookup</button>':'')+
+    '<button data-move-stack>'+collectionGlyph('shelves')+' Move a stack</button><button data-scan-stack>'+collectionGlyph('scan')+' Scan a stack</button><button data-inventory>'+collectionGlyph('shelves')+' Shelf inventory</button><button data-csv>'+collectionGlyph('plus')+' Import CSV</button>'+(schema?'<button data-retail>'+collectionGlyph('scan')+' Barcode lookup</button>':'')+
     (schema?'<button type="button" data-configure>'+collectionGlyph('edit')+' Edit collection</button>':'');
   if(!custom){if(typeof drawGlobalSearch==='function')drawGlobalSearch(false);return;}
   $('#custom-search-label').textContent='Search '+schema.name;
@@ -51,7 +51,9 @@ function renderCollections() {
 }
 $('#collection-options').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-inventory'))shelfInventory();
+  if(b.hasAttribute('data-move-stack'))moveStack();
+  else if(b.hasAttribute('data-scan-stack'))batchScan(catalogSchema(selectedSet));
+  else if(b.hasAttribute('data-inventory'))shelfInventory();
   else if(b.hasAttribute('data-csv'))importCollectionCSV(catalogSchema(selectedSet));
   else if(b.hasAttribute('data-retail'))retailScanner(catalogSchema(selectedSet));
   else if(b.dataset.set)chooseCollection(b.dataset.set);

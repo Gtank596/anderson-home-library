@@ -52,5 +52,5 @@ function importCollectionCSV(schema) {
   save.onclick=()=>{if(!batch.length||save.disabled)return;const next=structuredClone(state),at=new Date().toISOString();
     for(const data of batch){const r={id:(schema?'item-':'copy-')+crypto.randomUUID(),data,deleted:false};if(schema)r.collectionId=schema.id;
       next.records.push(r);next.history.push({id:r.id,at,action:'CSV import'});}
-    if(commit(next)){workDialog.close();options();render();}};
+    if(commit(next,'import of '+batch.length+' copies into '+(schema?.name||'Books'))){workDialog.close();options();render();}};
 }

@@ -98,3 +98,5 @@ header nav button .ui-icon {width:1.1rem;height:1.1rem}
 #activity-filters input,#activity-filters select{width:100%}
 
 #work-body label,#activity-entry label{display:block;margin:.65rem 0}#work-body label input:not([type=checkbox]),#work-body select,#activity-entry input,#activity-entry textarea{display:block;max-width:100%}#work-body button{margin:.2rem}#csv-drop{padding:1rem;border:1px dashed currentColor}#csv-preview{display:grid;gap:.5rem}
+
+.stack-choices{max-height:38vh;overflow:auto}#undo-change{position:sticky;top:0;z-index:3;padding:.4rem;background:var(--paper,#fff)}#stack-review fieldset{margin:.7rem 0}
