@@ -1,218 +1,570 @@
 'use strict';
-let selectedSet='books', draftSet=null, originalSet=null;
-try {selectedSet=localStorage.getItem(KEY+'-collection') || 'books';} catch {}
-const collectionGlyph=name=>'<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-'+esc(name)+'"></use></svg>';
-const optionTag=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
+let selectedSet = 'books',
+  draftSet = null,
+  originalSet = null;
+try {
+  selectedSet = localStorage.getItem(KEY + '-collection') || 'books';
+} catch {}
+const collectionGlyph = (name) =>
+  '<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-' +
+  esc(name) +
+  '"></use></svg>';
+const optionTag = (value, label, selected) =>
+  '<option value="' +
+  esc(value) +
+  '"' +
+  (value === selected ? ' selected' : '') +
+  '>' +
+  esc(label) +
+  '</option>';
 function chooseCollection(id) {
-  selectedSet=id;
-  try {localStorage.setItem(KEY+'-collection',id);} catch {}
-  $('#collection-menu').open=false;$('#custom-search').value='';render();
+  selectedSet = id;
+  try {
+    localStorage.setItem(KEY + '-collection', id);
+  } catch {}
+  $('#collection-menu').open = false;
+  $('#custom-search').value = '';
+  render();
 }
-function customCard(s,data,preview=false) {
-  const visible=s.fields.filter(f=>!f.hidden), title=visible.find(f=>f.id===s.title);
-  const display=f=>fieldDisplay(f,data[f.id]);
-  const image=s.cover && photoUrls.get(data[s.cover]);
-  const picture=image?'<img class="set-cover" src="'+image+'" alt="">':
-    (preview && s.cover?'<div class="cover-placeholder">'+collectionGlyph('photo')+' '+esc(visible.find(f=>f.id===s.cover)?.label||'Photo')+'</div>':'');
-  return picture+'<div class="set-card-body">'+collectionGlyph(s.icon)+'<h3>'+esc((title&&display(title))||data.Title||'Untitled')+'</h3>'+
-    s.details.map(id=>visible.find(f=>f.id===id)).filter(Boolean).map(f=>{
-      const value=display(f);return value?'<p><span>'+esc(f.label)+'</span> '+esc(value)+'</p>':'';
-    }).join('')+'</div>';
+function customCard(s, data, preview = false) {
+  const visible = s.fields.filter((f) => !f.hidden),
+    title = visible.find((f) => f.id === s.title);
+  const display = (f) => fieldDisplay(f, data[f.id]);
+  const image = s.cover && photoUrls.get(data[s.cover]);
+  const picture = image
+    ? '<img class="set-cover" src="' + image + '" alt="">'
+    : preview && s.cover
+      ? '<div class="cover-placeholder">' +
+        collectionGlyph('photo') +
+        ' ' +
+        esc(visible.find((f) => f.id === s.cover)?.label || 'Photo') +
+        '</div>'
+      : '';
+  return (
+    picture +
+    '<div class="set-card-body">' +
+    collectionGlyph(s.icon) +
+    '<h3>' +
+    esc((title && display(title)) || data.Title || 'Untitled') +
+    '</h3>' +
+    s.details
+      .map((id) => visible.find((f) => f.id === id))
+      .filter(Boolean)
+      .map((f) => {
+        const value = display(f);
+        return value ? '<p><span>' + esc(f.label) + '</span> ' + esc(value) + '</p>' : '';
+      })
+      .join('') +
+    '</div>'
+  );
 }
 function renderCollections() {
-  const schema=catalogSchema(selectedSet);
-  if(!schema)selectedSet='books';
-  const custom=view==='catalog' && !!schema;
-  $('#collection-switch').hidden=view!=='catalog';
-  $('#custom-library').hidden=!custom;
-  $('.intro').hidden=view!=='catalog'||custom;
-  const bookView=(view==='catalog'&&!custom)||view==='pretty';
-  $('.tools').hidden=!bookView;$('#catalog').hidden=!bookView;
-  $('#current-collection').innerHTML=collectionGlyph(schema?.icon||'collection')+' '+esc(schema?.name||'Books')+' '+collectionGlyph('down');
-  const sets=[{id:'books',icon:'collection',name:'Books'},...catalogSchemas(state.collections)];
-  $('#collection-options').innerHTML=sets.map(s=>'<button type="button" data-set="'+esc(s.id)+'"'+(s.id===selectedSet?' aria-current="true"':'')+'>'+collectionGlyph(s.icon)+' '+esc(s.name)+'</button>').join('')+
-    '<button type="button" data-create>'+collectionGlyph('plus')+' Create collection</button>'+
-    '<button data-move-stack>'+collectionGlyph('shelves')+' Move a stack</button><button data-scan-stack>'+collectionGlyph('scan')+' Scan a stack</button><button data-inventory>'+collectionGlyph('shelves')+' Shelf inventory</button><button data-csv>'+collectionGlyph('plus')+' Import CSV</button>'+(schema?'<button data-retail>'+collectionGlyph('scan')+' Shopping check / barcode lookup</button>':'')+
-    (schema?'<button type="button" data-configure>'+collectionGlyph('edit')+' Edit collection</button>':'');
-  if(!custom){if(typeof drawGlobalSearch==='function')drawGlobalSearch(false);return;}
-  $('#custom-search-label').textContent='Search '+schema.name;
-  const noun=selectedSet==='set-puzzles'?'puzzle':selectedSet==='set-movies'?'movie':'item';
-  $('#custom-add').innerHTML=collectionGlyph('plus')+' Add '+noun;
-  if(typeof drawGlobalSearch==='function')drawGlobalSearch(true);if($('#search-scope').value==='all')return;
-  const words=bookstoreWords($('#custom-search').value);
-  const visible=schema.fields.filter(f=>!f.hidden && f.type!=='photo');
-  const rows=lendable().filter(r=>r.collectionId===selectedSet && words.every(w=>
-    visible.some(f=>norm(fieldDisplay(f,r.data[f.id])).includes(w)))).sort((a,b)=>String(a.data[schema.title]??a.data.Title).localeCompare(String(b.data[schema.title]??b.data.Title),undefined,{numeric:true}));
-  $('#custom-count').textContent=rows.length+' physical '+(rows.length===1?'copy':'copies');
-  const totals=new Map();
-  for(const r of rows)totals.set(r.data.Title,(totals.get(r.data.Title)||0)+1);
-  $('#custom-cards').innerHTML=rows.map(r=>'<button type="button" class="set-card" data-item="'+esc(r.id)+'">'+customCard(schema,r.data)+(totals.get(r.data.Title)>1?'<small class="copy-code">Copy '+esc(r.id.slice(-8))+'</small>':'')+(r.loan?'<span class="tag">Out on loan</span>':'')+'</button>').join('') ||
-    '<p>'+($('#custom-search').value?'No matching copies.':'Add the first item to this collection.')+'</p>';
+  const schema = catalogSchema(selectedSet);
+  if (!schema) selectedSet = 'books';
+  const custom = view === 'catalog' && !!schema;
+  $('#collection-switch').hidden = view !== 'catalog';
+  $('#custom-library').hidden = !custom;
+  $('.intro').hidden = view !== 'catalog' || custom;
+  const bookView = (view === 'catalog' && !custom) || view === 'pretty';
+  $('.tools').hidden = !bookView;
+  $('#catalog').hidden = !bookView;
+  $('#current-collection').innerHTML =
+    collectionGlyph(schema?.icon || 'collection') +
+    ' ' +
+    esc(schema?.name || 'Books') +
+    ' ' +
+    collectionGlyph('down');
+  const sets = [
+    { id: 'books', icon: 'collection', name: 'Books' },
+    ...catalogSchemas(state.collections),
+  ];
+  $('#collection-options').innerHTML =
+    sets
+      .map(
+        (s) =>
+          '<button type="button" data-set="' +
+          esc(s.id) +
+          '"' +
+          (s.id === selectedSet ? ' aria-current="true"' : '') +
+          '>' +
+          collectionGlyph(s.icon) +
+          ' ' +
+          esc(s.name) +
+          '</button>',
+      )
+      .join('') +
+    '<button type="button" data-create>' +
+    collectionGlyph('plus') +
+    ' Create collection</button>' +
+    '<button data-move-stack>' +
+    collectionGlyph('shelves') +
+    ' Move a stack</button><button data-scan-stack>' +
+    collectionGlyph('scan') +
+    ' Scan a stack</button><button data-inventory>' +
+    collectionGlyph('shelves') +
+    ' Shelf inventory</button><button data-csv>' +
+    collectionGlyph('plus') +
+    ' Import CSV</button>' +
+    (schema
+      ? '<button data-retail>' +
+        collectionGlyph('scan') +
+        ' Shopping check / barcode lookup</button>'
+      : '') +
+    (schema
+      ? '<button type="button" data-configure>' +
+        collectionGlyph('edit') +
+        ' Edit collection</button>'
+      : '');
+  if (!custom) {
+    if (typeof drawGlobalSearch === 'function') drawGlobalSearch(false);
+    return;
+  }
+  $('#custom-search-label').textContent = 'Search ' + schema.name;
+  const noun =
+    selectedSet === 'set-puzzles' ? 'puzzle' : selectedSet === 'set-movies' ? 'movie' : 'item';
+  $('#custom-add').innerHTML = collectionGlyph('plus') + ' Add ' + noun;
+  if (typeof drawGlobalSearch === 'function') drawGlobalSearch(true);
+  if ($('#search-scope').value === 'all') return;
+  const words = bookstoreWords($('#custom-search').value);
+  const visible = schema.fields.filter((f) => !f.hidden && f.type !== 'photo');
+  const rows = lendable()
+    .filter(
+      (r) =>
+        r.collectionId === selectedSet &&
+        words.every((w) => visible.some((f) => norm(fieldDisplay(f, r.data[f.id])).includes(w))),
+    )
+    .sort((a, b) =>
+      String(a.data[schema.title] ?? a.data.Title).localeCompare(
+        String(b.data[schema.title] ?? b.data.Title),
+        undefined,
+        { numeric: true },
+      ),
+    );
+  $('#custom-count').textContent =
+    rows.length + ' physical ' + (rows.length === 1 ? 'copy' : 'copies');
+  const totals = new Map();
+  for (const r of rows) totals.set(r.data.Title, (totals.get(r.data.Title) || 0) + 1);
+  $('#custom-cards').innerHTML =
+    rows
+      .map(
+        (r) =>
+          '<button type="button" class="set-card" data-item="' +
+          esc(r.id) +
+          '">' +
+          customCard(schema, r.data) +
+          (totals.get(r.data.Title) > 1
+            ? '<small class="copy-code">Copy ' + esc(r.id.slice(-8)) + '</small>'
+            : '') +
+          (r.loan ? '<span class="tag">Out on loan</span>' : '') +
+          '</button>',
+      )
+      .join('') ||
+    '<p>' +
+      ($('#custom-search').value
+        ? 'No matching copies.'
+        : 'Add the first item to this collection.') +
+      '</p>';
 }
-$('#collection-options').onclick=e=>{
-  const b=e.target.closest('button');if(!b)return;
-  if(b.hasAttribute('data-move-stack'))moveStack();
-  else if(b.hasAttribute('data-scan-stack'))batchScan(catalogSchema(selectedSet));
-  else if(b.hasAttribute('data-inventory'))shelfInventory();
-  else if(b.hasAttribute('data-csv'))importCollectionCSV(catalogSchema(selectedSet));
-  else if(b.hasAttribute('data-retail'))retailScanner(catalogSchema(selectedSet));
-  else if(b.dataset.set)chooseCollection(b.dataset.set);
-  else {$('#collection-menu').open=false;openBuilder(b.hasAttribute('data-configure')?catalogSchema(selectedSet):null);}
+$('#collection-options').onclick = (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.hasAttribute('data-move-stack')) moveStack();
+  else if (b.hasAttribute('data-scan-stack')) batchScan(catalogSchema(selectedSet));
+  else if (b.hasAttribute('data-inventory')) shelfInventory();
+  else if (b.hasAttribute('data-csv')) importCollectionCSV(catalogSchema(selectedSet));
+  else if (b.hasAttribute('data-retail')) retailScanner(catalogSchema(selectedSet));
+  else if (b.dataset.set) chooseCollection(b.dataset.set);
+  else {
+    $('#collection-menu').open = false;
+    openBuilder(b.hasAttribute('data-configure') ? catalogSchema(selectedSet) : null);
+  }
 };
-$('#custom-search').oninput=renderCollections;
-$('#custom-add').onclick=()=>openItemEditor(catalogSchema(selectedSet));
-$('#custom-cards').onclick=e=>{const b=e.target.closest('[data-item]');if(b)detail(b.dataset.item);};
+$('#custom-search').oninput = renderCollections;
+$('#custom-add').onclick = () => openItemEditor(catalogSchema(selectedSet));
+$('#custom-cards').onclick = (e) => {
+  const b = e.target.closest('[data-item]');
+  if (b) detail(b.dataset.item);
+};
 function openBuilder(schema) {
-  originalSet=schema;draftSet=schema?structuredClone(schema):templateSchema('blank');
-  $('#builder-heading').textContent=schema?'Edit collection':'Create collection';
-  $('#template-row').hidden=!!schema;$('#builder-template').value='blank';$('#builder-message').textContent='';
-  drawBuilder();$('#collection-builder').showModal();$('#builder-name').focus();
+  originalSet = schema;
+  draftSet = schema ? structuredClone(schema) : templateSchema('blank');
+  $('#builder-heading').textContent = schema ? 'Edit collection' : 'Create collection';
+  $('#template-row').hidden = !!schema;
+  $('#builder-template').value = 'blank';
+  $('#builder-message').textContent = '';
+  drawBuilder();
+  $('#collection-builder').showModal();
+  $('#builder-name').focus();
 }
 function drawBuilder() {
-  $('#builder-name').value=draftSet.name;
-  $('#builder-icon').innerHTML=Object.entries(collectionIcons).map(([k,v])=>optionTag(k,v,draftSet.icon)).join('');
-  $('#builder-fields').innerHTML=draftSet.fields.map(f=>{
-    const locked=originalSet?.fields.some(old=>old.id===f.id)||f.id==='Title';
-    return '<div class="field-config" data-field="'+esc(f.id)+'"><label>Field name<input data-prop="label" required maxlength="80" value="'+esc(f.label)+'"></label>'+
-      '<label>Type<select data-prop="type"'+(locked?' disabled':'')+'>'+fieldTypes.map(t=>optionTag(t,t[0].toUpperCase()+t.slice(1),f.type)).join('')+'</select></label>'+
-      (f.id==='Title'?'':'<label class="hide-field"><input data-prop="hidden" type="checkbox"'+(f.hidden?' checked':'')+'> Hide field</label>')+
-      (!locked?'<button type="button" data-drop title="Remove unsaved field" aria-label="Remove unsaved field">'+collectionGlyph('close')+'</button>':'')+
-      '<label class="choice-config"'+(f.type==='choice'?'':' hidden')+'>Choices (one per line)<textarea data-prop="choices">'+esc(f.choices.join('\n'))+'</textarea></label></div>';
-  }).join('');
+  $('#builder-name').value = draftSet.name;
+  $('#builder-icon').innerHTML = Object.entries(collectionIcons)
+    .map(([k, v]) => optionTag(k, v, draftSet.icon))
+    .join('');
+  $('#builder-fields').innerHTML = draftSet.fields
+    .map((f) => {
+      const locked = originalSet?.fields.some((old) => old.id === f.id) || f.id === 'Title';
+      return (
+        '<div class="field-config" data-field="' +
+        esc(f.id) +
+        '"><label>Field name<input data-prop="label" required maxlength="80" value="' +
+        esc(f.label) +
+        '"></label>' +
+        '<label>Type<select data-prop="type"' +
+        (locked ? ' disabled' : '') +
+        '>' +
+        fieldTypes.map((t) => optionTag(t, t[0].toUpperCase() + t.slice(1), f.type)).join('') +
+        '</select></label>' +
+        (f.id === 'Title'
+          ? ''
+          : '<label class="hide-field"><input data-prop="hidden" type="checkbox"' +
+            (f.hidden ? ' checked' : '') +
+            '> Hide field</label>') +
+        (!locked
+          ? '<button type="button" data-drop title="Remove unsaved field" aria-label="Remove unsaved field">' +
+            collectionGlyph('close') +
+            '</button>'
+          : '') +
+        '<label class="choice-config"' +
+        (f.type === 'choice' ? '' : ' hidden') +
+        '>Choices (one per line)<textarea data-prop="choices">' +
+        esc(f.choices.join('\n')) +
+        '</textarea></label></div>'
+      );
+    })
+    .join('');
   drawLayout();
 }
 function drawLayout() {
-  const visible=draftSet.fields.filter(f=>!f.hidden), plain=visible.filter(f=>f.type!=='photo'), images=visible.filter(f=>f.type==='photo');
-  if(!plain.some(f=>f.id===draftSet.title))draftSet.title='Title';
-  if(!images.some(f=>f.id===draftSet.cover))draftSet.cover='';
-  const slots=draftSet.details;
-  for(let i=0;i<slots.length;i++)if(!plain.some(f=>f.id===slots[i])||slots[i]===draftSet.title)slots[i]='';
-  function select(key,label,choices,value,none=true) {
-    return '<label>'+label+'<select data-slot="'+key+'">'+(none?optionTag('','None',value):'')+choices.map(f=>optionTag(f.id,f.label||'New field',value)).join('')+'</select></label>';
+  const visible = draftSet.fields.filter((f) => !f.hidden),
+    plain = visible.filter((f) => f.type !== 'photo'),
+    images = visible.filter((f) => f.type === 'photo');
+  if (!plain.some((f) => f.id === draftSet.title)) draftSet.title = 'Title';
+  if (!images.some((f) => f.id === draftSet.cover)) draftSet.cover = '';
+  const slots = draftSet.details;
+  for (let i = 0; i < slots.length; i++)
+    if (!plain.some((f) => f.id === slots[i]) || slots[i] === draftSet.title) slots[i] = '';
+  function select(key, label, choices, value, none = true) {
+    return (
+      '<label>' +
+      label +
+      '<select data-slot="' +
+      key +
+      '">' +
+      (none ? optionTag('', 'None', value) : '') +
+      choices.map((f) => optionTag(f.id, f.label || 'New field', value)).join('') +
+      '</select></label>'
+    );
   }
-  $('#layout-selects').innerHTML=select('title','Card title',plain,draftSet.title,false)+select('cover','Cover image',images,draftSet.cover)+
-    [0,1,2].map(i=>select(i,'Detail '+(i+1),plain.filter(f=>f.id!==draftSet.title),slots[i]||'')).join('');
-  const example=lendable().find(r=>originalSet && r.collectionId===originalSet.id);
-  const data={...example?.data};
-  for(const f of visible)if(data[f.id]===undefined) {
-    if(f.id==='Title')data.Title=draftSet.icon==='puzzle'?'Winter Village':draftSet.icon==='film'?'Movie title':'Item title';
-    else data[f.id]=({number:1000,checkbox:true,date:'2026-11-28',choice:f.choices[0]||'Choice',photo:''})[f.type]??(f.id==='location'?'Cabinet 2':'Sample '+(f.label||'text').toLowerCase());
-  }
-  $('#builder-preview').innerHTML='<div class="set-card">'+customCard(draftSet,data,true)+'</div>';
+  $('#layout-selects').innerHTML =
+    select('title', 'Card title', plain, draftSet.title, false) +
+    select('cover', 'Cover image', images, draftSet.cover) +
+    [0, 1, 2]
+      .map((i) =>
+        select(
+          i,
+          'Detail ' + (i + 1),
+          plain.filter((f) => f.id !== draftSet.title),
+          slots[i] || '',
+        ),
+      )
+      .join('');
+  const example = lendable().find((r) => originalSet && r.collectionId === originalSet.id);
+  const data = { ...example?.data };
+  for (const f of visible)
+    if (data[f.id] === undefined) {
+      if (f.id === 'Title')
+        data.Title =
+          draftSet.icon === 'puzzle'
+            ? 'Winter Village'
+            : draftSet.icon === 'film'
+              ? 'Movie title'
+              : 'Item title';
+      else
+        data[f.id] =
+          {
+            number: 1000,
+            checkbox: true,
+            date: '2026-11-28',
+            choice: f.choices[0] || 'Choice',
+            photo: '',
+          }[f.type] ??
+          (f.id === 'location' ? 'Cabinet 2' : 'Sample ' + (f.label || 'text').toLowerCase());
+    }
+  $('#builder-preview').innerHTML =
+    '<div class="set-card">' + customCard(draftSet, data, true) + '</div>';
 }
-$('#builder-template').onchange=e=>{
-  const name=$('#builder-name').value.trim();
-  draftSet=templateSchema(e.target.value);
-  if(name && !['Puzzles','Movies'].includes(name))draftSet.name=name;
+$('#builder-template').onchange = (e) => {
+  const name = $('#builder-name').value.trim();
+  draftSet = templateSchema(e.target.value);
+  if (name && !['Puzzles', 'Movies'].includes(name)) draftSet.name = name;
   drawBuilder();
 };
-$('#builder-icon').onchange=e=>{draftSet.icon=e.target.value;drawLayout();};
-$('#builder-name').oninput=e=>{draftSet.name=e.target.value;};
-$('#field-add').onclick=()=>{
-  draftSet.fields.push(catalogField('f-'+crypto.randomUUID(),'','text'));drawBuilder();
+$('#builder-icon').onchange = (e) => {
+  draftSet.icon = e.target.value;
+  drawLayout();
+};
+$('#builder-name').oninput = (e) => {
+  draftSet.name = e.target.value;
+};
+$('#field-add').onclick = () => {
+  draftSet.fields.push(catalogField('f-' + crypto.randomUUID(), '', 'text'));
+  drawBuilder();
   $('#builder-fields').lastElementChild.querySelector('input').focus();
 };
-$('#builder-fields').onclick=e=>{
-  const button=e.target.closest('[data-drop]');if(!button)return;
-  const id=button.closest('[data-field]').dataset.field;
-  draftSet.fields=draftSet.fields.filter(f=>f.id!==id);drawBuilder();
+$('#builder-fields').onclick = (e) => {
+  const button = e.target.closest('[data-drop]');
+  if (!button) return;
+  const id = button.closest('[data-field]').dataset.field;
+  draftSet.fields = draftSet.fields.filter((f) => f.id !== id);
+  drawBuilder();
 };
-$('#builder-fields').oninput=e=>{
-  const key=e.target.dataset.prop;if(!key)return;
-  const row=e.target.closest('[data-field]'), f=draftSet.fields.find(f=>f.id===row.dataset.field);
-  if(key==='choices')f.choices=[...new Set(e.target.value.split('\n').map(x=>x.trim()).filter(Boolean))];
-  else if(key==='hidden')f.hidden=e.target.checked;
-  else f[key]=e.target.value;
-  row.querySelector('.choice-config').hidden=f.type!=='choice';drawLayout();
+$('#builder-fields').oninput = (e) => {
+  const key = e.target.dataset.prop;
+  if (!key) return;
+  const row = e.target.closest('[data-field]'),
+    f = draftSet.fields.find((f) => f.id === row.dataset.field);
+  if (key === 'choices')
+    f.choices = [
+      ...new Set(
+        e.target.value
+          .split('\n')
+          .map((x) => x.trim())
+          .filter(Boolean),
+      ),
+    ];
+  else if (key === 'hidden') f.hidden = e.target.checked;
+  else f[key] = e.target.value;
+  row.querySelector('.choice-config').hidden = f.type !== 'choice';
+  drawLayout();
 };
-$('#layout-selects').onchange=e=>{
-  const slot=e.target.dataset.slot;
-  if(slot==='title'||slot==='cover')draftSet[slot]=e.target.value;
+$('#layout-selects').onchange = (e) => {
+  const slot = e.target.dataset.slot;
+  if (slot === 'title' || slot === 'cover') draftSet[slot] = e.target.value;
   else {
-    const index=Number(slot),previous=draftSet.details[index]||'', other=draftSet.details.indexOf(e.target.value);
-    if(e.target.value && other>=0 && other!==index)draftSet.details[other]=previous;
-    draftSet.details[index]=e.target.value;
+    const index = Number(slot),
+      previous = draftSet.details[index] || '',
+      other = draftSet.details.indexOf(e.target.value);
+    if (e.target.value && other >= 0 && other !== index) draftSet.details[other] = previous;
+    draftSet.details[index] = e.target.value;
   }
   drawLayout();
 };
-$('#builder-form').onsubmit=e=>{
+$('#builder-form').onsubmit = (e) => {
   e.preventDefault();
-  const s=structuredClone(draftSet), msg=$('#builder-message');
-  s.name=s.name.trim();
-  const taken=catalogSchemas(state.collections).some(x=>x.id!==originalSet?.id && norm(x.name.trim())===norm(s.name));
-  if(!s.name || norm(s.name)==='books'||taken){msg.textContent='Choose a distinct collection name.';return;}
-  for(const f of s.fields) {
-    f.label=f.label.trim();
-    if(!f.label || (!f.hidden && f.type==='choice' && !f.choices.length)){msg.textContent='Name every field and give each visible choice field at least one option.';return;}
+  const s = structuredClone(draftSet),
+    msg = $('#builder-message');
+  s.name = s.name.trim();
+  const taken = catalogSchemas(state.collections).some(
+    (x) => x.id !== originalSet?.id && norm(x.name.trim()) === norm(s.name),
+  );
+  if (!s.name || norm(s.name) === 'books' || taken) {
+    msg.textContent = 'Choose a distinct collection name.';
+    return;
   }
-  s.details=s.details.filter(Boolean);
-  if(!originalSet)s.id='set-'+crypto.randomUUID();
-  const next=structuredClone(state);next.collections=mergeImportedWishes(next.collections,[s]);
-  try {validateCatalogs(next);}catch(error){msg.textContent=error.message;return;}
-  if(commit(next)){$('#collection-builder').close();chooseCollection(s.id);}
+  for (const f of s.fields) {
+    f.label = f.label.trim();
+    if (!f.label || (!f.hidden && f.type === 'choice' && !f.choices.length)) {
+      msg.textContent = 'Name every field and give each visible choice field at least one option.';
+      return;
+    }
+  }
+  s.details = s.details.filter(Boolean);
+  if (!originalSet) s.id = 'set-' + crypto.randomUUID();
+  const next = structuredClone(state);
+  next.collections = mergeImportedWishes(next.collections, [s]);
+  try {
+    validateCatalogs(next);
+  } catch (error) {
+    msg.textContent = error.message;
+    return;
+  }
+  if (commit(next)) {
+    $('#collection-builder').close();
+    chooseCollection(s.id);
+  }
 };
-function itemInput(f,data) {
-  const val=data[f.id], name='name="'+esc(f.id)+'"';
-  const required=f.id==='Title'?' required':'';
-  if(f.type==='choice'){
-    const options=[...new Set([...f.choices,...(val?[String(val)]:[])])];
-    return '<select '+name+'>'+optionTag('','Unrecorded',val)+options.map(v=>optionTag(v,v,val)).join('')+'</select>';
+function itemInput(f, data) {
+  const val = data[f.id],
+    name = 'name="' + esc(f.id) + '"';
+  const required = f.id === 'Title' ? ' required' : '';
+  if (f.type === 'choice') {
+    const options = [...new Set([...f.choices, ...(val ? [String(val)] : [])])];
+    return (
+      '<select ' +
+      name +
+      '>' +
+      optionTag('', 'Unrecorded', val) +
+      options.map((v) => optionTag(v, v, val)).join('') +
+      '</select>'
+    );
   }
-  if(f.type==='checkbox')return '<input type="checkbox" '+name+(val===true?' checked':'')+'>';
-  if(f.type==='photo')return (photoUrls.has(val)?'<img class="item-photo" src="'+photoUrls.get(val)+'" alt="Current photo">':'')+
-    '<input type="file" accept="image/*" '+name+'><small>Photo saved on this device.</small>';
-  return '<input '+name+' type="'+f.type+'"'+(f.type==='number'?' step="any"':'')+' value="'+esc(val??'')+'"'+required+'>';
+  if (f.type === 'checkbox')
+    return '<input type="checkbox" ' + name + (val === true ? ' checked' : '') + '>';
+  if (f.type === 'photo')
+    return (
+      (photoUrls.has(val)
+        ? '<img class="item-photo" src="' + photoUrls.get(val) + '" alt="Current photo">'
+        : '') +
+      '<input type="file" accept="image/*" ' +
+      name +
+      '><small>Photo saved on this device.</small>'
+    );
+  return (
+    '<input ' +
+    name +
+    ' type="' +
+    f.type +
+    '"' +
+    (f.type === 'number' ? ' step="any"' : '') +
+    ' value="' +
+    esc(val ?? '') +
+    '"' +
+    required +
+    '>'
+  );
 }
 async function saveItemPhoto(file) {
-  const db=await photoReady;
-  if(!db)throw Error('Photo storage is unavailable on this device.');
-  const key='item-photo/'+crypto.randomUUID(),blob=await resizePhoto(file);
-  await new Promise((resolve,reject)=>{
-    const tx=db.transaction('photos','readwrite');tx.objectStore('photos').put(blob,key);
-    tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error);
+  const db = await photoReady;
+  if (!db) throw Error('Photo storage is unavailable on this device.');
+  const key = 'item-photo/' + crypto.randomUUID(),
+    blob = await resizePhoto(file);
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('photos', 'readwrite');
+    tx.objectStore('photos').put(blob, key);
+    tx.oncomplete = resolve;
+    tx.onabort = tx.onerror = () => reject(tx.error);
   });
-  photoUrls.set(key,URL.createObjectURL(blob));return key;
+  photoUrls.set(key, URL.createObjectURL(blob));
+  return key;
 }
-function openItemEditor(schema,record=null,prefill={},continuing=false,barcode=null) {
-  const form=$('#custom-item-form'), dialog=$('#custom-editor'), save=form.querySelector('button[type=submit]');
-  const visible=schema.fields.filter(f=>!f.hidden);
-  $('#item-heading').textContent=(record?'Edit item':'Add item')+' · '+schema.name;
-  $('#item-fields').innerHTML=visible.map(f=>'<label>'+esc(f.label)+itemInput(f,record?.data||prefill)+'</label>').join('');
-  if(!continuing)setupStack('item',visible.filter(f=>f.id!==schema.title),!!record);
-  $('#item-message').textContent=continuing?'Copy saved. Ready for the next item.':'';if(!dialog.open)dialog.showModal();
-  form.onsubmit=async e=>{
-    e.preventDefault();if(save.disabled)return;
-    const values={};
-    if(!form.elements.namedItem('Title').value.trim()){form.elements.namedItem('Title').focus();return;}
-    save.disabled=true;const cancel=dialog.querySelector('.close');cancel.disabled=true;
-    const blockEscape=e=>e.preventDefault();dialog.addEventListener('cancel',blockEscape);
+function openItemEditor(schema, record = null, prefill = {}, continuing = false, barcode = null) {
+  const form = $('#custom-item-form'),
+    dialog = $('#custom-editor'),
+    save = form.querySelector('button[type=submit]');
+  const visible = schema.fields.filter((f) => !f.hidden);
+  $('#item-heading').textContent = (record ? 'Edit item' : 'Add item') + ' · ' + schema.name;
+  $('#item-fields').innerHTML = visible
+    .map((f) => '<label>' + esc(f.label) + itemInput(f, record?.data || prefill) + '</label>')
+    .join('');
+  if (!continuing)
+    setupStack(
+      'item',
+      visible.filter((f) => f.id !== schema.title),
+      !!record,
+    );
+  $('#item-message').textContent = continuing ? 'Copy saved. Ready for the next item.' : '';
+  if (!dialog.open) dialog.showModal();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (save.disabled) return;
+    const values = {};
+    if (!form.elements.namedItem('Title').value.trim()) {
+      form.elements.namedItem('Title').focus();
+      return;
+    }
+    save.disabled = true;
+    const cancel = dialog.querySelector('.close');
+    cancel.disabled = true;
+    const blockEscape = (e) => e.preventDefault();
+    dialog.addEventListener('cancel', blockEscape);
     try {
-      for(const f of visible){
-        const input=form.elements.namedItem(f.id);
-        if(f.type==='photo'){if(input.files[0])values[f.id]=await saveItemPhoto(input.files[0]);}
-        else if(f.type==='checkbox')values[f.id]=input.checked;
-        else values[f.id]=f.type==='number'&&input.value!==''?input.valueAsNumber:input.value.trim();
+      for (const f of visible) {
+        const input = form.elements.namedItem(f.id);
+        if (f.type === 'photo') {
+          if (input.files[0]) values[f.id] = await saveItemPhoto(input.files[0]);
+        } else if (f.type === 'checkbox') values[f.id] = input.checked;
+        else
+          values[f.id] =
+            f.type === 'number' && input.value !== '' ? input.valueAsNumber : input.value.trim();
       }
-      const next=structuredClone(state);
-      let copy=record?next.records.find(r=>r.id===record.id):null;
-      if(record&&!copy)throw Error('This copy could not be found.');
-      if(!copy){copy={id:'item-'+crypto.randomUUID(),collectionId:schema.id,deleted:false,data:{}};next.records.push(copy);}
-      Object.assign(copy.data,values);if(barcode)copy.barcode=barcode;
-      next.history.push({id:copy.id,action:record?'edit item':'add item',at:new Date().toISOString()});
-      if(commit(next)){render();if(!record && e.submitter?.id==='item-another'){openItemEditor(schema,null,stackValues('item',values),true);form.elements.namedItem('Title').focus();}else{dialog.close();detail(copy.id);}}
-    } catch(error){$('#item-message').textContent='Could not save item. '+error.message;}
-    finally{save.disabled=false;cancel.disabled=false;dialog.removeEventListener('cancel',blockEscape);}
+      const next = structuredClone(state);
+      let copy = record ? next.records.find((r) => r.id === record.id) : null;
+      if (record && !copy) throw Error('This copy could not be found.');
+      if (!copy) {
+        copy = {
+          id: 'item-' + crypto.randomUUID(),
+          collectionId: schema.id,
+          deleted: false,
+          data: {},
+        };
+        next.records.push(copy);
+      }
+      Object.assign(copy.data, values);
+      if (barcode) copy.barcode = barcode;
+      next.history.push({
+        id: copy.id,
+        action: record ? 'edit item' : 'add item',
+        at: new Date().toISOString(),
+      });
+      if (commit(next)) {
+        render();
+        if (!record && e.submitter?.id === 'item-another') {
+          openItemEditor(schema, null, stackValues('item', values), true);
+          form.elements.namedItem('Title').focus();
+        } else {
+          dialog.close();
+          detail(copy.id);
+        }
+      }
+    } catch (error) {
+      $('#item-message').textContent = 'Could not save item. ' + error.message;
+    } finally {
+      save.disabled = false;
+      cancel.disabled = false;
+      dialog.removeEventListener('cancel', blockEscape);
+    }
   };
 }
 function showItemDetail(copy) {
-  const schema=catalogSchema(copy.collectionId), visible=schema.fields.filter(f=>!f.hidden);
-  const row=f=>{
-    const v=copy.data[f.id];
-    const photo=f.type==='photo'&&photoUrls.get(v);
-    const value=f.type!=='photo'?esc(fieldDisplay(f,v)):(photo?'<a download="'+esc(copy.id+'-'+f.id)+'.jpg" href="'+photo+'"><img class="item-photo" src="'+photo+'" alt="'+esc(f.label)+'"></a>':v?'Photo on original device':'');
-    return '<dt>'+esc(f.label)+'</dt><dd>'+(value||'Unrecorded')+'</dd>';
+  const schema = catalogSchema(copy.collectionId),
+    visible = schema.fields.filter((f) => !f.hidden);
+  const row = (f) => {
+    const v = copy.data[f.id];
+    const photo = f.type === 'photo' && photoUrls.get(v);
+    const value =
+      f.type !== 'photo'
+        ? esc(fieldDisplay(f, v))
+        : photo
+          ? '<a download="' +
+            esc(copy.id + '-' + f.id) +
+            '.jpg" href="' +
+            photo +
+            '"><img class="item-photo" src="' +
+            photo +
+            '" alt="' +
+            esc(f.label) +
+            '"></a>'
+          : v
+            ? 'Photo on original device'
+            : '';
+    return '<dt>' + esc(f.label) + '</dt><dd>' + (value || 'Unrecorded') + '</dd>';
   };
-  $('#detail-body').innerHTML='<p class="eyebrow">'+collectionGlyph(schema.icon)+' '+esc(schema.name)+' · '+esc(copy.id.slice(-8))+'</p><h2>'+esc(fieldDisplay(schema.fields.find(f=>f.id===schema.title),copy.data[schema.title])||copy.data.Title)+'</h2><dl>'+visible.map(row).join('')+'</dl><div id="loan-controls"></div><button id="edit-item">'+collectionGlyph('edit')+' Edit item</button>';
-  $('#edit-item').onclick=()=>{$('#detail').close();openItemEditor(schema,copy);};
-  setupLoan(copy);activityLog(copy);puzzleCondition(copy);if(!$('#detail').open)$('#detail').showModal();
+  $('#detail-body').innerHTML =
+    '<p class="eyebrow">' +
+    collectionGlyph(schema.icon) +
+    ' ' +
+    esc(schema.name) +
+    ' · ' +
+    esc(copy.id.slice(-8)) +
+    '</p><h2>' +
+    esc(
+      fieldDisplay(
+        schema.fields.find((f) => f.id === schema.title),
+        copy.data[schema.title],
+      ) || copy.data.Title,
+    ) +
+    '</h2><dl>' +
+    visible.map(row).join('') +
+    '</dl><div id="loan-controls"></div><button id="edit-item">' +
+    collectionGlyph('edit') +
+    ' Edit item</button>';
+  $('#edit-item').onclick = () => {
+    $('#detail').close();
+    openItemEditor(schema, copy);
+  };
+  setupLoan(copy);
+  activityLog(copy);
+  puzzleCondition(copy);
+  if (!$('#detail').open) $('#detail').showModal();
 }

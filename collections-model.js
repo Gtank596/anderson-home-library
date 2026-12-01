@@ -1,60 +1,164 @@
 'use strict';
-const fieldTypes=['text','number','date','photo','checkbox','choice'];
-const collectionIcons={puzzle:'Puzzle',film:'Movie',game:'Game',collection:'Books',shelves:'Shelves',archive:'Box',star:'Star',music:'Music'};
-function catalogField(id,label,type='text',choices=[]) {return {id,label,type,choices,hidden:false};}
+const fieldTypes = ['text', 'number', 'date', 'photo', 'checkbox', 'choice'];
+const collectionIcons = {
+  puzzle: 'Puzzle',
+  film: 'Movie',
+  game: 'Game',
+  collection: 'Books',
+  shelves: 'Shelves',
+  archive: 'Box',
+  star: 'Star',
+  music: 'Music',
+};
+function catalogField(id, label, type = 'text', choices = []) {
+  return { id, label, type, choices, hidden: false };
+}
 function templateSchema(template) {
-  const schema={id:'set-'+template,name:'',icon:'archive',fields:[catalogField('Title','Title')],title:'Title',cover:'',details:[]};
-  if(template==='blank')return schema;
-  const puzzle=template==='puzzles';
-  schema.name=puzzle?'Puzzles':'Movies';schema.icon=puzzle?'puzzle':'film';
-  schema.fields.push(catalogField('cover',puzzle?'Box photo':'Cover image','photo'));
-  if(puzzle) schema.fields.push(catalogField('pieces','Piece count','number'),catalogField('brand','Brand'),catalogField('condition','Condition','choice',['Complete','Missing pieces','Unchecked']),catalogField('completed','Last completed','date'),catalogField('finishedPhoto','Finished photo','photo'),catalogField('missing','Missing pieces'),catalogField('completions','Completion history'));
-  else schema.fields.push(catalogField('year','Release year','number'),catalogField('format','Format','choice',['DVD','Blu-ray','4K','VHS','Other']),catalogField('edition','Edition'),catalogField('runtime','Runtime (minutes)','number'),catalogField('watchStatus','Watch status','choice',['Unwatched','Watched']),catalogField('watched','Last watched','date'),catalogField('history','Family watch history'));
-  schema.fields.push(catalogField('location','Storage location'),catalogField('notes','Notes'));
-  schema.cover='cover';schema.details=puzzle?['pieces','brand','location']:['year','format','location'];
+  const schema = {
+    id: 'set-' + template,
+    name: '',
+    icon: 'archive',
+    fields: [catalogField('Title', 'Title')],
+    title: 'Title',
+    cover: '',
+    details: [],
+  };
+  if (template === 'blank') return schema;
+  const puzzle = template === 'puzzles';
+  schema.name = puzzle ? 'Puzzles' : 'Movies';
+  schema.icon = puzzle ? 'puzzle' : 'film';
+  schema.fields.push(catalogField('cover', puzzle ? 'Box photo' : 'Cover image', 'photo'));
+  if (puzzle)
+    schema.fields.push(
+      catalogField('pieces', 'Piece count', 'number'),
+      catalogField('brand', 'Brand'),
+      catalogField('condition', 'Condition', 'choice', ['Complete', 'Missing pieces', 'Unchecked']),
+      catalogField('completed', 'Last completed', 'date'),
+      catalogField('finishedPhoto', 'Finished photo', 'photo'),
+      catalogField('missing', 'Missing pieces'),
+      catalogField('completions', 'Completion history'),
+    );
+  else
+    schema.fields.push(
+      catalogField('year', 'Release year', 'number'),
+      catalogField('format', 'Format', 'choice', ['DVD', 'Blu-ray', '4K', 'VHS', 'Other']),
+      catalogField('edition', 'Edition'),
+      catalogField('runtime', 'Runtime (minutes)', 'number'),
+      catalogField('watchStatus', 'Watch status', 'choice', ['Unwatched', 'Watched']),
+      catalogField('watched', 'Last watched', 'date'),
+      catalogField('history', 'Family watch history'),
+    );
+  schema.fields.push(catalogField('location', 'Storage location'), catalogField('notes', 'Notes'));
+  schema.cover = 'cover';
+  schema.details = puzzle ? ['pieces', 'brand', 'location'] : ['year', 'format', 'location'];
   return schema;
 }
-const defaultSets=['puzzles','movies'].map(templateSchema);
+const defaultSets = ['puzzles', 'movies'].map(templateSchema);
 function catalogSchemas(overrides) {
-  const sets=new Map(defaultSets.map(s=>[s.id,s]));
-  for(const s of overrides||[]){
-    if(s.id!=='set-movies'){sets.set(s.id,s);continue;}
-    const missing=defaultSets[1].fields.filter(f=>['runtime','watchStatus'].includes(f.id) && !s.fields.some(old=>old.id===f.id));
-    sets.set(s.id,missing.length?{...s,fields:[...s.fields,...missing]}:s);
+  const sets = new Map(defaultSets.map((s) => [s.id, s]));
+  for (const s of overrides || []) {
+    if (s.id !== 'set-movies') {
+      sets.set(s.id, s);
+      continue;
+    }
+    const missing = defaultSets[1].fields.filter(
+      (f) => ['runtime', 'watchStatus'].includes(f.id) && !s.fields.some((old) => old.id === f.id),
+    );
+    sets.set(s.id, missing.length ? { ...s, fields: [...s.fields, ...missing] } : s);
   }
   return [...sets.values()];
 }
-function catalogSchema(id) {return catalogSchemas(state.collections).find(s=>s.id===id);}
+function catalogSchema(id) {
+  return catalogSchemas(state.collections).find((s) => s.id === id);
+}
 function validateCatalogs(backup) {
-  const sets=backup.collections===undefined?[]:backup.collections, ids=new Set();
-  if(!Array.isArray(sets))throw Error('Invalid collections.');
-  for(const s of sets) {
-    if(!s || !/^set-[\w-]+$/.test(s.id) || ids.has(s.id) || typeof s.name!=='string' || !s.name.trim() ||
-      !Object.hasOwn(collectionIcons,s.icon) || !Array.isArray(s.fields))throw Error('Invalid collection definition.');
+  const sets = backup.collections === undefined ? [] : backup.collections,
+    ids = new Set();
+  if (!Array.isArray(sets)) throw Error('Invalid collections.');
+  for (const s of sets) {
+    if (
+      !s ||
+      !/^set-[\w-]+$/.test(s.id) ||
+      ids.has(s.id) ||
+      typeof s.name !== 'string' ||
+      !s.name.trim() ||
+      !Object.hasOwn(collectionIcons, s.icon) ||
+      !Array.isArray(s.fields)
+    )
+      throw Error('Invalid collection definition.');
     ids.add(s.id);
-    const keys=new Set();
-    for(const f of s.fields){
-      if(!f || typeof f.id!=='string' || !/^[A-Za-z][\w-]*$/.test(f.id) || Object.hasOwn(Object.prototype,f.id) || keys.has(f.id) ||
-        typeof f.label!=='string' || !f.label.trim() || !fieldTypes.includes(f.type) || typeof f.hidden!=='boolean' ||
-        !Array.isArray(f.choices) || f.choices.some(c=>typeof c!=='string')) throw Error('Invalid collection field.');
+    const keys = new Set();
+    for (const f of s.fields) {
+      if (
+        !f ||
+        typeof f.id !== 'string' ||
+        !/^[A-Za-z][\w-]*$/.test(f.id) ||
+        Object.hasOwn(Object.prototype, f.id) ||
+        keys.has(f.id) ||
+        typeof f.label !== 'string' ||
+        !f.label.trim() ||
+        !fieldTypes.includes(f.type) ||
+        typeof f.hidden !== 'boolean' ||
+        !Array.isArray(f.choices) ||
+        f.choices.some((c) => typeof c !== 'string')
+      )
+        throw Error('Invalid collection field.');
       keys.add(f.id);
     }
-    const visible=s.fields.filter(f=>!f.hidden),has=(id,photo)=>visible.some(f=>f.id===id && (f.type==='photo')===photo);
-    if(!visible.some(f=>f.id==='Title'&&f.type==='text') || !has(s.title,false) || (s.cover!==''&&!has(s.cover,true)) ||
-      !Array.isArray(s.details)||s.details.length>3||new Set(s.details).size!==s.details.length||s.details.some(id=>!has(id,false)))throw Error('Invalid card layout.');
+    const visible = s.fields.filter((f) => !f.hidden),
+      has = (id, photo) => visible.some((f) => f.id === id && (f.type === 'photo') === photo);
+    if (
+      !visible.some((f) => f.id === 'Title' && f.type === 'text') ||
+      !has(s.title, false) ||
+      (s.cover !== '' && !has(s.cover, true)) ||
+      !Array.isArray(s.details) ||
+      s.details.length > 3 ||
+      new Set(s.details).size !== s.details.length ||
+      s.details.some((id) => !has(id, false))
+    )
+      throw Error('Invalid card layout.');
   }
-  const known=new Set(catalogSchemas(sets).map(s=>s.id));
-  for(const r of backup.records)if(r.collectionId!==undefined && (!known.has(r.collectionId)||!r.id?.startsWith('item-')||typeof r.data?.Title!=='string'))throw Error('Item references an unknown collection or invalid copy.');
+  const known = new Set(catalogSchemas(sets).map((s) => s.id));
+  for (const r of backup.records)
+    if (
+      r.collectionId !== undefined &&
+      (!known.has(r.collectionId) ||
+        !r.id?.startsWith('item-') ||
+        typeof r.data?.Title !== 'string')
+    )
+      throw Error('Item references an unknown collection or invalid copy.');
 }
-function fieldDisplay(field,value) {
-  if(value===undefined||value===null||value==='')return '';
-  if(field.type==='checkbox')return value?'Yes':'No';
+function fieldDisplay(field, value) {
+  if (value === undefined || value === null || value === '') return '';
+  if (field.type === 'checkbox') return value ? 'Yes' : 'No';
   return String(value);
 }
 function catalogCSV() {
-  const extra=catalogSchemas(state.collections).flatMap(s=>s.fields.filter(f=>f.id!=='Title').map(f=>({s,f})));
-  const headers=['Copy ID','Archived','Historical record only',...fields,'_source_row','Collection',...extra.map(({s,f})=>s.name+' / '+f.label)];
-  const rows=state.records.map(r=>[r.id,r.deleted,!!r.historicalOnly,...fields.map(k=>r.data[k]),r.data._source_row,
-    r.collectionId?catalogSchema(r.collectionId).name:'Books',...extra.map(({s,f})=>s.id===r.collectionId?r.data[f.id]:'')]);
-  return '\uFEFF'+[headers,...rows].map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
+  const extra = catalogSchemas(state.collections).flatMap((s) =>
+    s.fields.filter((f) => f.id !== 'Title').map((f) => ({ s, f })),
+  );
+  const headers = [
+    'Copy ID',
+    'Archived',
+    'Historical record only',
+    ...fields,
+    '_source_row',
+    'Collection',
+    ...extra.map(({ s, f }) => s.name + ' / ' + f.label),
+  ];
+  const rows = state.records.map((r) => [
+    r.id,
+    r.deleted,
+    !!r.historicalOnly,
+    ...fields.map((k) => r.data[k]),
+    r.data._source_row,
+    r.collectionId ? catalogSchema(r.collectionId).name : 'Books',
+    ...extra.map(({ s, f }) => (s.id === r.collectionId ? r.data[f.id] : '')),
+  ]);
+  return (
+    '\uFEFF' +
+    [headers, ...rows]
+      .map((row) => row.map((v) => '"' + String(v ?? '').replaceAll('"', '""') + '"').join(','))
+      .join('\r\n')
+  );
 }

@@ -3,8 +3,11 @@
 const filterToggle = document.querySelector('#filter-toggle');
 function updateFilterToggle() {
   const open = filterToggle.getAttribute('aria-expanded') === 'true';
-  const count = [...document.querySelectorAll('#filter-panel select')].filter(s => s.value).length;
-  filterToggle.textContent = (open ? 'Hide filters' : 'Filters & shelves') + (count ? ` (${count} active)` : '');
+  const count = [...document.querySelectorAll('#filter-panel select')].filter(
+    (s) => s.value,
+  ).length;
+  filterToggle.textContent =
+    (open ? 'Hide filters' : 'Filters & shelves') + (count ? ` (${count} active)` : '');
 }
 filterToggle.addEventListener('click', () => {
   const open = filterToggle.getAttribute('aria-expanded') !== 'true';
@@ -17,7 +20,7 @@ document.querySelector('#clear').addEventListener('click', updateFilterToggle);
 for (const id of ['prev', 'next']) {
   document.getElementById(id).addEventListener('click', () => {
     if (window.matchMedia('(max-width: 760px)').matches) {
-      document.querySelector('.resultbar').scrollIntoView({block: 'start'});
+      document.querySelector('.resultbar').scrollIntoView({ block: 'start' });
     }
   });
 }
