@@ -42,7 +42,25 @@ assert.equal(run('upgraded.records.length'),575);
 assert.equal(run('upgraded.handoffConflicts.length'),1);
 assert.equal(run('JSON.stringify(migrateHandoff(upgraded))===JSON.stringify(upgraded)'),true);
 assert.equal(run("oldSave.records[11].data.Format"),'Hardcover');
-for(const [name,hash] of Object.entries(JSON.parse(fs.readFileSync('handoff-sha256.json','utf8')))){assert.equal(crypto.createHash('sha256').update(fs.readFileSync(name)).digest('hex'),hash,name);}
+// The handoff is committed only as handoff-source.zip, so its hashes are checked against the zip's contents.
+function zipFiles(file){
+  const zip=fs.readFileSync(file),zlib=require('node:zlib'),files=new Map();
+  const end=zip.lastIndexOf(Buffer.from([0x50,0x4b,5,6]));assert.notEqual(end,-1,file+' is not a zip archive');
+  let at=zip.readUInt32LE(end+16);
+  for(let left=zip.readUInt16LE(end+10);left--;){
+    assert.equal(zip.readUInt32LE(at),0x02014b50,file+' has a damaged directory');
+    const method=zip.readUInt16LE(at+10),size=zip.readUInt32LE(at+20),nameLength=zip.readUInt16LE(at+28),local=zip.readUInt32LE(at+42);
+    const name=zip.toString('utf8',at+46,at+46+nameLength);
+    const start=local+30+zip.readUInt16LE(local+26)+zip.readUInt16LE(local+28),packed=zip.subarray(start,start+size);
+    assert.ok(method===0||method===8,name+' uses an unsupported zip compression method');
+    if(!name.endsWith('/'))files.set(name,method?zlib.inflateRawSync(packed):packed);
+    at+=46+nameLength+zip.readUInt16LE(at+30)+zip.readUInt16LE(at+32);
+  }
+  return files;
+}
+const handoffFolder='handoff-2026-11-21/',handoffFiles=zipFiles('handoff-source.zip'),handoffHashes=JSON.parse(fs.readFileSync('handoff-sha256.json','utf8'));
+assert.deepEqual([...handoffFiles.keys()].map(name=>handoffFolder+name).sort(),Object.keys(handoffHashes).sort());
+for(const [name,hash] of Object.entries(handoffHashes)){assert.equal(crypto.createHash('sha256').update(handoffFiles.get(name.slice(handoffFolder.length))).digest('hex'),hash,name);}
 console.log('PASS: 572 copies; 139 placements; seven P18 books; original and handoff hashes; 17 anthology links; identity, search, backup validation, and safe browser migration.');
 
 assert.equal(run("active().filter(r=>r.data.Title==='[title removed]').length"),2);
