@@ -12,13 +12,15 @@ A buildless, searchable catalog of 572 physical books. Open `index.html` in a mo
 
 ## Using the catalog
 
+The home screen links to every page: the collection, Bookstore mode, Pretty Side, Reading room, Out on loan, Corrections & archives, and Backups & sharing. Each page has its own address (for example `#/store`) and a Home link at the top.
+
 Search title, author, series, genre, ISBN, notes, edition, shelf, or contained works. Search ignores case and accents and tolerates a single inserted, deleted, or substituted character for words of at least five characters. Filter by binding, owner, read status, genre, series, shelf area/code/look, or metadata notes. Pretty Side is its own browsing view.
 
 Corrections & archives searches each original reference section and provides original-file downloads. Source-status filtering is deliberately limited to Identification Queue entries marked Needs photo; older optional and resolved audits remain historical.
 
 ## Personal edits and backups
 
-Edits, additions, and archives are stored in this browser's localStorage. To sync across devices, connect Shared updates in the footer. Use Export backup regularly. JSON backups include all records, archived copies, local change history, original catalog, and source audits. CSV export includes copy IDs and archived flags. Import accepts the app's version 1 JSON backups and previews changes before matching by copy ID; it never matches by title or removes records omitted from a backup.
+Edits, additions, and archives are stored in this browser's localStorage. To sync across devices, connect Shared updates on the Backups & sharing page. Use Download family backup regularly. JSON backups include all records, archived copies, local change history, original catalog, and source audits. CSV export includes copy IDs and archived flags. Import accepts the app's version 1 JSON backups and previews changes before matching by copy ID; it never matches by title or removes records omitted from a backup.
 
 An archived copy remains in backups. To restore it, change its `deleted` flag to false in a JSON backup and import it after reviewing the preview. Original source files always remain available. If browser storage cannot be read, the app shows available catalog data and refuses to overwrite the damaged stored data.
 
@@ -26,7 +28,7 @@ An archived copy remains in backups. To restore it, change its `deleted` flag to
 
 Open Reading room to browse numbered series and find up to three titles for a reader and genre. Open any copy to save a reader's status or recommendation. Untouched books have unknown status. The picker labels them and lets you exclude them. Series guides use catalog numbering and confirmed omnibus ranges. [series removed] and [series removed] include publisher-confirmed main-series endpoints.
 
-For shared updates, initialize a separate private GitHub repository with a README, invite family contributors, and have each contributor create a fine-grained token limited to that repository with Contents read/write permission. Open Shared updates in the footer on each device and connect using the same owner/repository and that person's token. Tokens stay in tab memory until disconnect or reload. Each visible connected tab checks every 30 seconds. Sync now checks immediately and lets you resolve divergent edits. Offline edits remain in browser storage. The private file stores changed copies and history. The public site still runs without setup. GitHub Pages visitors see the published base catalog until they connect. GitHub's inline file limit bounds shared history size. Export JSON backups as usual.
+For shared updates, initialize a separate private GitHub repository with a README, invite family contributors, and have each contributor create a fine-grained token limited to that repository with Contents read/write permission. Open Backups & sharing on each device and connect using the same owner/repository and that person's token. Tokens stay in tab memory until disconnect or reload. Each visible connected tab checks every 30 seconds. Sync now checks immediately and lets you resolve divergent edits. Offline edits remain in browser storage. The private file stores changed copies and history. The public site still runs without setup. GitHub Pages visitors see the published base catalog until they connect. GitHub's inline file limit bounds shared history size. Export JSON backups as usual.
 
 ## GitHub Pages
 

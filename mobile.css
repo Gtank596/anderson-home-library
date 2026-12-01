@@ -37,25 +37,18 @@ dialog {
   .brand span {
     font-size: 11px;
   }
-  header > button {
-    margin-left: auto;
-    font-size: 0.875rem;
-    padding: 0.5rem 0.65rem;
+  header {
+    min-height: 4.25rem;
   }
-  nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    flex-basis: 100%;
-    width: 100%;
-    gap: 0.2rem;
-    overflow: visible;
+  .screen-title {
+    font-size: 1.7rem;
+    margin: 1.1rem 0 0.25rem;
   }
-  nav button {
-    min-width: 0;
-    padding: 0.5rem 0.25rem;
-    font-size: 0.875rem;
-    line-height: 1.3;
-    white-space: normal;
+  .stat {
+    padding: 0.6rem 0.8rem;
+  }
+  #home {
+    padding-bottom: 2rem;
   }
   button,
   .import-button,
@@ -251,7 +244,7 @@ dialog {
   footer {
     padding-bottom: max(2rem, env(safe-area-inset-bottom));
   }
-  footer > button,
+  .page-actions > button,
   .import-button {
     width: 100%;
     margin-right: 0;
@@ -262,23 +255,6 @@ dialog {
 }
 
 @media (max-width: 760px) {
-  header nav {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 0;
-  }
-  header nav button[data-icon-button] {
-    flex-direction: column;
-    gap: 0.22rem;
-    padding: 0.3rem 0;
-    min-height: 48px;
-    font-size: 0.7rem;
-    line-height: 1.15;
-  }
-  header nav button .ui-icon {
-    width: 1.2rem;
-    height: 1.2rem;
-  }
   .tools {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -288,5 +264,11 @@ dialog {
   }
   .tools button {
     width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .actions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

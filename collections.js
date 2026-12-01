@@ -64,7 +64,6 @@ function renderCollections() {
   const custom = view === 'catalog' && !!schema;
   $('#collection-switch').hidden = view !== 'catalog';
   $('#custom-library').hidden = !custom;
-  $('.intro').hidden = view !== 'catalog' || custom;
   const bookView = (view === 'catalog' && !custom) || view === 'pretty';
   $('.tools').hidden = !bookView;
   $('#catalog').hidden = !bookView;

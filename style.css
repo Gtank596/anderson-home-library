@@ -71,20 +71,6 @@ header {
   font: 600 12px/1.6 system-ui;
   letter-spacing: 0.16em;
 }
-nav {
-  display: flex;
-  flex: 1;
-  gap: 0.5rem;
-}
-nav button {
-  background: none;
-  border-color: transparent;
-}
-nav .active {
-  color: var(--accent);
-  border-bottom: 2px solid var(--accent);
-  border-radius: 0;
-}
 main {
   max-width: 1500px;
   margin: auto;
@@ -112,10 +98,16 @@ p {
   color: var(--muted);
 }
 .stats {
-  display: flex;
-  gap: 3.5rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
   margin-top: 2rem;
-  flex-wrap: wrap;
+}
+.stat {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
 }
 .stat strong {
   font: 2rem Georgia;
@@ -269,10 +261,13 @@ footer {
   padding: 2rem 0 3rem;
   font-size: 0.875rem;
 }
-footer button,
+#backup-page button,
+.import-button {
+  margin: 0.5rem 0.5rem 0.5rem 0;
+}
+#backup-page button:not([data-icon-button]),
 .import-button {
   display: inline-block;
-  margin: 0.5rem 0.5rem 0.5rem 0;
 }
 .import-button input {
   max-width: 230px;
@@ -494,9 +489,6 @@ pre {
 #reading input[type='checkbox'] {
   width: auto;
 }
-footer details {
-  margin: 1rem 0;
-}
 #store-form,
 #profile-form {
   display: grid;
@@ -701,19 +693,6 @@ button[data-icon-button='only'] {
   min-width: 44px;
   height: 44px;
   padding: 0;
-}
-header nav button {
-  gap: 0.45rem;
-}
-header nav button.active {
-  background: var(--panel);
-  box-shadow: inset 0 -2px var(--accent);
-  border-color: transparent;
-  border-radius: 0.5rem;
-}
-header nav button .ui-icon {
-  width: 1.1rem;
-  height: 1.1rem;
 }
 #collection-switch {
   position: relative;
@@ -1044,4 +1023,112 @@ header nav button .ui-icon {
     vertical-align: top;
     margin: 2mm;
   }
+}
+
+/* Home screen and page header. The home screen links to every page; every
+   other page opens on its own under a title, with a link back to home. */
+header {
+  min-height: 5.5rem;
+}
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 48px;
+  margin-left: -6px;
+  padding-right: 0.75rem;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+.back-link:hover {
+  color: var(--text);
+}
+.screen-title {
+  font:
+    2.1rem/1.2 Georgia,
+    serif;
+  margin: 1.75rem 0 0.5rem;
+}
+h1:focus {
+  outline: none;
+}
+#home,
+#backup-page {
+  max-width: 760px;
+}
+#home {
+  padding-bottom: 3rem;
+}
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 56px;
+  padding: 0.5rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.btn--primary {
+  background: var(--accent);
+  color: var(--bg);
+}
+.btn--primary:hover {
+  background: #d8caf8;
+}
+.btn--secondary {
+  background: #252732;
+  border-color: var(--line);
+  color: var(--text);
+}
+.row-links {
+  display: grid;
+  gap: 0.75rem;
+}
+.row-link {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 64px;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+}
+.btn--secondary:hover,
+.row-link:hover {
+  background: #3b354d;
+  border-color: var(--accent);
+}
+.row-link__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-weight: 600;
+}
+.row-link__text small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+.row-link > .ui-icon:first-child {
+  color: var(--accent);
+}
+.row-link > .ui-icon:last-child {
+  color: var(--muted);
+}
+.page-actions {
+  margin-bottom: 1.5rem;
 }

@@ -1,5 +1,5 @@
 'use strict';
-const cacheName = 'anderson-library-shell-shelves2';
+const cacheName = 'anderson-library-shell-home1';
 const home = new URL('index.html', self.registration.scope).href;
 self.addEventListener('install', (event) =>
   event.waitUntil(
