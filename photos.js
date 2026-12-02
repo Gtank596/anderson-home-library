@@ -108,7 +108,7 @@ function showCopyPhotos(id) {
       photoUrls.set(key, URL.createObjectURL(blob));
       if (old) URL.revokeObjectURL(old);
       gallery();
-      if (typeof photosChanged === 'function') photosChanged();
+      if (typeof photosChanged === 'function') photosChanged(key);
       form.reset();
       status.textContent = 'Photo saved on this device.';
       render();

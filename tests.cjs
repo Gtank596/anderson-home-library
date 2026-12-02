@@ -640,6 +640,42 @@ var filled=migrateHandoff(begun);`);
   );
   console.log('PASS: protected backups open only with their password, and tampering is detected.');
 
+  // ---- Photo sync ---------------------------------------------------------------
+  lib.load('photo-sync.js');
+  // File names are safe for any key and turn back into it; other files are ignored.
+  for (const key of ['source-row-2/Cover', 'copy-1/Sprayed edges', 'item-photo/é ü/x'])
+    assert.equal(run('photoKeyFromFile(photoFileName(' + JSON.stringify(key) + '))'), key);
+  assert.match(run("photoFileName('source-row-2/Cover')"), /^[A-Za-z0-9_-]+\.jpg$/);
+  assert.equal(run("photoKeyFromFile('README.md')"), null);
+  assert.equal(run("photoKeyFromFile('not base64!.jpg')"), null);
+  // Fingerprints match Git's own, so local photos can be compared with the repository's.
+  assert.equal(
+    await run('gitBlobSha(new Uint8Array())'),
+    'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391',
+  );
+  assert.equal(
+    await run("gitBlobSha(new TextEncoder().encode('hello\\n'))"),
+    'ce013625030ba8dba906f756967f9e9ca394464a',
+  );
+  const plan = (local, remote, base) =>
+    JSON.stringify(
+      run('photoPlan(' + [local, remote, base].map((x) => JSON.stringify(x)).join(',') + ')'),
+    );
+  const planned = (upload, download) => JSON.stringify({ upload, download });
+  assert.equal(plan({ a: '1' }, { a: '1' }, { a: '1' }), planned([], [])); // in step
+  assert.equal(plan({ a: '1' }, {}, {}), planned(['a'], [])); // new here
+  assert.equal(plan({}, { a: '1' }, {}), planned([], ['a'])); // new there
+  assert.equal(plan({ a: '2' }, { a: '1' }, { a: '1' }), planned(['a'], [])); // replaced here
+  assert.equal(plan({ a: '1' }, { a: '2' }, { a: '1' }), planned([], ['a'])); // replaced there
+  assert.equal(plan({ a: '2' }, { a: '3' }, { a: '1' }), planned([], ['a'])); // replaced on both: shared wins
+  assert.equal(plan({ a: '1' }, {}, { a: '1' }), planned(['a'], [])); // gone from the repository: put back
+  assert.equal(plan({}, { a: '1' }, { a: '1' }), planned([], ['a'])); // gone from this device: fetched again
+  assert.equal(
+    plan({ a: '1', b: '2', c: '9' }, { b: '2', c: '3', d: '4' }, { c: '3' }),
+    planned(['a', 'c'], ['d']),
+  );
+  console.log('PASS: photo file names, Git fingerprints, and which photos to send or fetch.');
+
   // ---- Other collections -----------------------------------------------------
   const customFixture = run("templateSchema('blank')");
   customFixture.id = 'set-fixture';

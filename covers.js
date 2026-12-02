@@ -25,7 +25,7 @@ async function savePhotoBlob(key, blob) {
   const old = photoUrls.get(key);
   photoUrls.set(key, URL.createObjectURL(blob));
   if (old) URL.revokeObjectURL(old);
-  if (typeof photosChanged === 'function') photosChanged();
+  if (typeof photosChanged === 'function') photosChanged(key);
 }
 /**
  * Fetches and saves the cover for one copy.

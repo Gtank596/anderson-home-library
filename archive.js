@@ -256,6 +256,7 @@ async function commitArchive(next, photos) {
     photoUrls.set(key, URL.createObjectURL(blob));
     if (old) URL.revokeObjectURL(old);
   }
+  if (typeof photosChanged === 'function') photosChanged();
   return true;
 }
 $('#confirm-import').onclick = async () => {

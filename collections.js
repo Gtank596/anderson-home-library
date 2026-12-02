@@ -435,6 +435,7 @@ async function saveItemPhoto(file) {
     tx.onabort = tx.onerror = () => reject(tx.error);
   });
   photoUrls.set(key, URL.createObjectURL(blob));
+  if (typeof photosChanged === 'function') photosChanged(key);
   return key;
 }
 function openItemEditor(schema, record = null, prefill = {}, continuing = false, barcode = null) {

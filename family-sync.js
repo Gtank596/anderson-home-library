@@ -372,7 +372,35 @@
           throw Error('Shared changes saved. Local sync checkpoint could not be saved.');
       }
       lastError = '';
-      notice('Connected to ' + s.repo + ' · Last checked ' + new Date().toLocaleTimeString());
+      // Photos are shared after the catalog. Trouble with them is reported, but the
+      // catalog sync above has already succeeded.
+      let photoNote = '';
+      try {
+        const shared = await syncPhotos(
+          {
+            repo: s.repo,
+            get: async (url) => check(await request(s, url)),
+            put: async (url, body) => check(await request(s, url, 'PUT', body)),
+          },
+          listing,
+          notice,
+        );
+        if (shared && (shared.sent || shared.fetched))
+          photoNote =
+            ' · Photos: ' +
+            shared.sent +
+            ' sent, ' +
+            shared.fetched +
+            ' received' +
+            (shared.more ? ', more to follow' : '');
+      } catch (error) {
+        photoNote =
+          ' · Photos were not shared: ' +
+          (error instanceof TypeError ? 'GitHub could not be reached.' : error.message);
+      }
+      notice(
+        'Connected to ' + s.repo + ' · Last checked ' + new Date().toLocaleTimeString() + photoNote,
+      );
       renderPrivateFiles();
     } catch (error) {
       // fetch() throws a TypeError when the network cannot be reached at all.

@@ -15,26 +15,25 @@ function openCatalogStore() {
     open.onerror = () => reject(open.error);
   });
 }
-/** The catalog saved on this device: { sha, source, savedAt, catalog }, or null. */
-async function readStoredCatalog() {
+/** Something this device keeps for itself under a name, or null. */
+async function readDeviceNote(name) {
   const db = await openCatalogStore();
   try {
     return await new Promise((resolve, reject) => {
-      const request = db.transaction('catalog').objectStore('catalog').get('current');
-      request.onsuccess = () => resolve(request.result || null);
+      const request = db.transaction('catalog').objectStore('catalog').get(name);
+      request.onsuccess = () => resolve(request.result ?? null);
       request.onerror = () => reject(request.error);
     });
   } finally {
     db.close();
   }
 }
-/** Saves a catalog on this device. It takes effect the next time the page loads. */
-async function writeStoredCatalog(entry) {
+async function writeDeviceNote(name, value) {
   const db = await openCatalogStore();
   try {
     await new Promise((resolve, reject) => {
       const tx = db.transaction('catalog', 'readwrite');
-      tx.objectStore('catalog').put(entry, 'current');
+      tx.objectStore('catalog').put(value, name);
       tx.oncomplete = resolve;
       tx.onabort = tx.onerror = () => reject(tx.error);
     });
@@ -42,6 +41,10 @@ async function writeStoredCatalog(entry) {
     db.close();
   }
 }
+/** The catalog saved on this device: { sha, source, savedAt, catalog }, or null. */
+const readStoredCatalog = () => readDeviceNote('current');
+/** Saves a catalog on this device. It takes effect the next time the page loads. */
+const writeStoredCatalog = (entry) => writeDeviceNote('current', entry);
 /** Whether a value has the shape of a catalog file (anderson-library-catalog.json). */
 function validCatalog(c) {
   const lists = ['placements', 'review', 'ownerDetails', 'displayNotes', 'historicalOnly', 'added'];
