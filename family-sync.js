@@ -8,10 +8,11 @@
   const notice = (message) => {
     $('#sync-status').textContent = message;
   };
-  function snapshot(records, history, wishes = [], collections = []) {
+  function snapshot(records, history, wishes = [], collections = [], shelves = []) {
     return {
       ...(collections.length ? { collections } : {}),
       ...(wishes.length ? { wishes } : {}),
+      ...(shelves.length ? { shelves } : {}),
       version: 1,
       catalogRevision: HANDOFF.revision,
       ...(catalogSha ? { catalogSha } : {}),
@@ -23,11 +24,19 @@
 
   // ---- The status shown on every page ------------------------------------
   let lastError = '',
+    // The problem last told to the reader, so the same one is not repeated at every check.
+    announced = '',
     unreachable = false,
     followUp = 0;
   /** How many things this device holds that the shared file, as last seen, does not. */
   function waitingChanges() {
-    const mine = snapshot(state.records, state.history, state.wishes, state.collections);
+    const mine = snapshot(
+      state.records,
+      state.history,
+      state.wishes,
+      state.collections,
+      state.shelves,
+    );
     const base = state.syncBase || empty();
     const byId = (list) => new Map((list || []).map((r) => [r.id, r]));
     const a = byId(mine.records),
@@ -36,6 +45,7 @@
     for (const id of new Set([...a.keys(), ...b.keys()])) if (!same(a.get(id), b.get(id))) count++;
     if (!same(mine.wishes, base.wishes)) count++;
     if (!same(mine.collections, base.collections)) count++;
+    if (!same(mine.shelves, base.shelves)) count++;
     // A shelf check or an activity adds to the history without changing a copy.
     if (!count && mine.history.length !== base.history.length) count = 1;
     return count;
@@ -327,6 +337,9 @@
       const baseSets = byId(state.syncBase?.collections),
         mySets = byId(state.collections),
         theirSets = byId(remote.collections);
+      const baseShelves = byId(state.syncBase?.shelves),
+        myShelves = byId(state.shelves),
+        theirShelves = byId(remote.shelves);
       // Merges this device's catalog with the shared one. `resolve` is asked about every
       // value that both sides changed since the last sync, always in the same order.
       const merge = (resolve) => {
@@ -363,7 +376,18 @@
             ),
           )
           .filter(Boolean);
-        return { records, wishes, collections };
+        const shelves = [...new Set([...myShelves.keys(), ...theirShelves.keys()])]
+          .map((id) =>
+            mergeValue(
+              baseShelves.get(id),
+              myShelves.get(id),
+              theirShelves.get(id),
+              'Shelf ' + (myShelves.get(id)?.name || theirShelves.get(id)?.name || id),
+              resolve,
+            ),
+          )
+          .filter(Boolean);
+        return { records, wishes, collections, shelves };
       };
       // First pass: find what both sides changed, deciding nothing.
       const conflicts = [];
@@ -381,8 +405,8 @@
       }
       // Second pass: the same conflicts come up in the same order, now with an answer each.
       let answered = 0;
-      const { records, wishes, collections } = merge(() => decisions[answered++]);
-      const shared = snapshot(records, history, wishes, collections);
+      const { records, wishes, collections, shelves } = merge(() => decisions[answered++]);
+      const shared = snapshot(records, history, wishes, collections, shelves);
       validateCatalogs(shared);
       const content = encode(shared);
       if (content.length > 1320000)
@@ -394,11 +418,32 @@
         history,
         wishes,
         collections,
+        ...(shelves.length || state.shelves ? { shelves } : {}),
         syncRepo: s.repo,
         syncBase: structuredClone(remote),
       };
       if (!same(state, next)) {
-        if (!commit(next)) throw Error('Browser storage could not save the merged catalog.');
+        // What this brings in from other devices: the copies they changed, and the history
+        // entries this device had not seen. A device's first sync brings in everything the
+        // family has ever changed, which is not news.
+        const arrived = state.syncBase
+          ? records.filter((r) => !same(local.get(r.id), r)).map((r) => r.id)
+          : [];
+        const known = new Set(state.history.map((h) => JSON.stringify(h)));
+        const news = state.syncBase
+          ? remote.history.filter((h) => !known.has(JSON.stringify(h)))
+          : [];
+        const others =
+          state.syncBase &&
+          (!same(wishes, state.wishes || []) ||
+            !same(collections, state.collections || []) ||
+            !same(shelves, state.shelves || []));
+        // The merged state holds other devices' history, so it is not this device's to sign.
+        if (!commit(next, undefined, undefined, true))
+          throw Error('Browser storage could not save the merged catalog.');
+        // The page is redrawn where it stands, with the changed copies pointed out.
+        noteChanged(arrived);
+        noteArrivals(news);
         options();
         render();
         if (view === 'reading') {
@@ -406,6 +451,14 @@
           drawSeries();
           drawPicks();
         }
+        const count = Math.max(arrived.length, news.length, others ? 1 : 0);
+        if (count)
+          toast(
+            count + (count === 1 ? ' change' : ' changes') + ' arrived from another device.',
+            view === 'activity'
+              ? {}
+              : { action: 'See what changed', onAction: () => navigate('activity'), timeout: 8000 },
+          );
       }
       if (!info || changes) {
         await check(
@@ -415,10 +468,17 @@
             ...(info ? { sha: info.sha } : {}),
           }),
         );
-        if (!commit({ ...state, syncRepo: s.repo, syncBase: structuredClone(shared) }))
+        if (
+          !commit(
+            { ...state, syncRepo: s.repo, syncBase: structuredClone(shared) },
+            undefined,
+            undefined,
+            true,
+          )
+        )
           throw Error('Shared changes saved. Local sync checkpoint could not be saved.');
       }
-      lastError = '';
+      lastError = announced = '';
       unreachable = false;
       // Photos are shared after the catalog. Trouble with them is reported, but the
       // catalog sync above has already succeeded.
@@ -433,6 +493,12 @@
           listing,
           notice,
         );
+        if (shared?.fetched)
+          toast(
+            shared.fetched +
+              (shared.fetched === 1 ? ' photo' : ' photos') +
+              ' arrived from another device.',
+          );
         if (shared && (shared.sent || shared.fetched))
           photoNote =
             ' · Photos: ' +
@@ -455,6 +521,17 @@
       unreachable = error instanceof TypeError;
       lastError = unreachable ? 'Could not reach GitHub. Check your connection.' : error.message;
       notice(lastError);
+      // A problem is said once, not at every check. A lost connection has its own message.
+      if (!appLocked && !unreachable && lastError !== announced) {
+        announced = lastError;
+        const review = /^Two devices changed /.test(lastError);
+        toast(lastError, {
+          kind: 'problem',
+          timeout: 12000,
+          action: review ? 'Review now' : 'Open sharing',
+          onAction: () => (review ? sync(true) : navigate('backup')),
+        });
+      }
       // A sign-in that failed leaves nothing behind to retry with.
       if (appLocked && session === s) session = null;
     } finally {
@@ -508,5 +585,10 @@
     if (!document.hidden) sync();
   }, 30000);
   window.addEventListener('focus', () => sync());
+  // Coming back to the tab, or back online, checks at once instead of at the next turn.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) sync();
+  });
+  window.addEventListener('online', () => sync());
   updateSyncChip();
 })();

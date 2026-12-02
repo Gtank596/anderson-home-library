@@ -42,11 +42,16 @@ function saveLoans(ids, loan) {
     });
     copy.loan = loan;
   }
+  const count = copies.length + ' ' + (copies.length === 1 ? 'copy' : 'copies');
+  // Both a loan and a return can be undone; the message says where a returned book goes.
   return commit(
     next,
+    loan ? 'loan of ' + count + ' to ' + loan.borrower : 'return of ' + count,
     loan
-      ? undefined
-      : 'return of ' + copies.length + ' ' + (copies.length === 1 ? 'copy' : 'copies'),
+      ? count + ' lent to ' + loan.borrower + '.'
+      : copies.length === 1
+        ? 'Returned. Reshelve at ' + homeShelf(copies[0]) + '.'
+        : count + ' returned.',
   );
 }
 function setupLoan(copy) {
@@ -287,6 +292,7 @@ function editWish(id) {
     if (commit(next)) {
       $('#wish-dialog').close();
       render();
+      if (typeof toast === 'function') toast(item ? 'Wish saved.' : 'Added to the wish list.');
     }
   };
   $('#wish-dialog').showModal();

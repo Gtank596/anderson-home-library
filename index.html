@@ -27,11 +27,13 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="mobile.css" />
     <link rel="stylesheet" href="handoff.css" />
+    <link rel="stylesheet" href="dynamic.css" />
     <!-- The app's scripts, in the order they run. boot.js loads the catalog saved on this
          device and then starts them; the offline worker saves the same list. -->
     <link rel="preload" as="script" href="handoff-ui.js" />
     <link rel="preload" as="script" href="collections-model.js" />
     <link rel="preload" as="script" href="app.js" />
+    <link rel="preload" as="script" href="toasts.js" />
     <link rel="preload" as="script" href="mobile.js" />
     <link rel="preload" as="script" href="reading.js" />
     <link rel="preload" as="script" href="family-sync.js" />
@@ -52,6 +54,11 @@
     <link rel="preload" as="script" href="covers.js" />
     <link rel="preload" as="script" href="qr-label-code.js" />
     <link rel="preload" as="script" href="family-shelves.js" />
+    <link rel="preload" as="script" href="smart-shelves.js" />
+    <link rel="preload" as="script" href="activity.js" />
+    <link rel="preload" as="script" href="today.js" />
+    <link rel="preload" as="script" href="insights.js" />
+    <link rel="preload" as="script" href="shelf-drag.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -129,6 +136,12 @@
           <circle cx="15" cy="9" r="1.5" />
         </symbol>
         <symbol id="icon-checksave" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11" /></symbol>
+        <symbol id="icon-activity" viewBox="0 0 24 24">
+          <path d="M3 12h4l3-8 4 16 3-8h4" />
+        </symbol>
+        <symbol id="icon-insights" viewBox="0 0 24 24">
+          <path d="M4 20V10m6 10V4m6 16v-7m5 7H2" />
+        </symbol>
       </defs>
     </svg>
     <header class="app-bar" hidden>
@@ -144,13 +157,10 @@
       <a class="sync-chip" id="sync-chip" href="#/backup" hidden></a>
     </header>
     <main>
-      <aside hidden id="undo-change" aria-live="polite">
-        <button type="button" id="undo-last"></button>
-      </aside>
       <h1 id="screen-title" class="screen-title visually-hidden">Sign in</h1>
       <section id="home" hidden>
         <div class="intro">
-          <p class="eyebrow">YOUR SHELVES, AT YOUR FINGERTIPS</p>
+          <p class="eyebrow" id="home-date">YOUR SHELVES, AT YOUR FINGERTIPS</p>
           <h1>A home for every story.</h1>
           <p>Find a favorite, explore a shelf, or rediscover something you own.</p>
           <div id="stats" class="stats"></div>
@@ -172,6 +182,9 @@
             >Bookstore mode</a
           >
         </nav>
+        <!-- What is going on in the library today: drawn by today.js, and empty until
+             there is something to say. -->
+        <section id="today" class="today" aria-label="Today in the library"></section>
         <nav class="row-links" aria-label="More pages">
           <a class="row-link" href="#/pretty"
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
@@ -196,6 +209,24 @@
               <use href="#icon-loans"></use></svg
             ><span class="row-link__text"
               >Out on loan<small id="loans-hint">Lend copies and see who has what</small></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
+          <a class="row-link" href="#/activity"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-activity"></use></svg
+            ><span class="row-link__text"
+              >Latest activity<small id="activity-hint"
+                >Who added, moved, lent or finished what</small
+              ></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
+          <a class="row-link" href="#/insights"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-insights"></use></svg
+            ><span class="row-link__text"
+              >Insights<small>The collection, the reading and the lending in charts</small></span
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-next"></use></svg
           ></a>
@@ -276,9 +307,14 @@
       <section id="shelf-map" class="shelf-map" hidden>
         <h2>Pretty Side · P01–P24</h2>
         <p id="shelf-map-note"></p>
+        <p id="shelf-map-move" class="small" role="status">
+          To move a book, drag it onto a cubby. On a touch screen, press and hold it first.
+        </p>
         <div id="shelf-map-grid" class="shelf-map-grid"></div>
       </section>
       <section id="catalog" hidden>
+        <!-- Saved shelves: named filters with a running count (smart-shelves.js). -->
+        <div id="shelf-chips" class="shelf-chips" hidden></div>
         <div class="layout">
           <aside>
             <button id="filter-toggle" aria-expanded="false" aria-controls="filter-panel">
@@ -291,8 +327,14 @@
               </div>
               <div id="filters"></div>
               <label
-                >Metadata<select id="quality">
-                  <option value="">All records</option>
+                >Show only<select id="quality">
+                  <option value="">All copies</option>
+                  <option value="onloan">Out on loan</option>
+                  <option value="overdue">Overdue</option>
+                  <option value="longloan">Lent out over a month</option>
+                  <option value="recent">Added in the last 30 days</option>
+                  <option value="noisbn">No ISBN yet</option>
+                  <option value="nophoto">No photo yet</option>
                   <option value="unknown">Unknown author or binding</option>
                   <option value="uncertain">Notes mention uncertainty</option>
                   <option value="missing">Notes mention missing location</option>
@@ -316,6 +358,8 @@
                 </select></label
               >
             </div>
+            <!-- What is narrowing the list right now, each with a way to drop it. -->
+            <div id="active-filters" class="active-filters" hidden></div>
             <div id="cards" class="cards"></div>
             <div class="pager">
               <button id="prev" aria-label="Previous" title="Previous" data-icon-button="only">
@@ -452,6 +496,37 @@
         <ol id="series-list"></ol>
         <div id="series-other"></div>
       </section>
+      <section id="activity" hidden>
+        <p id="activity-summary" role="status"></p>
+        <div class="archive-tools">
+          <label
+            >Show<select id="activity-kind">
+              <option value="">Everything</option>
+              <option value="shelving">Shelving and moves</option>
+              <option value="loans">Loans</option>
+              <option value="reading">Reading</option>
+              <option value="catalog">Additions and edits</option>
+              <option value="checks">Shelf checks and activities</option>
+            </select></label
+          ><label
+            >This device is called<input
+              id="device-name"
+              maxlength="40"
+              placeholder="Kitchen tablet"
+              autocomplete="off"
+          /></label>
+        </div>
+        <p class="small">
+          A device with a name signs the changes made on it, so the family can see where each one
+          came from. Changes made before it had a name stay unsigned.
+        </p>
+        <div id="activity-list"></div>
+        <button id="activity-more" type="button" hidden>Show earlier changes</button>
+      </section>
+      <section id="insights" hidden>
+        <div id="insight-figures" class="stats"></div>
+        <div id="insight-charts" class="insight-grid"></div>
+      </section>
       <section id="history" hidden>
         <p>
           Historical audit entries are preserved exactly. They may predate the current catalog; they
@@ -569,6 +644,22 @@
         </p>
       </footer>
     </main>
+    <!-- Short messages about what just happened (toasts.js). -->
+    <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+    <dialog id="shelf-dialog" aria-labelledby="shelf-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="shelf-heading">Save this view as a shelf</h2>
+      <p id="shelf-summary" class="small"></p>
+      <form id="shelf-form">
+        <label>Shelf name<input name="name" maxlength="60" required autocomplete="off" /></label>
+        <button>Save shelf</button>
+        <button type="button" id="shelf-delete" hidden>Remove this shelf</button>
+      </form>
+    </dialog>
     <dialog id="wish-dialog">
       <button
         type="button"

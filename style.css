@@ -949,13 +949,6 @@ button[data-icon-button='only'] {
   max-height: 38vh;
   overflow: auto;
 }
-#undo-change {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  padding: 0.4rem;
-  background: var(--paper, #fff);
-}
 #stack-review fieldset {
   margin: 0.7rem 0;
 }

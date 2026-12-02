@@ -149,6 +149,7 @@ function validateBackup(x) {
       throw Error('Invalid shelf check.');
   }
   validateWishes(x.wishes);
+  validateShelves(x.shelves);
   validateCatalogs(x);
   const seen = new Set();
   for (const r of x.records) {
@@ -197,35 +198,78 @@ function validateBackup(x) {
   }
   return x;
 }
+// The last change that offered an undo: { label, before, after }, both whole states.
 let undoChange = null;
-$('#undo-last').onclick = () => {
-  if (!undoChange) return;
-  if (lastSaved !== undoChange.saved) {
-    undoChange = null;
-    $('#undo-change').hidden = true;
-    alert('The saved catalog has changed. Reload to see its latest version.');
+/** The parts of the library an undo puts back. The history and the sync bookkeeping stay. */
+const undoParts = ['records', 'wishes', 'collections', 'shelves'];
+/**
+ * Takes back the last change that offered an undo. It still applies after the change has
+ * been shared, as long as nothing else has changed the library since.
+ */
+function undoLast(change = undoChange) {
+  if (!change) return;
+  undoChange = null;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (undoParts.some((part) => !same(state[part], change.after[part]))) {
+    if (typeof toast === 'function')
+      toast('That can no longer be undone: the library has changed since.');
     return;
   }
-  if (commit(undoChange.before)) {
+  const next = { ...state };
+  for (const part of undoParts)
+    if (change.before[part] === undefined) delete next[part];
+    else next[part] = change.before[part];
+  next.history = [
+    ...state.history,
+    { action: 'undo', at: new Date().toISOString(), label: change.label },
+  ];
+  if (commit(next)) {
     options();
     render();
     $('#loan-notice').textContent = '';
+    if (typeof toast === 'function') toast('Undone.');
   }
-};
-function commit(next, undoLabel) {
+}
+/**
+ * Marks the history entries a change adds with this device's name, when it has one
+ * (see activity.js), so the family can see where a change was made.
+ */
+function signHistory(next) {
+  const name = devicePref('deviceName');
+  if (!name) return;
+  for (let i = state.history.length; i < next.history.length; i++) {
+    const entry = next.history[i];
+    if (entry && typeof entry === 'object' && !entry.by) entry.by = name;
+  }
+}
+/**
+ * Saves a new state of the library.
+ * `undoLabel` names the change ("return of 2 copies") and offers to undo it; `message`
+ * replaces the words shown with that offer. `foreign` marks a state put together from
+ * another device's changes or from a backup: its history is not this device's to sign,
+ * and it leaves a pending undo alone.
+ */
+function commit(next, undoLabel, message, foreign = false) {
   if (storageError) {
     alert('Saving is disabled because the previous browser data could not be loaded.');
     return false;
   }
   try {
+    if (!foreign) signHistory(next);
     const saved = JSON.stringify(next);
-    undoChange = undoLabel ? { before: state, saved } : null;
+    const change = undoLabel ? { label: undoLabel, before: state, after: next } : null;
+    if (!foreign) undoChange = change;
     state = next;
     persist(saved);
     // Lets the sync code show that there is something new to share (family-sync.js).
     if (typeof syncStateChanged === 'function') syncStateChanged();
-    $('#undo-change').hidden = !undoChange;
-    if (undoLabel) $('#undo-last').textContent = 'Undo ' + undoLabel;
+    if (undoLabel && typeof toast === 'function')
+      toast(message || 'Saved: ' + undoLabel + '.', {
+        action: 'Undo',
+        // The offer is for this change, even if another one has been saved since.
+        onAction: () => undoLast(change),
+        timeout: 10000,
+      });
     return true;
   } catch (e) {
     alert(
@@ -268,22 +312,126 @@ function near(a, b) {
   }
   return e + (i < a.length || j < b.length ? 1 : 0) <= 1;
 }
+// What a copy can be found by, worked out once per copy: its text, and that text's words.
+// A copy that is edited gets a new set of fields, so nothing here goes stale.
+const searchable = new WeakMap();
 function matches(b, q) {
-  const text = norm(
-    Object.values(b).join(' ') +
-      ' ' +
-      contained(b)
-        .map((a) => a['Contained works'])
-        .join(' '),
-  );
+  let found = searchable.get(b);
+  if (!found) {
+    const text = norm(
+      Object.values(b).join(' ') +
+        ' ' +
+        contained(b)
+          .map((a) => a['Contained works'])
+          .join(' '),
+    );
+    found = { text, words: null };
+    searchable.set(b, found);
+  }
   return norm(q)
     .trim()
     .split(/\s+/)
     .every(
       (token) =>
-        text.includes(token) ||
-        (token.length >= 5 && text.split(/[^\p{L}\p{N}]+/u).some((w) => near(w, token))),
+        found.text.includes(token) ||
+        (token.length >= 5 &&
+          (found.words ||= found.text.split(/[^\p{L}\p{N}]+/u)).some((w) => near(w, token))),
     );
+}
+// ---- Narrowing the collection --------------------------------------------------
+// A query is how the collection is narrowed: { search, quality, sort, fields }, where
+// `fields` maps a filter's field to the value chosen for it. The page's search box and
+// menus hold the current one; a saved shelf (smart-shelves.js) is a query with a name.
+/** The value a filter compares for one copy. */
+const filterValue = (b, field) =>
+  field === 'Format' ? binding(b) : String(b[field] ?? '') || 'Unspecified';
+/** The "Show only" choices: each tests one copy. `context` comes from queryContext(). */
+const qualityTests = {
+  unknown: (r) => !r.data.Author || binding(r.data) === 'Unknown',
+  uncertain: (r) =>
+    /unverified|uncertain|verify|unknown|provisional/i.test(
+      String(r.data.Notes) + ' ' + String(r.data['Edition / Cover']),
+    ),
+  missing: (r) => /missing/i.test(r.data.Notes ?? ''),
+  onloan: (r) => !!r.loan,
+  longloan: (r, context) => !!r.loan && daysBetween(r.loan.date, context.today) > 30,
+  overdue: (r, context) => daysOverdue(r.loan, context.today) > 0,
+  // A date still in the future (a mistyped one, or a clock set wrong) is not "recent".
+  recent: (r, context) => {
+    const age = context.added.has(r.id) ? daysBetween(context.added.get(r.id), context.today) : -1;
+    return age >= 0 && age <= 30;
+  },
+  noisbn: (r) => !String(r.data.ISBN ?? '').trim(),
+  nophoto: (r) =>
+    typeof photoUrls !== 'undefined' && !photoTypes.some((t) => photoUrls.has(photoKey(r.id, t))),
+};
+/** Today as YYYY-MM-DD, in this device's own time zone. */
+function localDay(date = new Date()) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+/**
+ * The day each copy was added, by copy ID. A copy added through the app has the day in
+ * its history. A copy the catalog lists as an acquisition carries its own date. The
+ * catalog's original copies have no day of their own, so they are never "recent".
+ */
+function addedDates() {
+  const added = new Map();
+  for (const r of state.records) {
+    const day = String(r.data['Date Added'] ?? '').slice(0, 10);
+    if (!r.id.startsWith('source-row-') && validLoanDate(day)) added.set(r.id, day);
+  }
+  for (const h of state.history)
+    if (
+      h &&
+      ['add', 'batch barcode add', 'CSV import'].includes(h.action) &&
+      typeof h.id === 'string' &&
+      typeof h.at === 'string' &&
+      Number.isFinite(Date.parse(h.at))
+    )
+      added.set(h.id, localDay(new Date(h.at)));
+  return added;
+}
+/** What the "Show only" tests need to know besides the copy itself. */
+function queryContext() {
+  return { today: localDay(), added: addedDates() };
+}
+/** How the collection is being narrowed right now, read from the page. */
+function currentQuery() {
+  const fields = {};
+  for (const s of $('#filters').querySelectorAll('select'))
+    if (s.value) fields[s.dataset.field] = s.value;
+  return {
+    search: $('#search').value || '',
+    quality: $('#quality').value || '',
+    sort: $('#sort').value || 'source',
+    fields,
+  };
+}
+/** Sets the search box and every menu from a query, and draws the result. */
+function applyQuery(query) {
+  $('#search').value = query.search || '';
+  $('#quality').value = query.quality || '';
+  $('#sort').value = query.sort || 'source';
+  for (const s of $('#filters').querySelectorAll('select'))
+    s.value = query.fields?.[s.dataset.field] || '';
+  page = 0;
+  render();
+}
+/**
+ * Whether a copy passes a query. `except` leaves one part of the query out ('search',
+ * 'quality' or a field's name), which is how a menu counts what each of its own choices
+ * would show.
+ */
+function recordPasses(r, query, context, except) {
+  if (except !== 'search' && query.search && !matches(r.data, query.search)) return false;
+  for (const [field, value] of Object.entries(query.fields || {}))
+    if (field !== except && filterValue(r.data, field) !== value) return false;
+  const test = except !== 'quality' && qualityTests[query.quality];
+  return !test || test(r, context);
 }
 const filterFields = [
   'Format',
@@ -302,13 +450,7 @@ function options() {
   );
   root.innerHTML = filterFields
     .map((f, i) => {
-      const vals = [
-        ...new Set(
-          active().map((r) =>
-            f === 'Format' ? binding(r.data) : String(r.data[f] ?? '') || 'Unspecified',
-          ),
-        ),
-      ].sort();
+      const vals = [...new Set(active().map((r) => filterValue(r.data, f)))].sort();
       return `<label>${esc(f)}<select data-field="${esc(f)}"><option value="">All</option>${vals.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select></label>`;
     })
     .join('');
@@ -348,33 +490,16 @@ function render() {
   ]
     .map(([n, s]) => `<div class="stat"><strong>${n}</strong><span>${s}</span></div>`)
     .join('');
-  const filters = [...$('#filters').querySelectorAll('select')];
-  let result = records.filter((r) => {
-    const b = r.data;
-    if (view === 'pretty' && b['Shelf Area'] !== 'Pretty Side') return false;
-    if (!matches(b, $('#search').value)) return false;
-    for (const s of filters) {
-      if (
-        s.value &&
-        (s.dataset.field === 'Format'
-          ? binding(b)
-          : String(b[s.dataset.field] ?? '') || 'Unspecified') !== s.value
-      )
-        return false;
-    }
-    switch ($('#quality').value) {
-      case 'unknown':
-        return !b.Author || binding(b) === 'Unknown';
-      case 'uncertain':
-        return /unverified|uncertain|verify|unknown|provisional/i.test(
-          String(b.Notes) + ' ' + String(b['Edition / Cover']),
-        );
-      case 'missing':
-        return /missing/i.test(b.Notes ?? '');
-    }
-    return true;
-  });
-  const sort = $('#sort').value;
+  const query = currentQuery(),
+    context = queryContext();
+  // The Pretty Side page shows only its own shelves; everything below narrows this pool.
+  const pool =
+    view === 'pretty' ? records.filter((r) => r.data['Shelf Area'] === 'Pretty Side') : records;
+  let result = pool.filter((r) => recordPasses(r, query, context));
+  // The menus say how many copies each choice would show, and saved shelves their totals.
+  if (typeof drawFilterCounts === 'function') drawFilterCounts(pool, query, context);
+  if (typeof drawShelfChips === 'function') drawShelfChips(pool, query, context);
+  const sort = query.sort;
   if (sort !== 'source') {
     const f = { title: 'Title', author: 'Author', shelf: 'Shelf Code' }[sort];
     result.sort((a, b) =>
@@ -399,6 +524,11 @@ function render() {
   $('#page').textContent = `Page ${page + 1} of ${Math.max(1, Math.ceil(result.length / 24))}`;
   $('#prev').disabled = page === 0;
   $('#next').disabled = (page + 1) * 24 >= result.length;
+  if (view === 'home' && typeof drawToday === 'function') drawToday();
+  if (view === 'activity' && typeof drawActivity === 'function') drawActivity();
+  if (view === 'insights' && typeof drawInsights === 'function') drawInsights();
+  // Copies another device has just changed are pointed out wherever they are shown.
+  if (typeof flashChanged === 'function') flashChanged();
 }
 function dl(obj) {
   return (
@@ -480,7 +610,7 @@ function detail(id) {
       const next = structuredClone(state);
       next.records.find((x) => x.id === id).deleted = true;
       next.history.push({ id, at: new Date().toISOString(), action: 'archive', before: b });
-      if (commit(next)) {
+      if (commit(next, 'archiving of ' + (b.Title || 'this copy'), 'Copy archived.')) {
         $('#detail').close();
         options();
         render();
@@ -537,6 +667,7 @@ $('#edit-form').onsubmit = (e) => {
   if (commit(next)) {
     options();
     render();
+    if (typeof toast === 'function') toast(before ? 'Copy saved.' : 'Copy added.');
     if (!before && e.submitter?.id === 'book-another') {
       edit(null, stackValues('book', data), true);
       e.target.elements.namedItem('Title').focus();
@@ -596,6 +727,8 @@ function mergedBackup() {
   }
   next.collections = mergeImportedWishes(next.collections, pendingImport.collections);
   next.wishes = mergeImportedWishes(next.wishes, pendingImport.wishes);
+  if (next.shelves || pendingImport.shelves)
+    next.shelves = mergeImportedWishes(next.shelves, pendingImport.shelves);
   for (const h of pendingImport.history) {
     if (!next.history.some((old) => JSON.stringify(old) === JSON.stringify(h)))
       next.history.push(h);
@@ -617,15 +750,7 @@ $('#quality').onchange = () => {
   page = 0;
   render();
 };
-$('#clear').onclick = () => {
-  $('#search').value = '';
-  $('#quality').value = '';
-  $('#filters')
-    .querySelectorAll('select')
-    .forEach((s) => (s.value = ''));
-  page = 0;
-  render();
-};
+$('#clear').onclick = () => applyQuery({ sort: $('#sort').value });
 $('#prev').onclick = () => {
   page--;
   render();
@@ -725,6 +850,32 @@ function validateWishes(items) {
       typeof item.found !== 'boolean'
     )
       throw Error('Invalid wish list entry.');
+    ids.add(item.id);
+  }
+}
+/** Saved shelves: each a named query (see "Narrowing the collection" above). */
+function validateShelves(items) {
+  if (items === undefined) return;
+  if (!Array.isArray(items)) throw Error('Invalid saved shelves.');
+  const ids = new Set();
+  for (const item of items) {
+    const q = item?.query;
+    if (
+      !item ||
+      typeof item.id !== 'string' ||
+      !item.id ||
+      ids.has(item.id) ||
+      typeof item.name !== 'string' ||
+      !item.name.trim() ||
+      !q ||
+      typeof q !== 'object' ||
+      ['search', 'quality', 'sort'].some((k) => typeof q[k] !== 'string') ||
+      !q.fields ||
+      typeof q.fields !== 'object' ||
+      Array.isArray(q.fields) ||
+      Object.values(q.fields).some((v) => typeof v !== 'string')
+    )
+      throw Error('Invalid saved shelf.');
     ids.add(item.id);
   }
 }

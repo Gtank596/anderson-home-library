@@ -904,6 +904,326 @@ var filled=migrateHandoff(begun);`);
     'PASS: collection templates, backup definitions, item references and older movie definitions.',
   );
 
+  // ---- What keeps itself up to date -----------------------------------------------
+  // Filters that count, saved shelves, undo, the activity list, the home page's panels,
+  // the charts' numbers and the shelf map, on a fresh copy of the invented catalog.
+  const live = withCatalog();
+  live.load(
+    'reading.js',
+    'notebook.js',
+    'smart-shelves.js',
+    'activity.js',
+    'today.js',
+    'insights.js',
+    'shelf-drag.js',
+  );
+  const now = live.run;
+  now("var ctx = { today: '2026-03-10', added: addedDates() }");
+  now("var q = (parts) => ({ search: '', quality: '', sort: 'source', fields: {}, ...parts })");
+  // A query narrows by search, by each menu and by one "Show only" test.
+  assert.equal(
+    now("active().filter(r=>recordPasses(r,q({fields:{Format:'Hardcover'}}),ctx)).length"),
+    5,
+  );
+  assert.equal(
+    now(
+      "active().filter(r=>recordPasses(r,q({search:'starfal',fields:{Format:'Paperback'}}),ctx)).length",
+    ),
+    3,
+  );
+  assert.equal(
+    now("active().filter(r=>recordPasses(r,q({quality:'no-such-test'}),ctx)).length"),
+    11,
+  );
+  // A menu counts what each of its own choices would show: its own choice is left out,
+  // every other part of the query still applies.
+  assert.equal(
+    now(
+      "JSON.stringify([...facetCounts(active(),q({fields:{Format:'Hardcover'}}),ctx,'Format')].sort())",
+    ),
+    JSON.stringify([
+      ['Hardcover', 5],
+      ['Paperback', 4],
+      ['Unknown', 2],
+    ]),
+  );
+  assert.equal(
+    now(
+      "facetCounts(active(),q({search:'starfall',fields:{Format:'Hardcover'}}),ctx,'Format').get('Paperback')",
+    ),
+    3,
+  );
+  assert.equal(
+    now("facetCounts(active(),q({fields:{Format:'Hardcover'}}),ctx,'Genre').get('Manga')"),
+    undefined,
+  );
+  // The catalog's own copies have no day they were added; an acquisition it dates does,
+  // and so does a copy added through the app.
+  assert.equal(now("ctx.added.get('acquisition-2030-01-15-emberandash')"), '2030-01-15');
+  assert.equal(now("ctx.added.has('source-row-2')"), false);
+  assert.equal(now("qualityCounts(active(),q({}),{...ctx,today:'2030-02-01'}).get('recent')"), 1);
+  assert.equal(now("qualityCounts(active(),q({}),{...ctx,today:'2030-06-01'}).get('recent')"), 0);
+  // Loans feed the same tests: out, out over a month, overdue.
+  assert.equal(
+    now(
+      "saveLoans(['source-row-4'],{borrower:'Sam',date:'2026-01-20',due:'2026-02-01'}) && saveLoans(['source-row-6'],{borrower:'Lee',date:'2026-03-01'})",
+    ),
+    true,
+  );
+  assert.equal(
+    now(
+      "JSON.stringify(['onloan','longloan','overdue'].map(k=>qualityCounts(active(),q({}),ctx).get(k)))",
+    ),
+    '[2,1,1]',
+  );
+  assert.equal(
+    now("qualityCounts(active(),q({fields:{Format:'Hardcover'}}),ctx).get('onloan')"),
+    0,
+  );
+
+  // Saved shelves are named queries. They are checked like the rest of a backup.
+  now(
+    "var shelf = { id: 'shelf-1', name: 'Paperbacks out', query: q({ quality: 'onloan', fields: { Format: 'Paperback' } }) }",
+  );
+  assert.equal(now('validateBackup({...state,shelves:[shelf]}).shelves.length'), 1);
+  assert.throws(() => now('validateBackup({...state,shelves:[shelf,shelf]})'), /saved shel/);
+  assert.throws(
+    () => now("validateBackup({...state,shelves:[{...shelf,name:' '}]})"),
+    /saved shel/,
+  );
+  assert.throws(
+    () =>
+      now(
+        'validateBackup({...state,shelves:[{...shelf,query:{...shelf.query,fields:{Format:1}}}]})',
+      ),
+    /saved shel/,
+  );
+  // Two queries are the same shelf whatever order they are sorted or written in.
+  assert.equal(
+    now(
+      "sameQuery(q({search:' moss ',sort:'title',fields:{Genre:'a',Format:'b'}}),q({search:'moss',fields:{Format:'b',Genre:'a'}}))",
+    ),
+    true,
+  );
+  assert.equal(now("sameQuery(q({quality:'onloan'}),q({}))"), false);
+  // A shelf's total follows the library; a built-in shelf is listed only while it holds something.
+  assert.equal(now('commit({...state,shelves:[shelf]})'), true);
+  assert.equal(
+    now('JSON.stringify(shelfSummaries(active(),ctx).map(s=>[s.shelf.name,s.count,s.builtIn]))'),
+    JSON.stringify([
+      ['Out on loan', 2, true],
+      ['Overdue', 1, true],
+      ['Paperbacks out', 2, false],
+    ]),
+  );
+  assert.equal(now("saveLoans(['source-row-6'],null)"), true);
+  assert.equal(now('shelfSummaries(active(),ctx).find(s=>!s.builtIn).count'), 1);
+
+  // Undo puts the copies back, keeps the history and says so in it. It still applies after
+  // the change has been shared (a commit that only moves the sync checkpoint)...
+  assert.equal(now("state.records.find(r=>r.id==='source-row-6').loan"), null);
+  now(
+    "commit({...state,syncRepo:'a/b',syncBase:{version:1,records:[],history:[]}},undefined,undefined,true)",
+  );
+  assert.equal(now('undoChange.label'), 'return of 1 copy');
+  now('undoLast()');
+  assert.equal(now("state.records.find(r=>r.id==='source-row-6').loan.borrower"), 'Lee');
+  assert.equal(now('state.syncRepo'), 'a/b');
+  assert.equal(now('JSON.stringify(state.history.at(-1).label)'), '"return of 1 copy"');
+  assert.equal(now("state.history.filter(h=>h.action==='return').length"), 1);
+  // ...but not once something else has changed the copies in between.
+  now("saveLoans(['source-row-6'],null); var offered = undoChange");
+  now("(()=>{const x=structuredClone(state);x.records[0].data.Notes='Edited since';commit(x)})()");
+  now('undoLast(offered)');
+  assert.equal(now("state.records.find(r=>r.id==='source-row-6').loan"), null);
+  assert.equal(now('state.records[0].data.Notes'), 'Edited since');
+
+  // A device with a name signs the history it adds, and nothing it merely received.
+  now("deviceVault.prefs.deviceName = 'Hall tablet'");
+  now(
+    "(()=>{const x=structuredClone(state);x.history.push({id:'source-row-9',action:'archive',at:'2030-03-10T09:00:00.000Z'});commit(x)})()",
+  );
+  assert.equal(now('state.history.at(-1).by'), 'Hall tablet');
+  now(
+    "(()=>{const x=structuredClone(state);x.history.push({id:'source-row-9',action:'edit',at:'2030-03-10T09:05:00.000Z',before:{},after:{}});commit(x,undefined,undefined,true)})()",
+  );
+  assert.equal(now('state.history.at(-1).by'), undefined);
+
+  // The history, in plain words.
+  const said = (entry, title = 'Tidewater') => {
+    live.context.entry = entry;
+    live.context.entryTitle = title;
+    return now('describeChange(entry, entryTitle)?.text');
+  };
+  assert.equal(
+    said({
+      action: 'edit',
+      before: { 'Shelf Code': 'G01', Notes: null },
+      after: { 'Shelf Code': 'P04', Notes: 'x' },
+    }),
+    'Moved Tidewater from G01 to P04, and edited Notes',
+  );
+  assert.equal(
+    said({ action: 'edit', before: { Author: 'a' }, after: { Author: 'b' } }),
+    'Edited Tidewater: Author',
+  );
+  assert.equal(
+    said({ action: 'lend', after: { borrower: 'Sam', date: '2030-01-20', due: '2030-02-01' } }),
+    'Lent Tidewater to Sam, due 2030-02-01',
+  );
+  assert.equal(
+    said({ action: 'return', before: { borrower: 'Sam' } }),
+    'Tidewater came back from Sam',
+  );
+  assert.equal(
+    said({
+      action: 'reader note',
+      before: [],
+      after: [{ name: 'Ann', status: 'Finished', note: '' }],
+    }),
+    'Ann marked Tidewater as finished',
+  );
+  assert.equal(
+    said({ action: 'move shelf', before: 'Garage · G01', after: 'Pretty Side · P04' }),
+    'Moved Tidewater from Garage · G01 to Pretty Side · P04',
+  );
+  assert.equal(said({ action: 'undo', label: 'return of 1 copy' }), 'Undid: return of 1 copy');
+  assert.equal(said({ action: 'handoff update' }), undefined);
+  // Copies changed in one step make one line; a catalog update's plain date is left out;
+  // the newest comes first.
+  live.context.feedHistory = [
+    {
+      id: 'source-row-4',
+      action: 'lend',
+      at: '2030-03-01T10:00:00.000Z',
+      after: { borrower: 'Sam' },
+    },
+    {
+      id: 'source-row-6',
+      action: 'lend',
+      at: '2030-03-01T10:00:00.000Z',
+      after: { borrower: 'Sam' },
+    },
+    { id: 'source-row-2', action: 'handoff update', at: '2030-01-15' },
+    { id: 'source-row-9', action: 'archive', at: '2030-03-02T08:00:00.000Z', by: 'Hall tablet' },
+    'not an entry',
+  ];
+  assert.equal(
+    now(
+      'JSON.stringify(activityFeed(feedHistory,state.records).map(r=>[r.text,r.ids.length,r.by,r.group]))',
+    ),
+    JSON.stringify([
+      ['Archived The Salt Road: The Complete Trilogy', 1, 'Hall tablet', 'catalog'],
+      ['Lent 2 copies to Sam', 2, '', 'loans'],
+    ]),
+  );
+
+  // The home page: the day's pick is the same all day on every device, skips what is out
+  // on loan or already finished, and moves on with the date.
+  assert.equal(
+    now("todaysPick(active(),'2030-03-10').id"),
+    now("todaysPick(active(),'2030-03-10').id"),
+  );
+  assert.equal(
+    now(
+      "new Set(Array.from({length:30},(_,i)=>todaysPick(active(),'2030-04-'+String(i+1).padStart(2,'0')).id)).size > 3",
+    ),
+    true,
+  );
+  assert.equal(
+    now("Array.from({length:60},(_,i)=>todaysPick(active(),'2031-01-'+i)).some(r=>r.loan)"),
+    false,
+  );
+  assert.equal(
+    now(
+      "todaysPick([{id:'a',data:{},readers:[{name:'Ann',status:'Finished',note:''}]}],'2030-03-10')",
+    ),
+    null,
+  );
+  // Loans due back: overdue, or due within three days.
+  assert.equal(
+    now("JSON.stringify(loansDue(lendable(),'2026-03-10').map(r=>r.id))"),
+    '["source-row-4"]',
+  );
+  assert.equal(now("loansDue(lendable(),'2026-01-25').length"), 0);
+  assert.equal(now("loansDue(lendable(),'2026-01-29').length"), 1);
+  assert.equal(
+    now(
+      "JSON.stringify(readingNow([{id:'a',data:{},readers:[{name:'Ann',status:'Reading',note:''},{name:'Ben',status:'Finished',note:''}]}]).map(x=>x.name))",
+    ),
+    '["Ann"]',
+  );
+
+  // The charts' numbers.
+  assert.equal(
+    now("JSON.stringify(recentMonths('2030-02-15',4))"),
+    '["2029-11","2029-12","2030-01","2030-02"]',
+  );
+  assert.equal(
+    now(
+      "JSON.stringify(perMonth(['2030-01-03','2030-01-30','2029-06-01','2030-02-01'],recentMonths('2030-02-15',3)))",
+    ),
+    '[["2029-12",0],["2030-01",2],["2030-02",1]]',
+  );
+  assert.equal(
+    now("JSON.stringify(tally(active(),'Format'))"),
+    '[["Hardcover",5],["Paperback",4],["Unknown",2]]',
+  );
+  assert.equal(
+    now(
+      "JSON.stringify(readerTotals([{readers:[{name:'Ann',status:'Finished',note:''}]},{readers:[{name:'ann',status:'Reading',note:''},{name:'Ben',status:'',note:'x'}]}]))",
+    ),
+    JSON.stringify([{ name: 'Ann', Finished: 1, Reading: 1, 'Want to read': 0 }]),
+  );
+
+  // The shelf map follows the copies. A cubby lists what the catalog placed there and is
+  // still there, then what has arrived since; an unmatched observation stays as it was.
+  assert.equal(
+    now(
+      "JSON.stringify((({copies,unmatched,left})=>[copies,unmatched,left])(cubbyContents('P02',active())))",
+    ),
+    '[2,0,0]',
+  );
+  assert.equal(
+    now(
+      "JSON.stringify((({copies,unmatched,left})=>[copies,unmatched,left])(cubbyContents('P03',active())))",
+    ),
+    '[0,1,0]',
+  );
+  // Dropping a book on a cubby records the move; dropping it where it already is does nothing.
+  assert.equal(now("moveToCubby('source-row-2','P02')"), false);
+  assert.equal(now("moveToCubby('source-row-5','P03')"), false);
+  assert.equal(now("moveToCubby('source-row-4','P03')"), true);
+  assert.equal(
+    now(
+      'JSON.stringify((({action,before,after,by})=>[action,before,after,by])(state.history.at(-1)))',
+    ),
+    JSON.stringify(['move shelf', 'G01', 'Pretty Side · P03', 'Hall tablet']),
+  );
+  assert.equal(now("moveToCubby('source-row-2','P03')"), true);
+  assert.equal(
+    now(
+      "JSON.stringify((({copies,unmatched,left})=>[copies,unmatched,left])(cubbyContents('P02',active())))",
+    ),
+    '[1,0,1]',
+  );
+  assert.equal(
+    now(
+      "JSON.stringify(cubbyContents('P03',active()).rows.map(r=>[r.record?.id??null,!!r.placement]))",
+    ),
+    JSON.stringify([
+      [null, true],
+      // Arrivals follow in title order: "The Lighthouse Almanac", then "Tidewater".
+      ['source-row-2', false],
+      ['source-row-4', false],
+    ]),
+  );
+  now('undoLast()');
+  assert.equal(now("state.records.find(r=>r.id==='source-row-2').data['Shelf Code']"), 'P02');
+  console.log(
+    'PASS: filter counts, saved shelves, undo, signed history, the activity list, the home page, chart numbers and the shelf map.',
+  );
+
   // ---- The page itself ---------------------------------------------------------
   // The offline worker saves the scripts index.html lists; each must exist, and none may be inline.
   const html = script('index.html');
@@ -944,7 +1264,17 @@ var filled=migrateHandoff(begun);`);
   );
   assert.match(html, /<div id="reset-device" hidden>/);
   assert.equal((form.match(/<input/g) || []).length, 2);
-  for (const id of ['home', 'catalog', 'bookstore', 'reading', 'loans', 'history', 'backup-page'])
+  for (const id of [
+    'home',
+    'catalog',
+    'bookstore',
+    'reading',
+    'loans',
+    'activity',
+    'insights',
+    'history',
+    'backup-page',
+  ])
     assert.match(
       html,
       new RegExp('<section id="' + id + '"[^>]* hidden'),

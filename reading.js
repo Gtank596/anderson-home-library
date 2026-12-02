@@ -225,6 +225,7 @@ function readerForm(id) {
       after: copy.readers,
     });
     if (commit(next)) {
+      if (typeof toast === 'function') toast('Reader note saved.');
       $('#reader-name').value = name;
       updateReadingMenus();
       drawProfile();

@@ -1,0 +1,564 @@
+/* The parts of the app that move or keep themselves up to date: page changes, messages,
+   the home page's panels, filter chips and saved shelves, the activity page, the charts,
+   and dragging a book to a shelf. */
+:root {
+  /* Chart marks. Deeper than the accent, which is too pale to read as a bar. */
+  --chart: #9b7df0;
+  --good: #7fd1a0;
+}
+
+/* ---- Motion ------------------------------------------------------------------
+   Everything here is left out for anyone who has asked their device for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  main[data-enter] > section:not([hidden]),
+  main[data-enter] > .tools:not([hidden]),
+  main[data-enter] > .screen-title {
+    animation: page-in 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  main[data-enter='back'] > section:not([hidden]),
+  main[data-enter='back'] > .tools:not([hidden]),
+  main[data-enter='back'] > .screen-title {
+    animation-name: page-back;
+  }
+  dialog[open] {
+    animation: dialog-in 180ms ease-out both;
+  }
+  dialog[open]::backdrop {
+    animation: fade-in 180ms ease-out both;
+  }
+  .card,
+  .set-card,
+  .row-link,
+  .btn,
+  .stat,
+  .today-panel,
+  .chip {
+    transition:
+      transform 140ms ease,
+      border-color 140ms ease,
+      background-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+  .card:hover,
+  .set-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px #0006;
+  }
+  .card:active,
+  .set-card:active,
+  .row-link:active,
+  .btn:active {
+    transform: scale(0.985);
+  }
+  .toast {
+    animation: toast-in 200ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .toast.leaving {
+    animation: toast-out 180ms ease-in both;
+  }
+  .just-changed {
+    animation: point-out 1.4s ease-out 2;
+  }
+  .bar,
+  .column-bar {
+    transition:
+      width 400ms cubic-bezier(0.2, 0.7, 0.2, 1),
+      height 400ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+@keyframes page-back {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes point-out {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  30% {
+    box-shadow: 0 0 0 3px var(--good);
+  }
+}
+/* Without motion, a changed copy is still pointed out: by a steady outline. */
+.just-changed {
+  outline: 2px solid var(--good);
+  outline-offset: 2px;
+}
+
+/* ---- Messages -----------------------------------------------------------------*/
+.toasts {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(34rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.6rem 0.6rem 1rem;
+  border: 1px solid #645971;
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: #2a2c38;
+  color: var(--text);
+  box-shadow: 0 10px 30px #000a;
+  pointer-events: auto;
+}
+.toast[data-kind='problem'] {
+  border-left-color: #f09a9a;
+}
+.toast > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toast button {
+  flex: none;
+  min-height: 40px;
+  padding: 0.35rem 0.8rem;
+  white-space: nowrap;
+}
+.toast .toast-close {
+  min-width: 40px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+@media print {
+  .toasts {
+    display: none;
+  }
+}
+
+/* ---- Chips: the filters in use, and saved shelves ----------------------------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+.chip--plain {
+  border-style: dashed;
+  background: none;
+  color: var(--muted);
+}
+.chip-count {
+  min-width: 1.6rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: #3b354d;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.shelf-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: #3b354d;
+}
+.shelf-chip[aria-pressed='true'] .chip-count {
+  background: var(--accent);
+  color: var(--bg);
+}
+.shelf-chips,
+.active-filters,
+.today-shelves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.shelf-chips {
+  margin-bottom: 1.5rem;
+}
+.active-filters {
+  margin-bottom: 1rem;
+}
+#shelf-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 24rem;
+}
+
+/* ---- The home page, about today ----------------------------------------------- */
+.today {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.today-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.today-panel h2 {
+  margin: 0 0 0.6rem;
+  color: var(--accent);
+  font: 600 0.75rem/1.4 system-ui;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.today-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.today-panel li {
+  margin-bottom: 0.55rem;
+  overflow-wrap: anywhere;
+}
+.today-panel small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.today-more {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  font-size: 0.85rem;
+}
+.today-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.6rem;
+  text-align: left;
+}
+.today-pick strong {
+  display: block;
+  font:
+    1.15rem/1.3 Georgia,
+    serif;
+}
+.today-pick .copy-thumbnail {
+  flex: none;
+  width: 56px;
+  height: 80px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+/* ---- Latest activity ------------------------------------------------------------ */
+#activity h2 {
+  margin: 1.8rem 0 0.6rem;
+  font-size: 1.2rem;
+}
+.activity-day {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.activity-row {
+  display: grid;
+  grid-template-columns: 4.6rem 1fr;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.today-panel .activity-row {
+  margin: 0;
+  border-top: 0;
+  padding: 0.3rem 0;
+}
+.activity-row time {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  padding-top: 0.15rem;
+}
+.activity-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.activity-row details {
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+}
+.new-tag {
+  display: inline-block;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid #3f7a59;
+  border-radius: 4px;
+  background: #1f3a2c;
+  color: #c9f2d9;
+  font-size: 0.72rem;
+}
+#activity-more {
+  margin: 1rem 0 2rem;
+}
+
+/* ---- Insights --------------------------------------------------------------------- */
+#insights {
+  padding-bottom: 3rem;
+}
+.insight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.insight {
+  min-width: 0;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.insight h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.insight > .small {
+  margin: 0.3rem 0 1rem;
+}
+.bar-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* One row: its name, a bar, and its number at the end of the bar's track. */
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 38%) 1fr 3rem;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+.bar-row:disabled {
+  opacity: 1;
+}
+.bar-row:not(:disabled):hover {
+  background: #2a2c38;
+}
+.bar-row:not(:disabled):hover .bar {
+  filter: brightness(1.2);
+}
+.bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
+.bar-track {
+  display: block;
+  height: 12px;
+}
+.bar {
+  display: block;
+  width: 0;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--chart);
+}
+/* A row that counts nothing draws no bar at all. */
+.bar[data-share='0'] {
+  min-width: 0;
+}
+.bar-figure {
+  color: var(--text);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* Twelve months as columns standing on one baseline. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+  height: 11rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1.5rem;
+  position: relative;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  height: 100%;
+  position: relative;
+}
+.column:hover .column-bar {
+  filter: brightness(1.2);
+}
+.column-figure {
+  min-height: 1.2rem;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.column-bar {
+  width: min(24px, 70%);
+  height: 0;
+  border-radius: 4px 4px 0 0;
+  background: var(--chart);
+}
+.column-name {
+  position: absolute;
+  top: 100%;
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.insight details {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
+}
+.insight-table {
+  width: 100%;
+  margin-top: 0.5rem;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.insight-table th,
+.insight-table td {
+  padding: 0.3rem 0.4rem;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.insight-table th:last-child,
+.insight-table td:last-child {
+  text-align: right;
+}
+
+/* ---- Dragging a book to a shelf ----------------------------------------------------- */
+.drag-ghost {
+  position: fixed;
+  z-index: 30;
+  top: 0;
+  left: 0;
+  max-width: 16rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: #3b354d;
+  color: var(--text);
+  box-shadow: 0 10px 30px #000a;
+  font-size: 0.9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.carrying-copy,
+.carrying-copy * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.carrying-copy .cubby {
+  border-style: dashed;
+}
+.cubby.drop-target {
+  border: 1px solid var(--accent);
+  background: #3b354d;
+  box-shadow: 0 0 0 3px #c6b3f455;
+}
+/* On the Pretty Side a long press picks a book up, so it must not select its text
+   or open the browser's own menu. */
+#shelf-map:not([hidden]) ~ #catalog .card,
+.placement-link {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#shelf-map:not([hidden]) ~ #catalog .card,
+#shelf-map .placement-link {
+  cursor: grab;
+}
+
+@media (max-width: 650px) {
+  .activity-row {
+    grid-template-columns: 3.9rem 1fr;
+  }
+  .bar-row {
+    grid-template-columns: minmax(5rem, 40%) 1fr 2.4rem;
+  }
+  .toast {
+    padding-left: 0.8rem;
+  }
+}
+
+/* In the home panels and the activity list a book's name reads as a line of text. */
+.today-panel .copy-link,
+.activity-row .copy-link {
+  display: inline;
+  margin: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: var(--text);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: #645971;
+  text-underline-offset: 3px;
+}
+.today-panel .copy-link:hover,
+.activity-row .copy-link:hover {
+  background: none;
+  text-decoration-color: var(--accent);
+}

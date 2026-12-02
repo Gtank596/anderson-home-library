@@ -14,6 +14,8 @@ const screens = {
   store: 'Bookstore mode',
   reading: 'Reading room',
   loans: 'Out on loan',
+  activity: 'Latest activity',
+  insights: 'Insights',
   history: 'Corrections & archives',
   backup: 'Backups & sharing',
 };
@@ -51,6 +53,8 @@ function selectView(name) {
   $('#bookstore').hidden = view !== 'store';
   $('#reading').hidden = view !== 'reading';
   $('#loans').hidden = view !== 'loans';
+  $('#activity').hidden = view !== 'activity';
+  $('#insights').hidden = view !== 'insights';
   $('#history').hidden = view !== 'history';
   $('#backup-page').hidden = view !== 'backup';
   // The sign-in form is the same one Backups & sharing uses to connect.
@@ -72,8 +76,20 @@ function selectView(name) {
   render();
 }
 // Shows a page from its top, and moves focus to its heading so screen readers announce it.
+// A different page slides in: from the right going deeper, from the left going back home.
+// The stylesheet leaves the movement out for anyone who has asked for reduced motion.
 function showScreen(name) {
+  const from = view;
+  // Leaving the activity page: what was marked new there has now been seen.
+  if (from === 'activity' && name !== from) activitySeen();
   selectView(name);
+  if (view !== from) {
+    const main = $('main');
+    delete main.dataset.enter;
+    // Reading a layout value restarts the animation when two changes follow closely.
+    void main.offsetWidth;
+    main.dataset.enter = view === 'home' ? 'back' : 'forward';
+  }
   window.scrollTo(0, 0);
   if (document.querySelector('dialog[open]')) return;
   const heading = view === 'home' ? $('#home h1') : $('#screen-title');

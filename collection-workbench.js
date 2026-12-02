@@ -214,6 +214,7 @@ function shelfInventory(initial = '') {
       if (commit(next)) {
         workDialog.close();
         render();
+        toast('Shelf check saved for ' + location + '.');
       }
     };
     $('#inv-find').oninput = (e) => {

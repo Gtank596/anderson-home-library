@@ -19,6 +19,8 @@ It is a plain web page with no build step, no installation and no paid service.
 - [Bookstore mode](#bookstore-mode)
 - [Reading room](#reading-room)
 - [Out on loan](#out-on-loan)
+- [Latest activity](#latest-activity)
+- [Insights](#insights)
 - [Puzzles, movies and your own collections](#puzzles-movies-and-your-own-collections)
 - [Corrections & archives](#corrections--archives)
 - [Backups & sharing](#backups--sharing)
@@ -65,18 +67,33 @@ It is the same library either way, with the same saved copies and the same sign-
 
 The home screen links to every page. Each page has a Home link at the top and its own address, so the browser's back button and bookmarks work.
 
+**The home screen is about today.** Under the counts it shows what applies right now, and leaves out what does not:
+
+- **Due back:** loans that are overdue or due within three days.
+- **Today's pick:** one book that is on its shelf and that nobody has finished. It is the same on every family device for the whole day, and a different one tomorrow.
+- **Reading now:** what each reader is in the middle of.
+- **New on the shelves:** copies added in the last thirty days.
+- **Your shelves:** saved shelves with their running totals (see [The collection](#the-collection)).
+- **Latest activity:** the three most recent changes.
+
 | Page                   | Address      | What it is for                                                    |
 | ---------------------- | ------------ | ----------------------------------------------------------------- |
-| Home                   | `#/`         | Counts for the library and links to everything else               |
+| Home                   | `#/`         | What is going on today, and links to everything else              |
 | The collection         | `#/catalog`  | Search, filter, add and edit copies; switch to other collections  |
 | Bookstore mode         | `#/store`    | Scan or type an ISBN to see whether you own it; the wish list     |
 | Pretty Side            | `#/pretty`   | The display shelves, cubby by cubby                               |
 | Reading room           | `#/reading`  | Reader profiles, tonight's picks and series order                 |
 | Out on loan            | `#/loans`    | Lend copies and see who has what                                  |
+| Latest activity        | `#/activity` | Who added, moved, lent or finished what, newest first             |
+| Insights               | `#/insights` | The collection, the reading and the lending in charts             |
 | Corrections & archives | `#/history`  | Catalog history, matches to review and the original files         |
 | Backups & sharing      | `#/backup`   | Download or restore a backup, export a CSV, sync family devices   |
 
 At the right of the header, every page shows whether this device's edits have been shared: **Synced**, **3 changes waiting**, **Sync problem** or **Offline**. Edits are shared a few seconds after you make them; selecting the status opens Backups & sharing.
+
+**Messages and Undo.** A short message at the bottom of the page says what just happened: a copy saved, a book lent, changes arriving from another device. It leaves by itself after a few seconds. Lending, returning, moving, archiving, importing and removing a shelf also offer **Undo** in that message. Undo still works after the change has been shared, as long as nothing else has changed the library since; it puts the copies back and notes the undo in the history.
+
+**Motion.** Pages slide in and dialogs fade in. Anyone who has asked their device for reduced motion gets none of it.
 
 Addresses from before the home screen existed (`#store`) still open the same page. A printed shelf label opens that shelf's check (`#shelf=P01`).
 
@@ -84,7 +101,12 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 
 **Searching.** Search covers title, author, series, genre, ISBN, notes, edition, shelf and contained works. It ignores case and accents, and tolerates one inserted, deleted or substituted character in words of five letters or more. Omnibus contents and the stories inside anthology volumes are searchable but do not count as extra physical copies.
 
-**Filtering and sorting.** Filter by binding, owner, read status, genre, series, shelf area, shelf code, shelf look, or metadata notes. Sort by original shelf order, title, author or shelf code.
+**Filtering and sorting.** Filter by binding, owner, read status, genre, series, shelf area, shelf code or shelf look. **Show only** narrows to copies that are out on loan, overdue, lent out over a month, added in the last thirty days, without an ISBN or a photo, or flagged in their notes. Sort by original shelf order, title, author or shelf code.
+
+- **Every choice says how many copies it would show**, given the search and the other filters already in use. A choice that would show nothing cannot be picked.
+- **The filters in use are listed above the results**, each with a way to drop it.
+
+**Saved shelves.** Once the list is narrowed, **Save this view as a shelf** keeps that search and those filters under a name, such as "Unread fantasy hardcovers". A shelf is not a list of books: it is recounted whenever the library changes, so a book that starts to match joins it by itself. Shelves appear above the collection and on the home screen with their totals, and are shared with the family. **Out on loan**, **Overdue** and **Added this month** are built in and shown while they hold something. Removing a shelf does not touch its books.
 
 **One card is one physical volume.** Open a card to see everything recorded about that copy, its unchanged imported record, its history, and any audits that explicitly reference it.
 
@@ -101,9 +123,11 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 
 ## Pretty Side
 
-Pretty Side shows the 24 display cubbies, P01 to P24, with the placements confirmed in the catalog's latest inventory. Read cubbies left to right, top to bottom, and open a cubby for its books. **Find my copy** on a book's page jumps here and highlights its cubby.
+Pretty Side shows the 24 display cubbies, P01 to P24. Read cubbies left to right, top to bottom, and open a cubby for its books. **Find my copy** on a book's page jumps here and highlights its cubby.
 
-The map describes that confirmed inventory. Personal edits made since may differ.
+**The map follows the books.** A cubby lists the copies whose shelf code puts them there now: first the ones the catalog's latest inventory confirmed, in the order they were seen, then any that have been placed there since. A cubby also says how many confirmed copies have since moved away. Observations that were never matched to a copy stay listed as they were.
+
+**Drag a book to move it.** Drag a book, from the list below the map or from an open cubby, onto a cubby. With a mouse, just drag. On a touch screen, press and hold the book until it lifts, then drag; a quick swipe still scrolls the page. Near the top or bottom edge the page scrolls, so a book far down the list can reach the map. The move is saved at once, recorded in the copy's history, and can be undone from the message that follows. Editing a copy's shelf code does the same without dragging.
 
 ## Bookstore mode
 
@@ -145,7 +169,29 @@ Things to know:
 - The page lists everything that is out: overdue copies first, then by due date, then the ones out longest. Each shows how long it has been out. Set or change **Due back** right in the list.
 - The home screen shows how many copies are out and how many are overdue.
 - Marking a copy returned shows its home shelf for reshelving.
-- Lending and returning are recorded in each copy's history.
+- Lending and returning are recorded in each copy's history, and both can be undone from the message that follows.
+
+## Latest activity
+
+The change history every device already keeps and shares, in plain words and newest first: "Lent Tidewater to Sam, due 2026-12-14", "Moved Dune from G04 to P12", "Ann marked Jane Eyre as finished". Select a line to open that copy.
+
+- **Show** narrows the list to shelving, loans, reading, additions and edits, or checks.
+- Copies changed in one step, such as five books lent together, make one line that opens to list them.
+- **This device is called** gives the device a name, for example "Kitchen tablet". A named device signs the changes made on it, and the name is shown under each of them on every device. The app has no accounts, so this says where a change was made, not who made it. Changes made before a device had a name stay unsigned.
+- Changes that arrived from another device are marked **New** until you have looked at the page, and the home screen says how many there are.
+- A catalog update, which touches hundreds of copies at once, is listed under Corrections & archives instead.
+
+**Changes appear while you watch.** When another device's changes arrive, the page you are on is redrawn where it stands: the changed copies are outlined for a few seconds, and a message offers to show what changed. Nothing reloads, and the scroll position is kept. A sync is skipped while a dialog is open, and runs at the next check after it closes.
+
+## Insights
+
+Charts drawn from the library as it is now, and redrawn when it changes:
+
+- **Books by genre, format, shelf area and owner.** Selecting a bar opens the collection narrowed to it. The genre chart shows the ten largest and says how many more there are.
+- **Added, month by month** and **Lent, month by month**, over the last twelve months, each with a table of the same numbers. A loan that was undone is still counted in the month it was made.
+- **Finished, by reader**, from the reading statuses saved on each book.
+
+The catalog's original copies carry no date of their own, so "added" counts copies added through the app and acquisitions the catalog dates.
 
 ## Puzzles, movies and your own collections
 
@@ -156,7 +202,7 @@ Open the picker at the top of the collection page to switch between Books, Puzzl
 - **Search scope → Everything** searches all collections at once, including copies on loan.
 - **Import CSV** adds items from a spreadsheet, after you map its columns to fields.
 - **Scan a stack** adds several items in a row by barcode. **Move a stack** gives several copies a new shelf, cabinet or box in one step.
-- After a CSV import or a scanned stack is added, an **Undo** button appears at the top of the page.
+- After a CSV import, a scanned stack or a moved stack, the message that follows offers **Undo**.
 - **Shelf inventory** checks a location: mark what is there, what is on loan and what is missing. It also prints QR labels for shelves and cabinets; scanning a label opens that location's check.
 - **Shopping check / barcode lookup** (other collections) looks up a product barcode to see whether you already own it.
 - Puzzles can record a missing piece and where the gap is.
@@ -197,10 +243,11 @@ How it behaves:
 
 - The token is kept in the tab's memory only, until you sign out or reload. Let your browser or password manager save it, and filling it back in is one tap.
 - A token that expired still opens the device, but GitHub refuses it and the status shows **Sync problem**. Make a new token and enter it in the form on this page.
-- Each connected, visible tab checks every 30 seconds. **Sync now** checks immediately.
+- Each connected, visible tab checks every 30 seconds, and at once when you come back to it or the connection returns. **Sync now** checks immediately.
+- A problem with syncing is said once in a message, and stays on the status in the header until it is solved.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
 - Edits made offline stay on the device and sync when the connection is back.
-- The private file holds changed copies, reader notes, borrower names, wish lists, collections and change history.
+- The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, collections and change history.
 - **Photos are shared too.** Each photo is a file in the private repository's `photos` folder. A photo added on one device, including a fetched cover, appears on the others after their next sync. When two devices replace the same picture, the shared one is kept on both. Up to twenty photos are sent or fetched per sync; the rest follow.
 - GitHub's file size limit bounds how much history can be shared. Keep downloading backups as usual.
 - Use the same version of the app on every device before syncing.
@@ -294,7 +341,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 
 ## Working on the code
 
-**Layout.** Every script is a plain file; there are no modules and no bundler. `index.html` lists the scripts. `vault.js` encrypts what the device saves; `boot.js` asks for the password when the device is locked, loads the catalog saved on it and then runs the other scripts in order. `app.js` holds the catalog and storage, `navigation.js` the pages, `family-sync.js` shared updates, and the other scripts one feature each. `qr-label-code.js` is third-party (see `QR-LICENSE.txt`).
+**Layout.** Every script is a plain file; there are no modules and no bundler. `index.html` lists the scripts. `vault.js` encrypts what the device saves; `boot.js` asks for the password when the device is locked, loads the catalog saved on it and then runs the other scripts in order. `app.js` holds the catalog, storage and filtering, `navigation.js` the pages, `family-sync.js` shared updates, and the other scripts one feature each. `qr-label-code.js` is third-party (see `QR-LICENSE.txt`).
 
 **No inline code.** The Content-Security-Policy blocks inline scripts, inline event handlers and inline styles. Put behaviour in a script file and appearance in a stylesheet.
 
@@ -304,7 +351,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing and collections. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen's panels, the charts' numbers and the shelf map. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 
