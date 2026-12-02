@@ -2,14 +2,38 @@
 const original = LIBRARY_DATA.books;
 const audits = {
   ...LIBRARY_DATA.audits,
-  '2026-11-21 field corrections': HANDOFF.changes,
-  '2026-11-21 owner confirmations': HANDOFF.ownerDetails,
-  '2026-11-21 display notes': HANDOFF.displayNotes,
-  '2026-11-21 review needed': HANDOFF.review,
+  ...(HANDOFF.revision
+    ? {
+        [HANDOFF.revision + ' field corrections']: HANDOFF.changes,
+        [HANDOFF.revision + ' owner confirmations']: HANDOFF.ownerDetails,
+        [HANDOFF.revision + ' display notes']: HANDOFF.displayNotes,
+        [HANDOFF.revision + ' review needed']: HANDOFF.review,
+      }
+    : {}),
 };
-const fields = [...new Set(HANDOFF.records.flatMap((r) => Object.keys(r.data)))].filter(
-  (k) => k !== '_source_row',
-);
+// The fields every book has. A loaded catalog may add more of its own.
+const bookFields = [
+  'Title',
+  'Author',
+  'Genre',
+  'Series',
+  'Series #',
+  'Shelf Look',
+  'Shelf Area',
+  'Shelf Code',
+  'Read Status',
+  'Owned By',
+  'Format',
+  'Edition / Cover',
+  'Condition',
+  'Other Genre',
+  'ISBN',
+  'Notes',
+  'Date Added',
+];
+const fields = [
+  ...new Set([...bookFields, ...HANDOFF.records.flatMap((r) => Object.keys(r.data))]),
+].filter((k) => k !== '_source_row');
 const KEY = 'anderson-library-v1';
 const norm = (s) =>
   String(s ?? '')
@@ -38,7 +62,9 @@ try {
     const parsed = JSON.parse(raw);
     validateBackup(parsed);
     state = parsed;
-    if (parsed.catalogRevision !== HANDOFF.revision) {
+    // With no catalog on this device, saved records are shown as they are. They are
+    // brought up to date once a catalog is loaded.
+    if (HANDOFF.revision && parsed.catalogRevision !== HANDOFF.revision) {
       localStorage.setItem(KEY + '-before-' + HANDOFF.revision, raw);
       const upgraded = migrateHandoff(parsed);
       localStorage.setItem(KEY, JSON.stringify(upgraded));
@@ -50,6 +76,11 @@ try {
   $('#storage-status').textContent =
     'Saved browser data could not be loaded. Available catalog shown; saving is disabled to protect your existing data. Export it or use another browser.';
 }
+// Saved records can carry fields that only a loaded catalog would otherwise supply.
+for (const r of state.records)
+  if (!r.collectionId)
+    for (const k of Object.keys(r.data))
+      if (k !== '_source_row' && !fields.includes(k)) fields.push(k);
 function validateBackup(x) {
   if (x.version !== 1 || !Array.isArray(x.records) || !Array.isArray(x.history))
     throw Error('Expected a version 1 library backup.');
@@ -108,7 +139,9 @@ function validateBackup(x) {
       if (v !== null && !['string', 'number', 'boolean'].includes(typeof v))
         throw Error('Invalid field value: ' + k);
     }
+    // Checked against the catalog, so only when this device has one.
     if (
+      original.length &&
       r.id.startsWith('source-row-') &&
       (!original.some((b) => sourceId(b) === r.id) || sourceId(r.data) !== r.id)
     )
@@ -343,7 +376,7 @@ function detail(id) {
   const b = r.data;
   const src = original.find((x) => sourceId(x) === id);
   $('#detail-body').innerHTML =
-    `<p class="eyebrow">ONE PHYSICAL VOLUME · ${esc(id)}</p><h2>${esc(b.Title)}</h2>${r.historicalOnly ? '<p class="notice">Historical identity only; excluded from the physical-copy count. Individual correspondence to the current [title removed] copies is unresolved.</p>' : ''}${dl(b)}${contained(
+    `<p class="eyebrow">ONE PHYSICAL VOLUME · ${esc(id)}</p><h2>${esc(b.Title)}</h2>${r.historicalOnly ? '<p class="notice">Historical identity only; excluded from the physical-copy count. Which current copy it corresponds to is unresolved.</p>' : ''}${dl(b)}${contained(
       b,
     )
       .map(
@@ -555,9 +588,38 @@ $('#audit-section').innerHTML = Object.keys(audits)
 $('#audit-section').onchange = renderHistory;
 $('#audit-search').oninput = renderHistory;
 $('#unresolved').onchange = renderHistory;
-$('#files').innerHTML = LIBRARY_DATA.files
-  .map((f) => `<a href="source/${encodeURIComponent(f)}" download>${esc(f)}</a>`)
-  .join('');
+// The original files are private too. They are linked in the family's private
+// repository on GitHub, which opens only for people invited to it.
+function renderPrivateFiles() {
+  const repo = /^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(state.syncRepo || '') ? state.syncRepo : '';
+  const link = (path, label) =>
+    repo
+      ? `<a target="_blank" rel="noopener" href="https://github.com/${repo}/blob/HEAD/${path}">${esc(label)}</a>`
+      : `<span>${esc(label)}</span>`;
+  $('#private-files-note').textContent = !HANDOFF.revision
+    ? 'No catalog is loaded on this device.'
+    : repo
+      ? 'These open in the private repository ' + repo + ', for people invited to it.'
+      : 'These are kept in the family\u2019s private repository. Connect on Backups & sharing to link them here.';
+  $('#handoff-files').innerHTML = HANDOFF.revision
+    ? link('handoff-source.zip', 'Unchanged ' + HANDOFF.revision + ' handoff') +
+      link('reconciliation.json', 'Complete reconciliation and shelf map')
+    : '';
+  $('#files').innerHTML = LIBRARY_DATA.files
+    .map((f) => link('source/' + encodeURIComponent(f), f))
+    .join('');
+}
+renderPrivateFiles();
+$('#catalog-missing').hidden = !!HANDOFF.revision || state.records.length > 0;
+$('#catalog-note').textContent = HANDOFF.revision
+  ? 'Original catalog: ' +
+    original.length +
+    ' physical copies, updated ' +
+    HANDOFF.revision +
+    '. Separate copies stay separate. No inferred owners, editions, or bindings.'
+  : state.records.length
+    ? 'Showing the copies saved on this device. Connect on Backups & sharing to load the full catalog.'
+    : 'No catalog is loaded on this device.';
 options();
 render();
 renderHistory();

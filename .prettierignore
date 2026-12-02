@@ -1,13 +1,3 @@
-# Preserved originals and their hash lists: must stay byte-for-byte unchanged.
-source/
-source-sha256.json
-handoff-sha256.json
-
-# Generated data (data.js from source/books.json; the rest by reconcile.py).
-data.js
-handoff.js
-reconciliation.json
-
 # Third-party code (see QR-LICENSE.txt).
 qr-label-code.js
 

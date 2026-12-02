@@ -133,6 +133,13 @@ function fieldDisplay(field, value) {
   if (field.type === 'checkbox') return value ? 'Yes' : 'No';
   return String(value);
 }
+// A spreadsheet program runs a cell that starts with one of these as a formula.
+// A leading apostrophe makes it plain text there.
+function csvCell(value) {
+  let text = String(value ?? '');
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(text)) text = "'" + text;
+  return '"' + text.replaceAll('"', '""') + '"';
+}
 function catalogCSV() {
   const extra = catalogSchemas(state.collections).flatMap((s) =>
     s.fields.filter((f) => f.id !== 'Title').map((f) => ({ s, f })),
@@ -155,10 +162,5 @@ function catalogCSV() {
     r.collectionId ? catalogSchema(r.collectionId).name : 'Books',
     ...extra.map(({ s, f }) => (s.id === r.collectionId ? r.data[f.id] : '')),
   ]);
-  return (
-    '\uFEFF' +
-    [headers, ...rows]
-      .map((row) => row.map((v) => '"' + String(v ?? '').replaceAll('"', '""') + '"').join(','))
-      .join('\r\n')
-  );
+  return '\uFEFF' + [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
 }

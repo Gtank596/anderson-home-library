@@ -1,5 +1,6 @@
 'use strict';
 let restorePhotos = [],
+  restoreCatalog = null,
   importing = false;
 function readPhotos(db) {
   return new Promise((resolve, reject) => {
@@ -37,8 +38,7 @@ $('#backup').onclick = async () => {
           JSON.stringify({
             ...state,
             exportedAt: new Date().toISOString(),
-            originalCatalog: original,
-            sourceAudits: audits,
+            catalog: storedCatalog?.catalog,
           }),
           'application/json',
         );
@@ -53,8 +53,7 @@ $('#backup').onclick = async () => {
       JSON.stringify({
         ...catalog,
         exportedAt: new Date().toISOString(),
-        originalCatalog: original,
-        sourceAudits: audits,
+        catalog: storedCatalog?.catalog,
         photos,
       }),
       'application/json',
@@ -116,6 +115,9 @@ $('#import').onchange = async (e) => {
     const backup = validateBackup(JSON.parse(await file.text()));
     const images = await decodeBackupPhotos(backup.photos);
     delete backup.photos;
+    // A backup carries the catalog. It is loaded only onto a device that has none.
+    restoreCatalog = !HANDOFF.revision && validCatalog(backup.catalog) ? backup.catalog : null;
+    delete backup.catalog;
     const current = new Map(state.records.map((r) => [r.id, r]));
     const added = backup.records.filter((r) => !current.has(r.id));
     const changes = backup.records.filter(
@@ -132,7 +134,8 @@ $('#import').onchange = async (e) => {
       changes.length +
       ' updated copies. ' +
       existing +
-      ' existing photos share a key and will be replaced.';
+      ' existing photos share a key and will be replaced.' +
+      (restoreCatalog ? ' The catalog in this backup will be loaded onto this device.' : '');
     $('#import-preview').textContent = JSON.stringify(
       {
         collections: backup.collections || [],
@@ -207,6 +210,16 @@ $('#confirm-import').onclick = async () => {
     const next = mergedBackup();
     validateBackup(next);
     if (await commitArchive(next, restorePhotos)) {
+      if (restoreCatalog) {
+        await writeStoredCatalog({
+          sha: null,
+          source: 'backup',
+          savedAt: new Date().toISOString(),
+          catalog: restoreCatalog,
+        });
+        location.reload();
+        return;
+      }
       dialog.close();
       options();
       render();
@@ -221,4 +234,5 @@ $('#confirm-import').onclick = async () => {
 $('#import-dialog').addEventListener('close', () => {
   pendingImport = null;
   restorePhotos = [];
+  restoreCatalog = null;
 });

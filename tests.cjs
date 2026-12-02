@@ -1,335 +1,570 @@
+// Runs the app's real logic against a stand-in for the page.
+//
+// The family's catalog is private and is not in this repository, so these tests
+// use a small invented catalog: every title, author and shelf below is made up.
+// The checks on the real catalog live with it, in the private repository.
 const fs = require('node:fs'),
   vm = require('node:vm'),
   assert = require('node:assert/strict'),
   crypto = require('node:crypto');
-const path = require('node:path');
 process.chdir(__dirname);
-const nodes = new Map();
-function el(s) {
-  if (!nodes.has(s))
-    nodes.set(s, {
-      value: s === '#sort' ? 'source' : '',
-      innerHTML: '',
-      textContent: '',
-      dataset: {},
-      classList: { toggle() {} },
-      querySelectorAll() {
-        return [];
+const script = (name) => fs.readFileSync(name, 'utf8');
+
+// ---- The invented catalog -------------------------------------------------
+const blank = {
+  Title: null,
+  Author: null,
+  Genre: null,
+  Series: null,
+  'Series #': null,
+  'Shelf Look': null,
+  'Shelf Area': null,
+  'Shelf Code': null,
+  'Read Status': null,
+  'Owned By': null,
+  Format: null,
+  'Edition / Cover': null,
+  Condition: null,
+  'Other Genre': null,
+  ISBN: null,
+  Notes: null,
+  'Date Added': null,
+};
+const book = (row, values) => ({ ...blank, ...values, _source_row: row });
+const sample = () => ({
+  version: 1,
+  library: {
+    books: [
+      book(2, {
+        Title: 'The Lighthouse Almanac',
+        Author: 'Marta Ödegård',
+        Genre: 'Mystery / Classics',
+        'Shelf Look': 'Showpiece',
+        'Shelf Area': 'Pretty Side',
+        'Shelf Code': 'P01',
+        Format: 'Hardcover',
+      }),
+      book(3, {
+        Title: 'Reader’s Digest Condensed Books 1985 Vol. 3',
+        'Shelf Area': 'Garage',
+        'Shelf Code': 'G02',
+        Format: 'Hardcover',
+      }),
+      book(4, {
+        Title: 'Tidewater',
+        Author: 'Jonas Reed',
+        Genre: 'Adventure',
+        'Shelf Code': 'G01',
+        Format: 'Paperback',
+      }),
+      book(5, {
+        Title: 'Tidewater',
+        Author: 'Jonas Reed',
+        'Shelf Code': 'G03',
+        Format: 'Paperback',
+      }),
+      book(6, {
+        Title: 'Starfall, Vol. 1',
+        Author: 'Ines Kato',
+        Genre: 'Manga',
+        Series: 'Starfall',
+        'Series #': '1',
+        Format: 'Paperback',
+      }),
+      book(7, {
+        Title: 'Starfall Omnibus 2 (Vols. 4-6)',
+        Author: 'Ines Kato',
+        Genre: 'Manga',
+        Series: 'Starfall',
+        'Edition / Cover': 'Omnibus 2',
+        Format: 'Paperback',
+      }),
+      book(8, {
+        Title: 'Starfall, Vol. 7',
+        Author: 'Ines Kato',
+        Genre: 'Manga',
+        Series: 'Starfall',
+        'Series #': '7',
+        Format: 'Paperback',
+      }),
+      book(9, {
+        Title: 'The Salt Road: The Complete Trilogy',
+        Author: 'Petra Voss',
+        Genre: 'Fantasy',
+        Series: 'The Salt Road',
+        'Edition / Cover': 'Omnibus; includes Ash, Brine, Current',
+        Format: 'Hardcover',
+      }),
+      book(10, { Title: 'Field Notes on Moss', Author: 'Agnes Bell', Format: 'Unverified' }),
+      book(11, { Title: 'Untitled Ledger' }),
+      book(12, {
+        Title: 'Quantum Gardens',
+        Author: 'Leo Marsh',
+        Genre: 'Science',
+        ISBN: '0-306-40615-2',
+        Format: 'Paperback',
+      }),
+    ],
+    audits: {
+      'Readers Digest Verified': [
+        {
+          Year: 1985,
+          Volume: 3,
+          Shelf: 'G02',
+          'Contained works': 'The Clockmaker’s Daughter; Harbor Lights',
+          'Books row': 3,
+        },
+      ],
+      'Identification Queue': [{ 'Visible item': 'Blue spine, no title', Status: 'Needs photo' }],
+    },
+    files: ['books.csv'],
+    seriesEnds: { Starfall: [9, 'https://example.invalid/starfall/9'] },
+    collectedVolumes: [
+      {
+        series: 'The Salt Road',
+        editionIncludes: 'includes Ash, Brine, Current',
+        volumes: ['1', '2', '3'],
       },
-      showModal() {
-        this.open = true;
+    ],
+  },
+  handoff: {
+    revision: '2030-01-15',
+    rows: {
+      2: { 'Shelf Code': 'P02', 'Shelf Sequence': 1, 'Location Verified': '2030-01-15, by photo' },
+      3: { Title: 'Reader’s Digest Condensed Books 1986 Vol. 3', 'Shelf Sequence': null },
+      12: { Format: 'Hardcover' },
+    },
+    historicalOnly: [5],
+    added: [
+      {
+        id: 'acquisition-2030-01-15-emberandash',
+        data: {
+          ...blank,
+          Title: 'Ember and Ash',
+          Author: 'Petra Voss',
+          'Shelf Area': 'Pretty Side',
+          'Shelf Code': 'P02',
+          Format: 'Hardcover',
+          'Date Added': '2030-01-15',
+        },
+        deleted: false,
       },
-      close() {
-        this.open = false;
+    ],
+    placements: [
+      { position: 'P02', sequence: 1, title: 'The Lighthouse Almanac', copy_id: 'source-row-2' },
+      {
+        position: 'P02',
+        sequence: null,
+        title: 'Ember and Ash',
+        copy_id: 'acquisition-2030-01-15-emberandash',
       },
-    });
-  return nodes.get(s);
-}
-const mem = new Map();
-const context = vm.createContext({
-  document: { querySelector: el, querySelectorAll: () => [] },
-  localStorage: { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) },
-  structuredClone,
-  alert: () => {},
-  console,
-  crypto: crypto.webcrypto,
-  setTimeout,
-  Blob,
-  URL,
+      { position: 'P03', sequence: 1, title: 'Unmatched atlas', copy_id: null },
+    ],
+    review: [{ Title: 'Unmatched atlas', Position: 'P03-1', Status: 'Needs confirmation' }],
+    ownerDetails: [],
+    displayNotes: [],
+    directOwnerConfirmation: { date: '2030-01-15' },
+    identityGroups: [],
+  },
 });
-vm.runInContext(
-  ['data.js', 'handoff.js', 'handoff-ui.js', 'collections-model.js', 'app.js']
-    .map((f) => fs.readFileSync(f, 'utf8'))
-    .join('\n'),
-  context,
-);
-const run = (s) => vm.runInContext(s, context);
-assert.equal(run('active().length'), 572);
-assert.equal(run('new Set(state.records.map(r=>r.id)).size'), 574);
-assert.equal(
-  run('JSON.stringify(original)'),
-  JSON.stringify(JSON.parse(fs.readFileSync('source/books.json', 'utf8'))),
-);
-assert.equal(run("active().filter(r=>binding(r.data)==='Unknown').length"), 3);
-assert.equal(run("matches(original[0],'[title removed]')"), true);
-assert.equal(run("matches(original[1],'[author removed]')"), true);
-assert.equal(run('original.filter(b=>contained(b).length).length'), 17);
-assert.equal(run("original.filter(b=>matches(b,'[title removed]')).length"), 1);
-assert.equal(run('original.filter(b=>/[series removed]/i.test(b.Title)).length'), 1);
-assert.equal(run('original.filter(b=>/[title removed]/i.test(b.Title)).length'), 1);
-assert.equal(
-  run(
-    "(()=>{let x=structuredClone(state);x.records.push({...structuredClone(x.records[0]),id:'copy-distinct'});return validateBackup(x).records.length})()",
-  ),
-  575,
-);
-assert.throws(() => run('validateBackup({...state,records:[state.records[0],state.records[0]]})'));
-assert.throws(() =>
-  run(
-    "validateBackup({...state,records:[{id:'source-row-9999',data:{_source_row:9999},deleted:false}]})",
-  ),
-);
-assert.equal(run('commit(structuredClone(state))'), true);
-assert.equal(JSON.parse(mem.values().next().value).records.length, 574);
-assert.equal(
-  run(
-    "(()=>{localStorage.setItem=()=>{throw Error('full')};let x=structuredClone(state);x.records[0].data.Title='Must not save';return commit(x)})()",
-  ),
-  false,
-);
-assert.equal(run('state.records[0].data.Title'), '[title removed]');
-for (const [name, hash] of Object.entries(
-  JSON.parse(fs.readFileSync('source-sha256.json', 'utf8')),
-)) {
-  assert.equal(
-    crypto
-      .createHash('sha256')
-      .update(fs.readFileSync(path.join('source', name)))
-      .digest('hex'),
-    hash,
-    name,
-  );
+
+// ---- A stand-in for the page ----------------------------------------------
+function page(globals = {}, saved = new Map()) {
+  const nodes = new Map();
+  const el = (selector) => {
+    if (!nodes.has(selector))
+      nodes.set(selector, {
+        value: selector === '#sort' ? 'source' : '',
+        innerHTML: '',
+        textContent: '',
+        dataset: {},
+        classList: { toggle() {} },
+        querySelectorAll: () => [],
+        showModal() {
+          this.open = true;
+        },
+        close() {
+          this.open = false;
+        },
+      });
+    return nodes.get(selector);
+  };
+  const context = vm.createContext({
+    document: { querySelector: el, querySelectorAll: () => [], addEventListener() {} },
+    window: { addEventListener() {} },
+    localStorage: { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v) },
+    structuredClone,
+    alert: () => {},
+    console,
+    crypto: crypto.webcrypto,
+    setTimeout,
+    Blob,
+    URL,
+    ...globals,
+  });
+  return {
+    context,
+    saved,
+    el,
+    load: (...names) => vm.runInContext(names.map(script).join('\n'), context),
+    run: (code) => vm.runInContext(code, context),
+  };
 }
-// handoff.js stores only what differs from the original catalog. The records and the
-// list of changes rebuilt from it must equal the full reconciliation, key order included.
-assert.equal(
-  run('JSON.stringify(HANDOFF)'),
-  JSON.stringify(JSON.parse(fs.readFileSync('reconciliation.json', 'utf8'))),
-);
-assert.equal(run('HANDOFF.changes.length'), 1400);
-assert.equal(run('HANDOFF.placements.length'), 139);
-assert.equal(run("HANDOFF.placements.filter(p=>p.position==='P18').length"), 7);
-assert.equal(run("active().filter(r=>r.data['Shelf Code']==='P18').length"), 7);
-assert.equal(
-  run(
-    "active().filter(r=>r.data['Shelf Code']==='P18'&&r.data.Title.startsWith('[title removed]')).length",
-  ),
-  3,
-);
-assert.equal(run('active().filter(r=>contained(r.data).length).length'), 17);
-assert.equal(
-  run("state.records.find(r=>r.id==='source-row-29').data.Title.includes('1990')"),
-  true,
-);
-assert.equal(
-  run(
-    "contained(state.records.find(r=>r.id==='source-row-29').data)[0]['Contained works'].includes('Straight')",
-  ),
-  true,
-);
-assert.equal(
-  run("state.records.find(r=>r.id==='acquisition-2026-11-21-[title removed]').data['Shelf Code']"),
-  'P11',
-);
-assert.equal(
-  run(
-    "state.records.find(r=>r.id==='acquisition-2026-11-21-[title removed]').data['Shelf Code']",
-  ),
-  'P20',
-);
-assert.equal(
-  run('new Set(HANDOFF.placements.filter(x=>x.copy_id).map(x=>x.copy_id)).size'),
-  run('HANDOFF.placements.filter(x=>x.copy_id).length'),
-);
-// Upgrade an old browser catalog: keep personal changes, archive state, history and manual copies.
-run(`var oldSave={version:1,records:original.map(b=>({id:sourceId(b),data:structuredClone(b),deleted:false})),history:[{action:'personal-note'}]};
-oldSave.records[11].data['Shelf Code']='My desk';oldSave.records[11].deleted=true;
+const core = ['handoff-ui.js', 'collections-model.js', 'app.js'];
+const withCatalog = (saved) => {
+  const catalog = sample();
+  const p = page({ LIBRARY_DATA: catalog.library, HANDOFF_OVERLAY: catalog.handoff }, saved);
+  p.load(...core);
+  return p;
+};
+const KEY = 'anderson-library-v1';
+
+(async () => {
+  // ---- Starting with no catalog on the device ------------------------------
+  // boot.js runs for real here. With no storage to read, it must start an empty library.
+  const empty = page();
+  empty.load('boot.js');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(empty.run('LIBRARY_DATA.books.length'), 0);
+  assert.equal(empty.run('HANDOFF_OVERLAY.revision'), null);
+  empty.context.sampleCatalog = sample();
+  assert.equal(empty.run('validCatalog(sampleCatalog)'), true);
+  assert.equal(empty.run('validCatalog({ ...sampleCatalog, version: 2 })'), false);
+  assert.equal(empty.run('validCatalog(emptyCatalog())'), false);
+  assert.equal(empty.run('validCatalog({ version: 1, library: { books: [{}] } })'), false);
+  empty.load(...core);
+  assert.equal(empty.run('active().length'), 0);
+  assert.equal(empty.run('state.catalogRevision'), null);
+  assert.deepEqual(Object.keys(empty.run('audits')), []);
+  assert.equal(empty.run('JSON.stringify(fields)'), JSON.stringify(Object.keys(blank)));
+  assert.equal(empty.el('#catalog-note').textContent, 'No catalog is loaded on this device.');
+  assert.equal(empty.el('#catalog-missing').hidden, false);
+  // A copy can be added, and a backup's source rows are accepted until a catalog can check them.
+  assert.equal(
+    empty.run(
+      "(()=>{const x=structuredClone(state);x.records.push({id:'copy-first',data:{Title:'First'},deleted:false});return commit(x)&&active().length})()",
+    ),
+    1,
+  );
+  assert.equal(
+    empty.run(
+      "validateBackup({version:1,history:[],records:[{id:'source-row-7',data:{_source_row:7,Title:'x'},deleted:false}]}).records.length",
+    ),
+    1,
+  );
+  console.log('PASS: with no catalog the library starts empty, can be added to and saved.');
+
+  // ---- With the invented catalog ------------------------------------------
+  const lib = withCatalog();
+  const { run } = lib;
+  assert.equal(run('state.records.length'), 12);
+  assert.equal(run('new Set(state.records.map(r=>r.id)).size'), 12);
+  assert.equal(run('active().length'), 11);
+  assert.equal(run('JSON.stringify(original)'), JSON.stringify(sample().library.books));
+  assert.equal(run("active().filter(r=>binding(r.data)==='Unknown').length"), 2);
+  assert.equal(lib.el('#catalog-missing').hidden, true);
+  assert.match(lib.el('#catalog-note').textContent, /^Original catalog: 11 physical copies/);
+
+  // The full records and the list of changes are rebuilt from the originals and the overlay.
+  assert.equal(run('HANDOFF.revision'), '2030-01-15');
+  assert.deepEqual(Object.keys(run('state.records[0].data')), [
+    ...Object.keys(blank),
+    '_source_row',
+    'Shelf Sequence',
+    'Location Verified',
+  ]);
+  assert.equal(run("state.records[0].data['Shelf Code']"), 'P02');
+  assert.equal(run("state.records[1].data['Shelf Sequence']"), null);
+  assert.equal(run('state.records.at(-1).id'), 'acquisition-2030-01-15-emberandash');
+  assert.equal(run("state.records.find(r=>r.id==='source-row-5').historicalOnly"), true);
+  assert.equal(run("active().some(r=>r.id==='source-row-5')"), false);
+  assert.equal(run("active().filter(r=>r.data.Title==='Tidewater').length"), 1);
+  assert.equal(run('HANDOFF.changes.length'), 5);
+  assert.equal(
+    run('JSON.stringify(HANDOFF.changes[0])'),
+    JSON.stringify({
+      'Copy ID': 'source-row-2',
+      Title: 'The Lighthouse Almanac',
+      Field: 'Shelf Code',
+      Before: 'P01',
+      After: 'P02',
+      Evidence: '2030-01-15 full handoff',
+    }),
+  );
+  assert.equal(
+    run("HANDOFF.changes.some(c=>c['Copy ID']==='source-row-3'&&c.Field==='Shelf Sequence')"),
+    false,
+  );
+  assert.equal(run("'2030-01-15 field corrections' in audits"), true);
+  assert.equal(
+    run("fields.includes('Location Verified') && !fields.includes('_source_row')"),
+    true,
+  );
+  assert.equal(run('HANDOFF.placements.length'), 3);
+  assert.equal(
+    run('new Set(HANDOFF.placements.filter(x=>x.copy_id).map(x=>x.copy_id)).size'),
+    run('HANDOFF.placements.filter(x=>x.copy_id).length'),
+  );
+
+  // Search forgives one wrong letter and ignores accents and case.
+  assert.equal(run("matches(original[0],'lighthuse almanac')"), true);
+  assert.equal(run("matches(original[0],'MARTA ODEGARD')"), true);
+  assert.equal(run("matches(original[0],'tidewater')"), false);
+  // Contained works are found through the original record, whatever the title is corrected to.
+  assert.equal(run('original.filter(b=>contained(b).length).length'), 1);
+  assert.equal(run("original.filter(b=>matches(b,'Harbor Lights')).length"), 1);
+  assert.equal(run('active().filter(r=>contained(r.data).length).length'), 1);
+  assert.equal(run("state.records[1].data.Title.includes('1986')"), true);
+
+  // Backups: copies are told apart by ID, never by title.
+  assert.equal(
+    run(
+      "(()=>{let x=structuredClone(state);x.records.push({...structuredClone(x.records[0]),id:'copy-distinct'});return validateBackup(x).records.length})()",
+    ),
+    13,
+  );
+  assert.throws(() =>
+    run('validateBackup({...state,records:[state.records[0],state.records[0]]})'),
+  );
+  assert.throws(() =>
+    run(
+      "validateBackup({...state,records:[{id:'source-row-9999',data:{_source_row:9999},deleted:false}]})",
+    ),
+  );
+  assert.equal(run('commit(structuredClone(state))'), true);
+  assert.equal(JSON.parse(lib.saved.get(KEY)).records.length, 12);
+  assert.equal(
+    run(
+      "(()=>{const keep=localStorage.setItem;localStorage.setItem=()=>{throw Error('full')};let x=structuredClone(state);x.records[0].data.Title='Must not save';const ok=commit(x);localStorage.setItem=keep;return ok})()",
+    ),
+    false,
+  );
+  assert.equal(run('state.records[0].data.Title'), 'The Lighthouse Almanac');
+
+  // A browser saved before this catalog update keeps its personal changes.
+  run(`var oldSave={version:1,records:original.map(b=>({id:sourceId(b),data:structuredClone(b),deleted:false})),history:[{action:'personal-note'}]};
+oldSave.records[0].data['Shelf Code']='My desk';oldSave.records[0].deleted=true;
 oldSave.records.push({id:'copy-personal',data:{Title:'My own entry'},deleted:false});
 var upgraded=migrateHandoff(oldSave);`);
-assert.equal(run("upgraded.records.find(r=>r.id==='source-row-13').data['Shelf Code']"), 'My desk');
-assert.equal(run("upgraded.records.find(r=>r.id==='source-row-13').deleted"), true);
-assert.equal(run("upgraded.records.find(r=>r.id==='source-row-13').data.Format"), 'Paperback');
-assert.equal(run("upgraded.records.some(r=>r.id==='copy-personal')"), true);
-assert.equal(run('upgraded.records.length'), 575);
-assert.equal(run('upgraded.handoffConflicts.length'), 1);
-assert.equal(run('JSON.stringify(migrateHandoff(upgraded))===JSON.stringify(upgraded)'), true);
-assert.equal(run('oldSave.records[11].data.Format'), 'Hardcover');
-// The handoff is committed only as handoff-source.zip, so its hashes are checked against the zip's contents.
-function zipFiles(file) {
-  const zip = fs.readFileSync(file),
-    zlib = require('node:zlib'),
-    files = new Map();
-  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
-  assert.notEqual(end, -1, file + ' is not a zip archive');
-  let at = zip.readUInt32LE(end + 16);
-  for (let left = zip.readUInt16LE(end + 10); left--; ) {
-    assert.equal(zip.readUInt32LE(at), 0x02014b50, file + ' has a damaged directory');
-    const method = zip.readUInt16LE(at + 10),
-      size = zip.readUInt32LE(at + 20),
-      nameLength = zip.readUInt16LE(at + 28),
-      local = zip.readUInt32LE(at + 42);
-    const name = zip.toString('utf8', at + 46, at + 46 + nameLength);
-    const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28),
-      packed = zip.subarray(start, start + size);
-    assert.ok(method === 0 || method === 8, name + ' uses an unsupported zip compression method');
-    if (!name.endsWith('/')) files.set(name, method ? zlib.inflateRawSync(packed) : packed);
-    at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
-  }
-  return files;
-}
-const handoffFolder = 'handoff-2026-11-21/',
-  handoffFiles = zipFiles('handoff-source.zip'),
-  handoffHashes = JSON.parse(fs.readFileSync('handoff-sha256.json', 'utf8'));
-assert.deepEqual(
-  [...handoffFiles.keys()].map((name) => handoffFolder + name).sort(),
-  Object.keys(handoffHashes).sort(),
-);
-for (const [name, hash] of Object.entries(handoffHashes)) {
+  assert.equal(run("upgraded.records[0].data['Shelf Code']"), 'My desk');
+  assert.equal(run('upgraded.records[0].deleted'), true);
+  assert.equal(run("upgraded.records[0].data['Shelf Sequence']"), 1);
+  assert.equal(run("upgraded.records.find(r=>r.id==='source-row-12').data.Format"), 'Hardcover');
+  assert.equal(run("upgraded.records.find(r=>r.id==='source-row-5').historicalOnly"), true);
+  assert.equal(run("upgraded.records.some(r=>r.id==='copy-personal')"), true);
+  assert.equal(run('upgraded.records.length'), 13);
+  assert.equal(run('upgraded.handoffConflicts.length'), 1);
   assert.equal(
-    crypto
-      .createHash('sha256')
-      .update(handoffFiles.get(name.slice(handoffFolder.length)))
-      .digest('hex'),
-    hash,
-    name,
+    run("upgraded.history.filter(h=>h.action==='handoff update').every(h=>h.at==='2030-01-15')"),
+    true,
   );
-}
-console.log(
-  'PASS: 572 copies; 139 placements; seven P18 books; original and handoff hashes; 17 anthology links; identity, search, backup validation, and safe browser migration.',
-);
+  assert.equal(run('JSON.stringify(migrateHandoff(upgraded))===JSON.stringify(upgraded)'), true);
+  assert.equal(run("oldSave.records.find(r=>r.id==='source-row-12').data.Format"), 'Paperback');
+  // An original that an older save had removed is not brought back...
+  assert.equal(
+    run(
+      "(()=>{const x=structuredClone(oldSave);x.records=x.records.filter(r=>r.id!=='source-row-4');return migrateHandoff(x).records.some(r=>r.id==='source-row-4')})()",
+    ),
+    false,
+  );
+  // ...but a library begun with no catalog receives all of it, and keeps its own copies.
+  run(`var begun={version:1,catalogRevision:null,history:[],records:[{id:'copy-mine',data:{Title:'Mine'},deleted:false}]};
+var filled=migrateHandoff(begun);`);
+  assert.equal(run('filled.records.length'), 13);
+  assert.equal(run("filled.records.some(r=>r.id==='copy-mine')"), true);
+  assert.equal(run('filled.catalogRevision'), '2030-01-15');
+  console.log(
+    'PASS: records rebuilt from the catalog, search, contained works, backup validation, saving, and catalog updates.',
+  );
 
-assert.equal(run("active().filter(r=>r.data.Title==='[title removed]').length"), 2);
-assert.equal(run('state.records.filter(r=>r.historicalOnly).length'), 2);
-assert.equal(run("active().some(r=>r.id==='source-row-34'||r.id==='source-row-52')"), false);
-assert.equal(
-  run("active().find(r=>r.id==='inventory-2026-11-21-[title removed]-hardcover').data['Shelf Code']"),
-  'P16',
-);
-assert.equal(run('upgraded.records.filter(r=>!r.historicalOnly).length'), 573);
+  // ---- A device that has saved records but no catalog yet -------------------
+  const savedState = lib.saved.get(KEY);
+  const waiting = page({}, new Map([[KEY, savedState]]));
+  waiting.load('boot.js');
+  await new Promise((resolve) => setImmediate(resolve));
+  waiting.load(...core);
+  assert.equal(waiting.run('storageError'), false);
+  assert.equal(waiting.run('state.records.length'), 12);
+  assert.equal(waiting.run('active().length'), 11);
+  assert.equal(waiting.run('state.catalogRevision'), '2030-01-15');
+  assert.equal(waiting.run("fields.includes('Location Verified')"), true);
+  assert.deepEqual([...waiting.saved.keys()], [KEY]);
+  assert.match(waiting.el('#catalog-note').textContent, /^Showing the copies saved on this device/);
+  // Once the catalog arrives, the same saved records load unchanged.
+  const arrived = withCatalog(new Map([[KEY, savedState]]));
+  assert.equal(arrived.run('storageError'), false);
+  assert.equal(arrived.run('JSON.stringify(state)'), savedState);
+  assert.deepEqual([...arrived.saved.keys()], [KEY]);
+  console.log('PASS: saved records stay usable before the catalog is loaded, and unchanged after.');
 
-vm.runInContext(fs.readFileSync('reading.js', 'utf8'), context);
-const titan = run("seriesGuide(active(),'[series removed]')");
-assert.equal(titan.rows.length, 34);
-assert.equal(titan.rows[0][1].length, 0);
-assert.match(titan.rows[3][1][0].data.Title, /Omnibus 2/);
-assert.equal(titan.rows[3][1][0].id, titan.rows[5][1][0].id);
-assert.equal(
-  run("seriesGuide(active(),'[series removed]').rows.filter(([,copies])=>copies.length).length"),
-  45,
-);
-assert.equal(run("tonightPicks(active(),'New reader','',false).length"), 0);
-assert.equal(run("tonightPicks(active(),'New reader','',true).length"), 3);
-assert.equal(
-  run(`(()=>{
+  // ---- CSV export ------------------------------------------------------------
+  assert.equal(run("csvCell('=SUM(A1)')"), '"\'=SUM(A1)"');
+  assert.equal(run("csvCell('-5 degrees')"), '"\'-5 degrees"');
+  assert.equal(run("csvCell('@home')"), '"\'@home"');
+  assert.equal(run('csvCell(-5)'), '"-5"');
+  assert.equal(run('csvCell(\'He said "hi"\')'), '"He said ""hi"""');
+  assert.equal(run('csvCell(null)'), '""');
+  assert.equal(run("csvCell('0-306-40615-2')"), '"0-306-40615-2"');
+  assert.equal(run('catalogCSV().split("\\r\\n").length'), 13);
+  console.log('PASS: CSV export quotes cells and neutralizes formulas.');
+
+  // ---- Reading room ----------------------------------------------------------
+  lib.load('reading.js');
+  const starfall = run("seriesGuide(active(),'Starfall')");
+  assert.equal(starfall.rows.length, 9);
+  assert.equal(starfall.rows[0][1].length, 1);
+  assert.equal(starfall.rows[1][1].length, 0);
+  assert.match(starfall.rows[3][1][0].data.Title, /Omnibus 2/);
+  assert.equal(starfall.rows[3][1][0].id, starfall.rows[5][1][0].id);
+  assert.equal(starfall.rows.filter(([, copies]) => copies.length).length, 5);
+  assert.equal(starfall.end[0], 9);
+  const salt = run("seriesGuide(active(),'The Salt Road')");
+  assert.equal(salt.rows.length, 3);
+  assert.equal(
+    salt.rows.every(([, copies]) => copies[0].id === 'source-row-9'),
+    true,
+  );
+  assert.equal(run("tonightPicks(active(),'New reader','',false).length"), 0);
+  assert.equal(run("tonightPicks(active(),'New reader','',true).length"), 3);
+  assert.equal(
+    run(`(()=>{
   const a={id:'a',data:{Title:'One story',Author:'One author',Genre:'Fantasy'},readers:[{name:'Ann',status:'Finished',note:'Loved it'}]};
   const b={id:'b',data:{...a.data}};
   return tonightPicks([a,b],'ann','Fantasy',true).length===0 &&
     tonightPicks([a,b],'Sam','Fantasy',true)[0].notes[0].note==='Loved it';
 })()`),
-  true,
-);
-console.log(
-  'PASS: series gaps, omnibus membership, reader status, family recommendations and duplicate editions.',
-);
-context.document.addEventListener = () => {};
-context.window = { addEventListener() {} };
-vm.runInContext(fs.readFileSync('bookstore.js', 'utf8'), context);
-assert.equal(run("canonicalISBN('ISBN-10: 0-306-40615-2')"), '9780306406157');
-assert.equal(run("canonicalISBN('0-8044-2957-X')"), '9780804429573');
-assert.equal(run("canonicalISBN('9780306406158')"), '');
-assert.equal(run("searchBookstore(active(),'9781424558155','','').copies.length"), 1);
-assert.equal(
-  run("searchBookstore(active(),'9780306406157','[title removed]','flanagan').copies.length"),
-  2,
-);
-assert.equal(run("searchBookstore(active(),'9780306406157','','').copies.length"), 0);
-assert.equal(
-  run(`(()=>{
+    true,
+  );
+  console.log(
+    'PASS: series gaps, omnibus and collected volumes, reader status, family recommendations and duplicate editions.',
+  );
+
+  // ---- Bookstore mode --------------------------------------------------------
+  lib.load('bookstore.js');
+  assert.equal(run("canonicalISBN('ISBN-10: 0-306-40615-2')"), '9780306406157');
+  assert.equal(run("canonicalISBN('0-8044-2957-X')"), '9780804429573');
+  assert.equal(run("canonicalISBN('9780306406158')"), '');
+  assert.equal(run("searchBookstore(active(),'9780306406157','','').copies.length"), 1);
+  assert.equal(
+    run("searchBookstore(active(),'9781861972712','tidewater','reed').copies.length"),
+    1,
+  );
+  assert.equal(run("searchBookstore(active(),'9781861972712','','').copies.length"), 0);
+  assert.equal(
+    run(`(()=>{
   const records=[{data:{Title:'Title'},readers:[{name:'Ann',status:'Want to read',note:'Try this'},{name:'Ben',status:'Finished',note:''}]}];
   return profileLists(records,'ann').lists.get('Want to read').length===1 &&
     profileLists(records,'Ben').lists.get('Finished').length===1 && profileLists(records,'Ben').notes.length===0;
 })()`),
-  true,
-);
-console.log('PASS: ISBN validation and matching, edition fallback, personal reading lists.');
-const wished = {
-  id: 'test-wish',
-  title: 'Winter book',
-  author: '',
-  edition: 'Matching hardcover',
-  reason: 'Complete set',
-  found: false,
-};
-context.wished = wished;
-assert.equal(
-  run('validateBackup({...state,wishes:[wished]}).wishes[0].edition'),
-  'Matching hardcover',
-);
-assert.throws(() => run('validateBackup({...state,wishes:[wished,wished]})'), /wish list/);
-assert.equal(run('mergeImportedWishes([wished],[{...wished,found:true}])[0].found'), true);
-assert.equal(run("validLoanDate('2026-02-30')"), false);
-assert.equal(run("validLoanDate('2024-02-29')"), true);
-assert.equal(
-  run(
-    "tonightPicks([{data:{Title:'Loaned'},loan:{borrower:'Sam',date:'2026-03-02'}}],'','',true).length",
-  ),
-  0,
-);
-console.log('PASS: loan dates, availability, wish list validation and backup merging.');
-vm.runInContext(fs.readFileSync('discovery.js', 'utf8'), context);
-assert.equal(
-  run(`(()=>{
+    true,
+  );
+  console.log('PASS: ISBN validation and matching, edition fallback, personal reading lists.');
+
+  // ---- Loans and wishes ------------------------------------------------------
+  const wished = {
+    id: 'test-wish',
+    title: 'Winter book',
+    author: '',
+    edition: 'Matching hardcover',
+    reason: 'Complete set',
+    found: false,
+  };
+  lib.context.wished = wished;
+  assert.equal(
+    run('validateBackup({...state,wishes:[wished]}).wishes[0].edition'),
+    'Matching hardcover',
+  );
+  assert.throws(() => run('validateBackup({...state,wishes:[wished,wished]})'), /wish list/);
+  assert.equal(run('mergeImportedWishes([wished],[{...wished,found:true}])[0].found'), true);
+  assert.equal(run("validLoanDate('2026-02-30')"), false);
+  assert.equal(run("validLoanDate('2024-02-29')"), true);
+  assert.equal(
+    run(
+      "tonightPicks([{data:{Title:'Loaned'},loan:{borrower:'Sam',date:'2026-03-02'}}],'','',true).length",
+    ),
+    0,
+  );
+  console.log('PASS: loan dates, availability, wish list validation and backup merging.');
+
+  lib.load('discovery.js');
+  assert.equal(
+    run(`(()=>{
   state.wishes=[{...wished,isbn:'0-306-40615-2'}];
   return wishedTitles({ISBN:'9780306406157',Title:''}).length;
 })()`),
-  1,
-);
-assert.equal(
-  run(`(()=>{
+    1,
+  );
+  assert.equal(
+    run(`(()=>{
   state.wishes[0].found=true;
   return wishedTitles({ISBN:'9780306406157',Title:wished.title}).length;
 })()`),
-  0,
-);
-assert.equal(
-  run(`(()=>{
-  const records=active(), titan=seriesGuide(records,'[series removed]');
-  const finished=titan.rows.find(([number])=>number==='4')[1];
+    0,
+  );
+  assert.equal(
+    run(`(()=>{
+  const records=active(), guide=seriesGuide(records,'Starfall');
+  const finished=guide.rows.find(([number])=>number==='4')[1];
   const html=profileDiscoveries(records,'Test reader',finished);
-  return html.includes('Volume 7') && html.includes('Omnibus 3');
+  return html.includes('Volume 7') && html.includes('Starfall, Vol. 7');
 })()`),
-  true,
-);
-console.log('PASS: wish ISBN equivalence, found wishes excluded, next readable omnibus.');
+    true,
+  );
+  console.log('PASS: wish ISBN equivalence, found wishes excluded, next volume after an omnibus.');
 
-const customFixture = run("templateSchema('blank')");
-customFixture.id = 'set-fixture';
-customFixture.name = 'Games';
-context.customFixture = customFixture;
-assert.equal(
-  run(
-    "validateBackup({...state,collections:[customFixture],records:[{id:'item-test',collectionId:'set-fixture',deleted:false,data:{Title:'Game'}}]}).records[0].data.Title",
-  ),
-  'Game',
-);
-assert.throws(
-  () =>
+  // ---- Other collections -----------------------------------------------------
+  const customFixture = run("templateSchema('blank')");
+  customFixture.id = 'set-fixture';
+  customFixture.name = 'Games';
+  lib.context.customFixture = customFixture;
+  assert.equal(
     run(
-      "validateBackup({...state,collections:[],records:[{id:'item-test',collectionId:'set-missing',deleted:false,data:{Title:'Game'}}]})",
+      "validateBackup({...state,collections:[customFixture],records:[{id:'item-test',collectionId:'set-fixture',deleted:false,data:{Title:'Game'}}]}).records[0].data.Title",
     ),
-  /unknown collection/,
-);
-assert.throws(
-  () => run("validateCatalogs({collections:[{...customFixture,details:['missing']}],records:[]})"),
-  /card layout/,
-);
-assert.equal(run("catalogSchemas([]).map(s=>s.name).join(',')"), 'Puzzles,Movies');
-console.log(
-  'PASS: collection templates, backup definitions, item references and layout validation.',
-);
-const oldMovies = run("templateSchema('movies')");
-oldMovies.fields = oldMovies.fields.filter((f) => !['runtime', 'watchStatus'].includes(f.id));
-context.oldMovies = oldMovies;
-assert.equal(
-  run(
-    "catalogSchemas([oldMovies]).find(s=>s.id==='set-movies').fields.filter(f=>f.id==='runtime').length",
-  ),
-  1,
-);
-assert.equal(
-  oldMovies.fields.some((f) => f.id === 'runtime'),
-  false,
-);
-console.log(
-  'PASS: legacy movie definitions gain activity filters without rewriting saved definitions.',
-);
+    'Game',
+  );
+  assert.throws(
+    () =>
+      run(
+        "validateBackup({...state,collections:[],records:[{id:'item-test',collectionId:'set-missing',deleted:false,data:{Title:'Game'}}]})",
+      ),
+    /unknown collection/,
+  );
+  assert.throws(
+    () =>
+      run("validateCatalogs({collections:[{...customFixture,details:['missing']}],records:[]})"),
+    /card layout/,
+  );
+  assert.equal(run("catalogSchemas([]).map(s=>s.name).join(',')"), 'Puzzles,Movies');
+  const oldMovies = run("templateSchema('movies')");
+  oldMovies.fields = oldMovies.fields.filter((f) => !['runtime', 'watchStatus'].includes(f.id));
+  lib.context.oldMovies = oldMovies;
+  assert.equal(
+    run(
+      "catalogSchemas([oldMovies]).find(s=>s.id==='set-movies').fields.filter(f=>f.id==='runtime').length",
+    ),
+    1,
+  );
+  assert.equal(
+    oldMovies.fields.some((f) => f.id === 'runtime'),
+    false,
+  );
+  console.log(
+    'PASS: collection templates, backup definitions, item references and older movie definitions.',
+  );
+
+  // ---- The page itself ---------------------------------------------------------
+  // The offline worker saves the scripts index.html lists; each must exist, and none may be inline.
+  const html = script('index.html');
+  const listed = [...html.matchAll(/(?:src|href)="([\w-]+\.(?:js|css))"/g)].map((m) => m[1]);
+  assert.equal(listed.includes('boot.js'), true);
+  for (const name of listed)
+    assert.equal(fs.existsSync(name), true, name + ' is listed but missing');
+  assert.equal(/<script(?![^>]*\bsrc=)/.test(html), false, 'inline scripts are not allowed');
+  assert.equal(/\son\w+="/.test(html), false, 'inline event handlers are not allowed');
+  assert.match(html, /http-equiv="Content-Security-Policy"/);
+  console.log('PASS: every listed script and style exists, and the page has no inline script.');
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

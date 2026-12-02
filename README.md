@@ -1,11 +1,13 @@
 # Anderson Home Library
 
-A searchable catalog of the family's 572 physical books, with shelf locations, lending, reading lists, a bookstore mode for checking what you already own, and extra collections for puzzles and movies.
+A searchable catalog of a family's physical books, with shelf locations, lending, reading lists, a bookstore mode for checking what you already own, and extra collections for puzzles and movies.
 
 It is a plain web page with no build step, no installation and no paid service.
 
+**This repository holds the app only.** The family's catalog is private. It lives in a separate private repository and is loaded onto each device when that device connects (see [Backups & sharing](#backups--sharing)). A visitor who is not connected sees an empty library.
+
 - **Use it:** https://gtank596.github.io/anderson-home-library/
-- **Run it from this folder:** open `index.html` in a modern browser, or run `python -m http.server 8765` and visit http://localhost:8765.
+- **Run it from this folder:** open `index.html` in a modern browser, or run `python -m http.server 8765` and visit http://localhost:8765. It starts empty until you connect or restore a backup.
 
 ## Contents
 
@@ -20,6 +22,8 @@ It is a plain web page with no build step, no installation and no paid service.
 - [Backups & sharing](#backups--sharing)
 - [Using it without a connection](#using-it-without-a-connection)
 - [What leaves your device](#what-leaves-your-device)
+- [Security](#security)
+- [Setting up the private repository](#setting-up-the-private-repository)
 - [How the catalog is kept](#how-the-catalog-is-kept)
 - [Working on the code](#working-on-the-code)
 
@@ -42,7 +46,7 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 
 ## The collection
 
-**Searching.** Search covers title, author, series, genre, ISBN, notes, edition, shelf and contained works. It ignores case and accents, and tolerates one inserted, deleted or substituted character in words of five letters or more. Omnibus contents and Reader's Digest stories are searchable but do not count as extra physical copies.
+**Searching.** Search covers title, author, series, genre, ISBN, notes, edition, shelf and contained works. It ignores case and accents, and tolerates one inserted, deleted or substituted character in words of five letters or more. Omnibus contents and the stories inside anthology volumes are searchable but do not count as extra physical copies.
 
 **Filtering and sorting.** Filter by binding, owner, read status, genre, series, shelf area, shelf code, shelf look, or metadata notes. Sort by original shelf order, title, author or shelf code.
 
@@ -61,9 +65,9 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 
 ## Pretty Side
 
-Pretty Side shows the 24 display cubbies, P01 to P24, with the 139 placements confirmed on November 21, 2026. Read cubbies left to right, top to bottom, and open a cubby for its books. **Find my copy** on a book's page jumps here and highlights its cubby.
+Pretty Side shows the 24 display cubbies, P01 to P24, with the placements confirmed in the catalog's latest inventory. Read cubbies left to right, top to bottom, and open a cubby for its books. **Find my copy** on a book's page jumps here and highlights its cubby.
 
-The map describes the confirmed November 21 inventory. Personal edits made since may differ.
+The map describes that confirmed inventory. Personal edits made since may differ.
 
 ## Bookstore mode
 
@@ -90,7 +94,7 @@ Things to know:
 
 **What should we do tonight?** Picks up to three titles for a reader and genre. Books nobody has touched have no recorded status; the picker labels them and lets you leave them out. It can also pick from any other collection: number fields give maximums (movie runtime is in minutes), and choice or checkbox fields narrow the suggestions. Record **Unwatched** explicitly to use the watch-status filter. Only items that are not on loan qualify.
 
-**Series reading order.** Lists a series by number, showing which volumes you own. It uses catalog numbering and confirmed omnibus ranges. [series removed] and [series removed] include publisher-confirmed last volumes.
+**Series reading order.** Lists a series by number, showing which volumes you own. It uses catalog numbering and confirmed omnibus ranges. A catalog can also record a series' publisher-confirmed last volume.
 
 **Family activity timeline.** Shows logged activities, such as a movie watched or a puzzle finished. Log one from an item's page.
 
@@ -115,7 +119,7 @@ Open the picker at the top of the collection page to switch between Books, Puzzl
 - **Shopping check / barcode lookup** (other collections) looks up a product barcode to see whether you already own it.
 - Puzzles can record a missing piece and where the gap is.
 
-Books keeps its own specialized catalog, ISBN and reading tools. Every item in every collection has its own copy ID. The two supplied puzzle CSV files contain headings only.
+Books keeps its own specialized catalog, ISBN and reading tools. Every item in every collection has its own copy ID.
 
 ## Corrections & archives
 
@@ -123,27 +127,29 @@ This page keeps the catalog's paper trail.
 
 - **Reference sections.** Search each original audit and correction list. Entries are shown as recorded at the time, not reinterpreted as current judgments. They do not create books or override finalized records.
 - **Needs photo.** The only status filter is for Identification Queue entries marked "Needs photo". Older optional and resolved audits remain historical.
-- **Handoff matches to review.** Open questions from the November 21 inventory.
-- **Browser edits preserved.** Personal values that differed from the November 21 update, kept as you had them.
-- **Downloads.** The unchanged November 21 handoff, the complete reconciliation, and every original file.
+- **Handoff matches to review.** Open questions from the latest inventory.
+- **Browser edits preserved.** Personal values that differed from a catalog update, kept as you had them.
+- **Original files.** Links to the unchanged originals in the private repository. They open only for people invited to it.
 
 ## Backups & sharing
 
-Edits, additions and archived copies are stored in this browser only. Back up regularly.
+Edits, additions and archived copies are stored in this browser only. Back up regularly. The catalog itself is also kept on the device once it has been loaded.
 
 **Backups**
 
-- **Download family backup** saves one JSON file with all records, archived copies, change history, the original catalog and its audits, your collections, and the photos stored on this device. If photos cannot be read, it offers a catalog-only backup.
-- **Restore family backup** shows a preview of collection totals, changed records and photo replacements before anything is merged. Records are matched by copy ID only, never by title, and records missing from the backup are not removed. Older catalog-only backups still restore.
-- **Export current CSV** saves every record with its copy ID, archived flag and collection. The two historical [title removed] records are included and flagged.
+- **Download family backup** saves one JSON file with all records, archived copies, change history, the whole catalog, your collections, and the photos stored on this device. If photos cannot be read, it offers a catalog-only backup.
+- **A backup is not encrypted.** It holds the catalog, borrower names, notes and photos. Keep it somewhere private.
+- **Restore family backup** shows a preview of collection totals, changed records and photo replacements before anything is merged. On a device with no catalog, restoring also loads the catalog from the backup, so a new device can be set up without GitHub. Records are matched by copy ID only, never by title, and records missing from the backup are not removed. Older catalog-only backups still restore.
+- **Export current CSV** saves every record with its copy ID, archived flag and collection. Historical-only records are included and flagged.
 - Photos live in the device's own storage. To move them, download a backup on the device that has them.
-- If saved browser data cannot be read, the app shows the published catalog and refuses to save, so the damaged data is not overwritten.
+- If saved browser data cannot be read, the app shows the catalog without your edits and refuses to save, so the damaged data is not overwritten.
 
 **Shared updates (syncing family devices)**
 
-1. Create a separate **private** GitHub repository, initialized with a README, and invite the family members who will contribute.
-2. Each person creates a fine-grained token limited to that repository, with Contents read and write permission.
+1. Set up the family's private repository once (see [Setting up the private repository](#setting-up-the-private-repository)) and invite the family members who will contribute.
+2. Each person creates their own fine-grained token (it starts with `github_pat_`), limited to that one repository, with Contents read and write permission and an expiry date. Other kinds of token are refused.
 3. On each device, open Backups & sharing and connect with the same `owner/repository` and that person's own token.
+4. The first connection loads the catalog onto the device and reloads the page. Enter the token once more to start syncing.
 
 How it behaves:
 
@@ -155,59 +161,86 @@ How it behaves:
 - GitHub's file size limit bounds how much history can be shared. Keep downloading backups as usual.
 - Use the same version of the app on every device before syncing.
 
-The public site works without any of this. Visitors see the published catalog until they connect.
+Without connecting, the app still works as an empty library on that device.
 
 ## Using it without a connection
 
-Open the hosted app online once on each device. When Bookstore mode says **Ready for offline browsing**, the library, wish list and ISBN matching against your own shelves work without a connection.
+Open the hosted app online once on each device and load the catalog. When Bookstore mode says **Ready for offline browsing**, the library, wish list and ISBN matching against your own shelves work without a connection.
 
-While there is a connection, the app always loads its latest version and refreshes the saved copy. The saved copy is used when the connection fails or is too slow to answer. Only the app, its styles and the published catalog are saved this way.
+While there is a connection, the app always loads its latest version and refreshes the saved copy. The saved copy is used when the connection fails or is too slow to answer. The app and its styles are saved this way. The catalog is kept separately in the device's storage.
 
 ## What leaves your device
 
 - **Nothing**, for browsing, searching, editing, lending and backups. There are no trackers and no external images.
 - **Open Library** receives an ISBN when the app needs a title for one you scanned or typed.
 - **UPCitemdb** receives a product barcode when you scan or look one up in a non-book collection.
-- **GitHub** receives your shared file, only if you connect Shared updates, and only in the private repository you chose.
+- **GitHub** receives your shared file, only if you connect Shared updates, and only in the private repository you chose. The catalog is read from that same repository.
 
-The published site, including the catalog and the original source files, is public.
+The published site holds the app only. The catalog, the original files and everything the family records stay on the family's devices and in the private repository.
+
+## Security
+
+What the app does:
+
+- **The catalog is not published.** It is loaded from the private repository, or from a backup, and kept on the device.
+- **Only this site's own scripts and styles can run.** A Content-Security-Policy in `index.html` also limits the page to contacting GitHub, Open Library and UPCitemdb.
+- **Everything recorded is shown as text.** Titles, names and notes are never treated as page code, whether they come from a backup, a shared file or a lookup.
+- **The token is kept in memory only.** It is never written to storage, and it is forgotten when the page reloads. Only fine-grained tokens are accepted.
+- **CSV exports are safe to open in a spreadsheet.** Cells that would run as formulas are written as plain text.
+
+What only the owner can do:
+
+- **Protect the GitHub account** with two-factor sign-in or a passkey. Whoever can push to this repository controls the code every family device runs.
+- **Invite family members to the private repository only**, never to this one.
+- **Give each token an expiry date**, and revoke a token when a device is lost.
+- **Know that every site published from one GitHub account shares one address.** Browsers treat `account.github.io/one` and `account.github.io/two` as the same site, so each can read what the other saves on a device. A custom domain for this app, or publishing it from its own GitHub organization, separates it.
+
+Still public: the name of this repository and its address, and its earlier history unless that is rewritten.
+
+## Setting up the private repository
+
+The private repository holds two files the app uses:
+
+| File                            | What it is                                                              |
+| ------------------------------- | ----------------------------------------------------------------------- |
+| `anderson-library-catalog.json` | The catalog. You put it there; the app only reads it.                    |
+| `anderson-library-sync.json`    | The family's shared changes. The app creates and updates it by itself.   |
+
+1. Create a **private** GitHub repository, initialized with a README.
+2. Add `anderson-library-catalog.json` at the top level. The original files and the tools that build the catalog can live there too.
+3. Invite the family members who will contribute.
+
+A library can also be started without a catalog file: connect to a private repository that has none, and add copies by hand.
+
+The catalog file has this shape:
+
+- `version`: `1`.
+- `library.books`: the original records, one per physical copy, each with a whole-number `_source_row`.
+- `library.audits`: named lists of historical corrections, shown in Corrections & archives.
+- `library.files`: names of the original files, kept in a `source/` folder of the private repository.
+- `library.seriesEnds` and `library.collectedVolumes` (optional): how many volumes a series runs to, and which volumes a collected edition holds.
+- `handoff`: the latest dated inventory. It holds only what differs from the original records (`rows`), copies added since (`added`), shelf placements, and questions still open. The app rebuilds the full records and the field-by-field list of changes from it.
+
+One limit to know about: devices load a changed catalog file automatically, but the shared changes file is tied to the catalog's date. After publishing a catalog with a new date, start a fresh shared file.
 
 ## How the catalog is kept
 
 The rules the app follows:
 
-- **Originals are never changed.** `source/` holds all 16 original files, including the workbook, JSON, CSV files and historical corrections. `source-sha256.json` records their SHA-256 hashes, and the tests check them.
+- **Originals are never changed.** The original records are kept as they were supplied. Every correction is recorded beside them.
 - **A copy is identified by its ID, never its title.** Imported copies use their original worksheet row: `source-row-N`. Same titles with different IDs stay separate.
 - **Nothing is inferred.** No missing authors, ISBNs, editions, owners or dates are filled in by guesswork. Blank fields stay unknown.
 - **Unknown bindings show as Unknown.** The source value, including "Unverified" or blank, remains unchanged in the copy's details.
 - **Audits are linked only by explicit reference.** A shelf or title that looks similar is not treated as proof that an audit belongs to a copy.
+- **A copy can be kept for the record without being counted.** When it is unresolved which old record matches which physical copy, the old records are kept as historical only and left out of the counts.
 
-### The November 21, 2026 inventory
-
-The original catalog has 564 copies and remains unchanged. Eight confirmed additions bring the physical inventory to 572.
-
-- **Pretty Side.** 139 current placements, from direct owner confirmations that override the original 142-placement handoff. P18 has seven physical books.
-- **Reader's Digest.** 1980 Vol. 2 is corrected to 1990 Vol. 2 without adding a copy. Its contained-work references stay linked by source identity.
-- **[title removed].** Two current records stand for the confirmed paperback at P15 and hardcover at P16. The two old row identities are kept with `historicalOnly: true` and excluded from physical counts, because which old row matches which copy is unresolved. That is why there are 574 records but 572 physical copies.
-- **[title removed].** The red sprayed-edge edition is at P24. The blue omnibus stays a separate copy.
-
-When a browser that already holds personal edits meets this update, it first saves a pre-update backup, then applies each changed field only where your value still equals the original. Your differing values, manual copies, archived flags and history are kept, and the differences are listed in Corrections & archives.
-
-### Files
-
-| File                  | What it holds                                                                          |
-| --------------------- | -------------------------------------------------------------------------------------- |
-| `source/`             | The 16 original files, unchanged                                                       |
-| `data.js`             | A generated copy of the original JSON, so the page loads without a server              |
-| `handoff-source.zip`  | The complete November 21 handoff as supplied                                           |
-| `handoff-sha256.json` | SHA-256 hashes of the files inside that zip                                            |
-| `handoff.js`          | Only what November 21 changed; the app rebuilds the full records from it and `data.js` |
-| `reconciliation.json` | The full result: every record, placement and field-by-field before and after value     |
-| `reconcile.py`        | Rebuilds the three files above from the originals and the handoff                      |
+When a device that already holds personal edits receives a newer catalog, it first saves a pre-update backup, then applies each changed field only where your value still equals the original. Your differing values, manual copies, archived flags and history are kept, and the differences are listed in Corrections & archives.
 
 ## Working on the code
 
-**Layout.** Every script is a plain file loaded by `index.html`; there are no modules and no bundler. `app.js` holds the catalog and storage, `navigation.js` the pages, and the other scripts one feature each. `qr-label-code.js` is third-party (see `QR-LICENSE.txt`).
+**Layout.** Every script is a plain file; there are no modules and no bundler. `index.html` lists the scripts, and `boot.js` loads the catalog saved on the device and then runs them in order. `app.js` holds the catalog and storage, `navigation.js` the pages, `family-sync.js` shared updates, and the other scripts one feature each. `qr-label-code.js` is third-party (see `QR-LICENSE.txt`).
+
+**No inline code.** The Content-Security-Policy blocks inline scripts, inline event handlers and inline styles. Put behaviour in a script file and appearance in a stylesheet.
 
 **Tests.** With Node.js installed:
 
@@ -215,21 +248,12 @@ When a browser that already holds personal edits meets this update, it first sav
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page. They cover preserved originals and hashes, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, the November 21 update, series guides, ISBN matching, loans, wishes and collections. They do not cover how the pages look or behave in a browser.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, loans, wishes and collections. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
-**Rebuilding the November 21 data.** With Python 3.12 or newer:
-
-```
-python reconcile.py
-node tests.cjs
-```
-
-**Formatting.** JavaScript, CSS and HTML are formatted with Prettier, and `reconcile.py` with Black. `.prettierignore` protects the originals, the generated data and the third-party code.
+**Formatting.** JavaScript, CSS and HTML are formatted with Prettier. `.prettierignore` protects the third-party code.
 
 ```
 npx prettier --write .
 ```
-
-**Windows.** `.gitattributes` stops Git converting line endings in `source/`, which would break the hash checks.
 
 **Publishing.** In the repository's Settings > Pages, publish from the `main` branch, `/ (root)` folder. All paths are relative, so the site works under a project address. A new release needs no version number changed: devices pick it up on their next visit with a connection.

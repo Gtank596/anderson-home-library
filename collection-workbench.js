@@ -279,7 +279,7 @@ function retailCode(value) {
 function retailScanner(schema) {
   openWorkbench(
     'Shopping check · ' + schema.name,
-    '<form id="retail-search"><label>UPC or EAN<input name="code" inputmode="numeric"></label><label>Product title (optional)<input name="title" placeholder="Check another edition by title"></label><button>Look up</button> <button type="button" id="retail-camera">Scan barcode</button></form><video id="retail-video" muted playsinline hidden style="max-width:100%"></video><div id="retail-result" aria-live="polite"></div>',
+    '<form id="retail-search"><label>UPC or EAN<input name="code" inputmode="numeric"></label><label>Product title (optional)<input name="title" placeholder="Check another edition by title"></label><button>Look up</button> <button type="button" id="retail-camera">Scan barcode</button></form><video id="retail-video" class="scan-video" muted playsinline hidden></video><div id="retail-result" aria-live="polite"></div>',
   );
   const form = $('#retail-search'),
     result = $('#retail-result'),

@@ -120,7 +120,7 @@ function batchScan(schema) {
     'Scan a stack · ' + collection,
     '<form id="stack-code"><label>' +
       (books ? 'ISBN' : 'UPC or EAN') +
-      '<input name="code" required></label><button>Add to batch</button> <button type="button" id="stack-camera">Start camera</button></form><video id="stack-video" muted playsinline hidden style="max-width:100%"></video><p id="stack-feedback" role="status"></p><div id="stack-review"></div><button id="stack-save" disabled>Save batch</button>',
+      '<input name="code" required></label><button>Add to batch</button> <button type="button" id="stack-camera">Start camera</button></form><video id="stack-video" class="scan-video" muted playsinline hidden></video><p id="stack-feedback" role="status"></p><div id="stack-review"></div><button id="stack-save" disabled>Save batch</button>',
   );
   const rows = new Map(),
     review = $('#stack-review'),

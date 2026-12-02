@@ -1,8 +1,8 @@
 'use strict';
-// handoff.js holds only what the November 21 handoff changed (HANDOFF_OVERLAY).
-// The full records, and the field-by-field list of changes, are rebuilt here
-// from the original catalog in data.js. reconciliation.json is the same result
-// written out in full, and tests.cjs checks the two are identical.
+// The catalog on this device (see boot.js) holds the original books and, apart
+// from them, only what the dated handoff changed (HANDOFF_OVERLAY). The full
+// records, and the field-by-field list of changes, are rebuilt here from the two.
+// With no catalog on the device, all of this is empty.
 const HANDOFF = (() => {
   const { revision, rows, historicalOnly, added, ...rest } = HANDOFF_OVERLAY;
   const records = [],
@@ -27,7 +27,7 @@ const HANDOFF = (() => {
           Field: field,
           Before: before,
           After: value,
-          Evidence: '2026-11-21 full handoff',
+          Evidence: revision + ' full handoff',
         });
     }
   }
@@ -46,13 +46,15 @@ const HANDOFF = (() => {
 function migrateHandoff(saved) {
   if (saved.catalogRevision === HANDOFF.revision) return saved;
   const next = structuredClone(saved);
+  // null marks a library started on this device before any catalog was loaded.
+  const startedEmpty = saved.catalogRevision === null;
   next.handoffConflicts = next.handoffConflicts || [];
   for (const incoming of HANDOFF.records) {
     const existing = next.records.find((r) => r.id === incoming.id);
     const baseline = LIBRARY_DATA.books.find((b) => 'source-row-' + b._source_row === incoming.id);
     if (!existing) {
       // A missing original ID in a personal backup is not silently reintroduced.
-      if (!baseline) next.records.push(structuredClone(incoming));
+      if (!baseline || startedEmpty) next.records.push(structuredClone(incoming));
       continue;
     }
     const before = structuredClone(existing.data);
@@ -76,7 +78,7 @@ function migrateHandoff(saved) {
     if (JSON.stringify(before) !== JSON.stringify(existing.data))
       next.history.push({
         id: existing.id,
-        at: '2026-11-21',
+        at: HANDOFF.revision,
         action: 'handoff update',
         before,
         after: structuredClone(existing.data),
@@ -87,6 +89,11 @@ function migrateHandoff(saved) {
 }
 function renderHandoff() {
   $('#shelf-map').hidden = view !== 'pretty';
+  $('#shelf-map-note').textContent =
+    HANDOFF.placements.length +
+    ' current placements' +
+    (HANDOFF.revision ? ', confirmed ' + HANDOFF.revision : '') +
+    '. Read cubbies left to right, top to bottom. Open a cubby for its books. Unmatched observations stay separate from the physical-copy count.';
   const query = $('#search').value;
   $('#shelf-map-grid').innerHTML = Array.from({ length: 24 }, (_, i) => {
     const code = 'P' + String(i + 1).padStart(2, '0');

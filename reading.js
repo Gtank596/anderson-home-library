@@ -1,8 +1,8 @@
 'use strict';
-const seriesEnds = new Map([
-  ['[series removed]', [34, 'https://kodansha.us/series/[series removed]/volume-34/']],
-  ['[series removed]', [45, 'https://www.viz.com/manga-books/manga/[series removed]-volume-45-0/product/6762']],
-]);
+// Facts about particular series come with the catalog: how many volumes a series
+// runs to (with the publisher's page), and which volumes a collected edition holds.
+const seriesEnds = new Map(Object.entries(LIBRARY_DATA.seriesEnds || {}));
+const collectedVolumes = LIBRARY_DATA.collectedVolumes || [];
 function volumePositions(book) {
   const position = String(book['Series #'] ?? '').trim();
   const range =
@@ -23,14 +23,13 @@ function seriesGuide(records, name) {
     other = [];
   for (const record of records.filter((r) => r.data.Series === name)) {
     let positions = volumePositions(record.data);
-    if (
-      !positions.length &&
-      record.data.Series === '[series removed]' &&
-      /[edition removed]/i.test(
-        record.data['Edition / Cover'],
-      )
-    )
-      positions = ['1', '2', '3'];
+    if (!positions.length)
+      positions =
+        collectedVolumes.find(
+          (c) =>
+            c.series === name &&
+            norm(record.data['Edition / Cover']).includes(norm(c.editionIncludes)),
+        )?.volumes || [];
     if (!positions.length) other.push(record);
     for (const pos of positions) {
       if (!slots.has(pos)) slots.set(pos, []);

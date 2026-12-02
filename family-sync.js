@@ -2,6 +2,7 @@
 (() => {
   let session = null,
     busy = false;
+  const catalogFile = 'anderson-library-catalog.json';
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const defaults = new Map(HANDOFF.records.map((r) => [r.id, r]));
   const notice = (message) => {
@@ -20,7 +21,7 @@
   const empty = () => snapshot([], []);
   function unpack(snapshot) {
     if (snapshot.catalogRevision !== HANDOFF.revision)
-      throw Error('Catalog versions differ. Open the same app version on each device.');
+      throw Error('The shared file was made with a different catalog than the one on this device.');
     validateBackup(snapshot);
     return new Map([...defaults, ...snapshot.records.map((r) => [r.id, r])]);
   }
@@ -62,14 +63,14 @@
     }
     return resolve(label, local, remote);
   }
-  async function request(s, url, method = 'GET', body) {
+  async function request(s, url, method = 'GET', body, accept = 'application/vnd.github+json') {
     return fetch('https://api.github.com/repos/' + s.repo + url, {
       method,
       redirect: 'error',
       cache: 'no-store',
       headers: {
         Authorization: 'Bearer ' + s.token,
-        Accept: 'application/vnd.github+json',
+        Accept: accept,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -139,6 +140,52 @@
       const meta = await check(await request(s, ''));
       if (!meta.private || !meta.permissions?.push)
         throw Error('Choose a private repository you can write to.');
+      // The catalog is kept in the same private repository. Load it when this device
+      // has none, or holds a different copy, then start again with it in place.
+      const listing = await check(await request(s, '/contents/'));
+      const entry = Array.isArray(listing) ? listing.find((f) => f.name === catalogFile) : null;
+      if (entry && entry.sha !== storedCatalog?.sha) {
+        notice('Loading the catalog…');
+        // The same request the shared file uses. GitHub leaves the content out of the
+        // answer for files over its inline size, so those are asked for directly.
+        const info = await check(await request(s, '/contents/' + catalogFile));
+        let text;
+        if (info.content && info.encoding === 'base64')
+          text = new TextDecoder().decode(
+            Uint8Array.from(atob(info.content), (c) => c.charCodeAt(0)),
+          );
+        else {
+          const raw = await request(
+            s,
+            '/contents/' + catalogFile,
+            'GET',
+            undefined,
+            'application/vnd.github.raw+json',
+          );
+          if (!raw.ok) await check(raw);
+          text = await raw.text();
+        }
+        const catalog = JSON.parse(text);
+        if (!validCatalog(catalog))
+          throw Error('The catalog file in the repository is not in the expected format.');
+        if (document.querySelector('dialog[open]') || session !== s) return;
+        await writeStoredCatalog({
+          sha: entry.sha,
+          source: s.repo,
+          savedAt: new Date().toISOString(),
+          catalog,
+        });
+        // The token is deliberately not kept across the reload; only the repository name is.
+        try {
+          sessionStorage.setItem(KEY + '-catalog-loaded', s.repo);
+        } catch {}
+        location.reload();
+        return;
+      }
+      if (!entry && !HANDOFF.revision && state.catalogRevision)
+        throw Error(
+          'This repository has no catalog file (' + catalogFile + ') yet. Add it before syncing.',
+        );
       const response = await request(s, path);
       const info = response.status === 404 ? null : await check(response);
       if (info && (!info.content || info.encoding !== 'base64'))
@@ -268,6 +315,7 @@
           throw Error('Shared changes saved. Local sync checkpoint could not be saved.');
       }
       notice('Connected to ' + s.repo + ' · Last checked ' + new Date().toLocaleTimeString());
+      renderPrivateFiles();
     } catch (error) {
       notice(error.message);
     } finally {
@@ -280,11 +328,27 @@
     const repo = $('#sync-repo').value.trim().toLowerCase();
     if (!/^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(repo))
       return notice('Enter a GitHub owner/repository name.');
-    session = { repo, token: $('#sync-token').value.trim() };
+    const token = $('#sync-token').value.trim();
+    // A fine-grained token can be limited to this one repository. Older kinds of
+    // token reach everything in the account, so they are refused.
+    if (!token.startsWith('github_pat_'))
+      return notice(
+        'Use a fine-grained token (it starts with github_pat_) limited to this one repository.',
+      );
+    session = { repo, token };
     $('#sync-token').value = '';
     sync(true);
   };
   $('#sync-repo').value = state.syncRepo || '';
+  // After the catalog has just been loaded, the page reloads: say so, and ask for the token again.
+  try {
+    const loadedFrom = sessionStorage.getItem(KEY + '-catalog-loaded');
+    if (loadedFrom) {
+      sessionStorage.removeItem(KEY + '-catalog-loaded');
+      $('#sync-repo').value = loadedFrom;
+      notice('Catalog loaded from ' + loadedFrom + '. Enter your token again to start syncing.');
+    }
+  } catch {}
   $('#sync-now').onclick = () =>
     session ? sync(true) : notice('Connect with a token for this session first.');
   $('#sync-off').onclick = () => {
