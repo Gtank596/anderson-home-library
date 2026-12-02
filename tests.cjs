@@ -490,7 +490,46 @@ var filled=migrateHandoff(begun);`);
     ),
     0,
   );
-  console.log('PASS: loan dates, availability, wish list validation and backup merging.');
+  // A loan may carry a due date, and the list puts overdue copies first.
+  assert.equal(run("daysBetween('2026-12-01','2026-12-15')"), 14);
+  assert.equal(run("daysOverdue({date:'2026-11-01',due:'2026-11-20'},'2026-12-01')"), 11);
+  assert.equal(run("daysOverdue({date:'2026-11-01',due:'2026-12-01'},'2026-12-01')"), 0);
+  assert.equal(run("daysOverdue({date:'2026-11-01'},'2026-12-01')"), 0);
+  assert.equal(
+    run("loanTiming({date:'2026-11-01',due:'2026-11-20'},'2026-12-01')"),
+    'Out 30 days · overdue by 11 days',
+  );
+  assert.equal(
+    run("loanTiming({date:'2026-12-01',due:'2026-12-15'},'2026-12-01')"),
+    'Lent today · due 2026-12-15',
+  );
+  assert.equal(run("loanTiming({date:'2026-11-30'},'2026-12-01')"), 'Out 1 day');
+  assert.equal(
+    run(`[
+      {id:'no-due-old',loan:{date:'2026-10-01'}},
+      {id:'due-soon',loan:{date:'2026-11-20',due:'2026-12-05'}},
+      {id:'late-a-bit',loan:{date:'2026-11-01',due:'2026-11-28'}},
+      {id:'late-a-lot',loan:{date:'2026-11-10',due:'2026-11-15'}},
+      {id:'no-due-new',loan:{date:'2026-11-25'}},
+    ].sort(loanOrder('2026-12-01')).map(r=>r.id).join(',')`),
+    'late-a-lot,late-a-bit,due-soon,no-due-old,no-due-new',
+  );
+  lib.context.lentCopy = {
+    ...run('structuredClone(state.records[0])'),
+    loan: { borrower: 'Sam', date: '2026-11-01', due: '2026-11-20' },
+  };
+  assert.equal(
+    run('validateBackup({...state,records:[lentCopy]}).records[0].loan.due'),
+    '2026-11-20',
+  );
+  assert.throws(
+    () =>
+      run("validateBackup({...state,records:[{...lentCopy,loan:{...lentCopy.loan,due:'soon'}}]})"),
+    /loan/,
+  );
+  console.log(
+    'PASS: loan dates, due dates and overdue order, availability, wish list validation and backup merging.',
+  );
 
   lib.load('discovery.js');
   assert.equal(

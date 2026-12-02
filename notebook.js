@@ -30,6 +30,7 @@ function saveLoans(ids, loan) {
   if (copies.some((r) => r.historicalOnly || (loan ? r.loan || r.deleted : !r.loan))) return false;
   if (loan && (!loan.borrower.trim() || !validLoanDate(loan.date) || loan.date > todayForLoan()))
     return false;
+  if (loan?.due !== undefined && (!validLoanDate(loan.due) || loan.due < loan.date)) return false;
   const at = new Date().toISOString();
   for (const copy of copies) {
     next.history.push({
@@ -66,15 +67,17 @@ function setupLoan(copy) {
     region.innerHTML =
       '<h3>Out on loan</h3><p>' +
       esc(copy.loan.borrower) +
-      ' · ' +
+      ' · lent ' +
       esc(copy.loan.date) +
+      ' · ' +
+      esc(loanTiming(copy.loan, todayForLoan())) +
       '</p><button id="detail-return">Mark returned</button>';
     if ($('#remove-copy')) $('#remove-copy').disabled = true;
     $('#detail-return').onclick = () => returnCopy(copy.id, true);
     return;
   }
   region.innerHTML =
-    '<details><summary>Lend this copy</summary><form id="lend-form"><label>Borrower<input name="borrower" required maxlength="120"></label><label>Date lent<input name="date" type="date" required></label><button>Lend this copy</button></form></details>';
+    '<details><summary>Lend this copy</summary><form id="lend-form"><label>Borrower<input name="borrower" required maxlength="120"></label><label>Date lent<input name="date" type="date" required></label><label>Due back (optional)<input name="due" type="date"></label><button>Lend this copy</button></form></details>';
   const form = $('#lend-form');
   form.elements.date.max = form.elements.date.value = todayForLoan();
   form.onsubmit = (e) => {
@@ -84,11 +87,42 @@ function setupLoan(copy) {
       form.elements.borrower.focus();
       return;
     }
-    if (saveLoans([copy.id], { borrower, date: form.elements.date.value })) {
+    if (
+      saveLoans([copy.id], newLoan(borrower, form.elements.date.value, form.elements.due.value))
+    ) {
       render();
       detail(copy.id);
     }
   };
+}
+/** A loan record; the due date is kept only when one was given. */
+function newLoan(borrower, date, due) {
+  return { borrower, date, ...(due ? { due } : {}) };
+}
+/** Sets, changes or clears the due date of a copy that is out on loan. */
+function saveDue(id, due) {
+  const next = structuredClone(state);
+  const copy = next.records.find((r) => r.id === id);
+  if (!copy?.loan || (due && (!validLoanDate(due) || due < copy.loan.date))) return false;
+  const before = copy.loan;
+  copy.loan = newLoan(before.borrower, before.date, due);
+  next.history.push({
+    id,
+    action: 'loan due date',
+    at: new Date().toISOString(),
+    before,
+    after: copy.loan,
+  });
+  return commit(next);
+}
+/** The line under "Out on loan" on the home screen: how many are out, and how many overdue. */
+function drawLoanHint() {
+  const today = todayForLoan();
+  const loans = state.records.filter((r) => r.loan && !r.historicalOnly);
+  const late = loans.filter((r) => daysOverdue(r.loan, today)).length;
+  $('#loans-hint').textContent = loans.length
+    ? loans.length + ' out' + (late ? ' · ' + late + ' overdue' : '')
+    : 'Lend copies and see who has what';
 }
 function returnCopy(id, inDetail) {
   if (!saveLoans([id], null)) return;
@@ -115,9 +149,16 @@ function drawLoans() {
   start.setAttribute('aria-label', caption);
   start.title = caption;
   $('#checkout-heading').textContent = caption;
-  const loans = state.records
-    .filter((r) => r.loan && !r.historicalOnly)
-    .sort((a, b) => a.loan.date.localeCompare(b.loan.date));
+  const today = todayForLoan();
+  const loans = state.records.filter((r) => r.loan && !r.historicalOnly).sort(loanOrder(today));
+  const late = loans.filter((r) => daysOverdue(r.loan, today)).length;
+  $('#loan-summary').textContent = loans.length
+    ? loans.length +
+      (loans.length === 1 ? ' copy' : ' copies') +
+      ' out' +
+      (late ? ' · ' + late + ' overdue' : '') +
+      '. Overdue first, then by due date, then longest out.'
+    : '';
   $('#loan-list').innerHTML =
     loans
       .map(
@@ -136,13 +177,33 @@ function drawLoans() {
           esc(r.loan.borrower) +
           '</button> on ' +
           esc(r.loan.date) +
-          '</p><button data-return="' +
+          '</p><p class="loan-timing">' +
+          (daysOverdue(r.loan, today) ? '<span class="tag overdue">Overdue</span> ' : '') +
+          esc(loanTiming(r.loan, today)) +
+          '</p><label class="due-edit">Due back<input type="date" data-due="' +
+          esc(r.id) +
+          '" min="' +
+          esc(r.loan.date) +
+          '" value="' +
+          esc(r.loan.due || '') +
+          '"></label><button data-return="' +
           esc(r.id) +
           '">Mark returned</button></li>',
       )
       .join('') ||
     (mixed ? '<li>All items are checked in.</li>' : '<li>All books are checked in.</li>');
 }
+$('#loan-list').onchange = (e) => {
+  const input = e.target.closest('input[data-due]');
+  if (!input) return;
+  if (saveDue(input.dataset.due, input.value)) {
+    render();
+    $('#loan-notice').textContent = input.value ? 'Due date saved.' : 'Due date removed.';
+  } else {
+    $('#loan-notice').textContent = 'Choose a due date on or after the day it was lent.';
+    drawLoans();
+  }
+};
 $('#loan-list').onclick = (e) => {
   const button = e.target.closest('button');
   if (button?.dataset.borrower) borrowerView(button.dataset.borrower);
@@ -364,13 +425,14 @@ $('#checkout-form').onsubmit = (e) => {
   e.preventDefault();
   const form = e.currentTarget,
     borrower = form.elements.borrower.value.trim(),
-    date = form.elements.date.value;
+    date = form.elements.date.value,
+    due = form.elements.due.value;
   if (!borrower) {
     form.elements.borrower.focus();
     return;
   }
   const count = checkoutIds.size;
-  if (!saveLoans(checkoutIds, { borrower, date })) {
+  if (!saveLoans(checkoutIds, newLoan(borrower, date, due))) {
     $('#checkout-message').textContent =
       'Could not save this checkout. Review the available copies and try again.';
     const available = new Set(

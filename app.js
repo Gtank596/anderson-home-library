@@ -134,7 +134,8 @@ function validateBackup(x) {
       r.loan != null &&
       (typeof r.loan.borrower !== 'string' ||
         !r.loan.borrower.trim() ||
-        !validLoanDate(r.loan.date))
+        !validLoanDate(r.loan.date) ||
+        (r.loan.due !== undefined && !validLoanDate(r.loan.due)))
     )
       throw Error('Invalid loan.');
     seen.add(r.id);
@@ -292,6 +293,7 @@ function render() {
   const records = active();
   const titleCount = new Set(records.map((r) => norm(r.data.Title).trim())).size;
   const shelves = new Set(records.map((r) => r.data['Shelf Code']).filter(Boolean)).size;
+  if (typeof drawLoanHint === 'function') drawLoanHint();
   $('#stats').innerHTML = [
     [records.length, 'physical copies'],
     [titleCount, 'distinct title labels'],
@@ -632,6 +634,35 @@ function validLoanDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + 'T00:00:00Z');
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+// A loan may carry the date the copy is due back: { borrower, date, due }.
+/** Whole days from one YYYY-MM-DD date to another. */
+function daysBetween(from, to) {
+  return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000);
+}
+/** How many days past its due date a loan is; 0 when it is not overdue or has no due date. */
+function daysOverdue(loan, today) {
+  return loan?.due && loan.due < today ? daysBetween(loan.due, today) : 0;
+}
+/** Overdue loans first (longest overdue leading), then by due date, then by how long they have been out. */
+function loanOrder(today) {
+  return (a, b) =>
+    daysOverdue(b.loan, today) - daysOverdue(a.loan, today) ||
+    (a.loan.due || '9999').localeCompare(b.loan.due || '9999') ||
+    a.loan.date.localeCompare(b.loan.date);
+}
+/** "Lent 3 days ago · due 2026-12-14", with the overdue count when it applies. */
+function loanTiming(loan, today) {
+  const out = daysBetween(loan.date, today);
+  const late = daysOverdue(loan, today);
+  return (
+    (out <= 0 ? 'Lent today' : 'Out ' + out + (out === 1 ? ' day' : ' days')) +
+    (late
+      ? ' · overdue by ' + late + (late === 1 ? ' day' : ' days')
+      : loan.due
+        ? ' · due ' + loan.due
+        : '')
+  );
 }
 function validateWishes(items) {
   if (items === undefined) return;

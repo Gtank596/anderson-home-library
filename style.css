@@ -1297,3 +1297,26 @@ h1:focus {
   border-color: var(--accent);
   color: var(--text);
 }
+/* Loans: when each copy is due back. */
+.tag.overdue {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid #a25563;
+  border-radius: 4px;
+  background: #4a2530;
+  color: #ffd9de;
+  font-size: 0.75rem;
+}
+.loan-timing {
+  margin: 0.2rem 0;
+}
+.due-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.3rem 0.75rem 0.3rem 0;
+}
+.due-edit input {
+  width: auto;
+  margin: 0;
+}

@@ -109,6 +109,8 @@ function borrowerView(name) {
             esc(copyCaption(r)) +
             ' · Lent ' +
             esc(r.loan.date) +
+            ' · ' +
+            esc(loanTiming(r.loan, todayForLoan())) +
             '</label>',
         )
         .join('') +

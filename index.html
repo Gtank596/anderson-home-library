@@ -189,7 +189,7 @@
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-loans"></use></svg
             ><span class="row-link__text"
-              >Out on loan<small>Lend copies and see who has what</small></span
+              >Out on loan<small id="loans-hint">Lend copies and see who has what</small></span
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-next"></use></svg
           ></a>
@@ -388,6 +388,7 @@
             <use href="#icon-loans"></use></svg
           ><span>Lend books</span>
         </button>
+        <p id="loan-summary" class="small"></p>
         <p id="loan-notice" role="status"></p>
         <ul id="loan-list"></ul>
       </section>
@@ -620,6 +621,7 @@
         <div id="checkout-selected"></div>
         <label>Borrower<input name="borrower" maxlength="120" required /></label>
         <label>Date lent<input name="date" type="date" required /></label>
+        <label>Due back (optional)<input name="due" type="date" /></label>
         <button type="submit" id="checkout-save" disabled>Save loan</button>
         <p id="checkout-message" role="status"></p>
       </form>
