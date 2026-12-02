@@ -1,0 +1,20 @@
+# Runs the app's tests on every push and pull request, so a change that breaks
+# them is flagged on GitHub straight away.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: node tests.cjs
