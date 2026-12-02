@@ -49,11 +49,16 @@ const $ = (s) => document.querySelector(s);
 const sourceId = (r) => 'source-row-' + r._source_row;
 const binding = (r) =>
   ['Hardcover', 'Paperback', 'Spiral-bound'].includes(r.Format) ? r.Format : 'Unknown';
+// What boot.js found saved on this device, when it ran (it does not in the tests).
+const deviceCatalog = typeof storedCatalog === 'undefined' ? null : storedCatalog;
+// The fingerprint of the catalog file this device holds, when it came from the repository.
+const catalogSha = deviceCatalog?.sha || null;
 let state = {
   version: 1,
   records: structuredClone(HANDOFF.records),
   history: [],
   catalogRevision: HANDOFF.revision,
+  ...(catalogSha ? { catalogSha } : {}),
 };
 let storageError = false;
 try {
@@ -64,11 +69,29 @@ try {
     state = parsed;
     // With no catalog on this device, saved records are shown as they are. They are
     // brought up to date once a catalog is loaded.
-    if (HANDOFF.revision && parsed.catalogRevision !== HANDOFF.revision) {
+    const newDate = parsed.catalogRevision !== HANDOFF.revision;
+    // The same date with different contents is a corrected catalog.
+    const newContents =
+      !newDate && !!catalogSha && !!parsed.catalogSha && parsed.catalogSha !== catalogSha;
+    if (HANDOFF.revision && (newDate || newContents)) {
       localStorage.setItem(KEY + '-before-' + HANDOFF.revision, raw);
-      const upgraded = migrateHandoff(parsed);
+      // The catalog these copies were based on, if this device kept it. It tells the
+      // reader's own edits apart from values the older catalog supplied.
+      const earlier = deviceCatalog?.previous;
+      const based =
+        earlier &&
+        (parsed.catalogSha
+          ? earlier.sha === parsed.catalogSha
+          : earlier.revision === parsed.catalogRevision);
+      const upgraded = migrateHandoff(parsed, based ? earlier.records : null, true);
+      if (catalogSha) upgraded.catalogSha = catalogSha;
+      else delete upgraded.catalogSha;
       localStorage.setItem(KEY, JSON.stringify(upgraded));
       state = upgraded;
+    } else if (HANDOFF.revision && catalogSha && parsed.catalogSha !== catalogSha) {
+      // The first time this device learns its catalog's fingerprint: note it.
+      state = { ...parsed, catalogSha };
+      localStorage.setItem(KEY, JSON.stringify(state));
     }
   }
 } catch (e) {

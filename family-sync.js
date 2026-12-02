@@ -14,6 +14,7 @@
       ...(wishes.length ? { wishes } : {}),
       version: 1,
       catalogRevision: HANDOFF.revision,
+      ...(catalogSha ? { catalogSha } : {}),
       records: records.filter((r) => !same(defaults.get(r.id), r)),
       history,
     };
@@ -66,11 +67,34 @@
       followUp = setTimeout(() => sync(), 3000);
     }
   };
+  // The catalog this device held before the current one, kept so that shared copies
+  // written under it can be brought up to date the same way this device's own were.
+  const earlier = storedCatalog?.previous || null;
+  const earlierCopies = earlier ? new Map(earlier.records.map((r) => [r.id, r])) : null;
+  /** Every copy as a shared file sees it: the catalog's own, with the file's changes over them. */
   function unpack(snapshot) {
-    if (snapshot.catalogRevision !== HANDOFF.revision)
-      throw Error('The shared file was made with a different catalog than the one on this device.');
     validateBackup(snapshot);
-    return new Map([...defaults, ...snapshot.records.map((r) => [r.id, r])]);
+    const older = snapshot.catalogSha
+      ? snapshot.catalogSha !== catalogSha
+      : snapshot.catalogRevision !== HANDOFF.revision;
+    const fromEarlier =
+      older &&
+      earlier &&
+      (snapshot.catalogSha
+        ? snapshot.catalogSha === earlier.sha
+        : snapshot.catalogRevision === earlier.revision);
+    const records = !fromEarlier
+      ? snapshot.records
+      : snapshot.records.map((r) => {
+          const was = earlierCopies.get(r.id),
+            now = defaults.get(r.id);
+          if (!was || !now) return r;
+          const copy = structuredClone(r);
+          upgradeFields(copy.data, was.data, now.data);
+          if (now.historicalOnly) copy.historicalOnly = true;
+          return copy;
+        });
+    return new Map([...defaults, ...records.map((r) => [r.id, r])]);
   }
   function mergeValue(base, local, remote, label, resolve) {
     if (same(local, remote) || same(remote, base)) return local;
@@ -233,6 +257,13 @@
           source: s.repo,
           savedAt: new Date().toISOString(),
           catalog,
+          // The copies as the catalog being replaced had them. The next start uses them to
+          // update this device's copies without mistaking old catalog values for edits.
+          ...(HANDOFF.revision
+            ? {
+                previous: { sha: catalogSha, revision: HANDOFF.revision, records: HANDOFF.records },
+              }
+            : {}),
         });
         // The token is deliberately not kept across the reload; only the repository name is.
         try {

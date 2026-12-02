@@ -407,6 +407,102 @@ var filled=migrateHandoff(begun);`);
   assert.equal(damaged.run('appLocked'), false);
   console.log('PASS: saved records stay usable before the catalog is loaded, and unchanged after.');
 
+  // ---- A newer catalog arrives ---------------------------------------------------
+  // The catalog is updated in the private repository: one shelf code changes again, a
+  // note is added, a binding is corrected, and a new copy arrives.
+  const newer = (date = '2030-06-01') => {
+    const c = sample();
+    c.handoff.revision = date;
+    c.handoff.rows[2]['Shelf Code'] = 'P05';
+    c.handoff.rows[4] = { Notes: 'Signed by the author' };
+    c.handoff.rows[12] = { Format: 'Library binding' };
+    c.handoff.added.push({
+      id: 'acquisition-' + date + '-anewarrival',
+      data: { ...blank, Title: 'A New Arrival' },
+      deleted: false,
+    });
+    return c;
+  };
+  const firstDefaults = JSON.parse(run('JSON.stringify(HANDOFF.records)'));
+  // A device's copies under the first catalog: one personal edit and one copy of its own.
+  const held = () => {
+    const records = structuredClone(firstDefaults);
+    records.find((r) => r.id === 'source-row-12').data.Format = 'Spiral-bound';
+    records.push({ id: 'copy-mine', data: { Title: 'Mine' }, deleted: false });
+    return { version: 1, catalogRevision: '2030-01-15', catalogSha: 'sha-1', history: [], records };
+  };
+  const loadWith = (catalog, device, saved) => {
+    const p = page(
+      { LIBRARY_DATA: catalog.library, HANDOFF_OVERLAY: catalog.handoff, storedCatalog: device },
+      new Map(saved ? [[KEY, JSON.stringify(saved)]] : []),
+    );
+    p.load(...core);
+    return p;
+  };
+  const earlierCatalog = { sha: 'sha-1', revision: '2030-01-15', records: firstDefaults };
+  const moved = loadWith(newer(), { sha: 'sha-2', previous: earlierCatalog }, held());
+  const field = (p, id, name) =>
+    p.run(
+      'state.records.find(r=>r.id===' + JSON.stringify(id) + ').data[' + JSON.stringify(name) + ']',
+    );
+  assert.equal(moved.run('storageError'), false);
+  assert.equal(moved.run('state.catalogRevision+" "+state.catalogSha'), '2030-06-01 sha-2');
+  // A value the older catalog supplied follows the newer catalog, with no conflict raised.
+  assert.equal(field(moved, 'source-row-2', 'Shelf Code'), 'P05');
+  assert.equal(field(moved, 'source-row-4', 'Notes'), 'Signed by the author');
+  // The reader's own edit is kept, and listed as differing from the catalog.
+  assert.equal(field(moved, 'source-row-12', 'Format'), 'Spiral-bound');
+  assert.equal(moved.run('state.handoffConflicts.length'), 1);
+  assert.equal(
+    moved.run('state.handoffConflicts[0].Field+":"+state.handoffConflicts[0]["Handoff value"]'),
+    'Format:Library binding',
+  );
+  assert.equal(moved.run("state.records.some(r=>r.id==='copy-mine')"), true);
+  assert.equal(
+    moved.run("state.records.some(r=>r.id==='acquisition-2030-06-01-anewarrival')"),
+    true,
+  );
+  assert.equal(moved.run('state.records.length'), 14);
+  assert.equal(moved.saved.has(KEY + '-before-2030-06-01'), true);
+  // Without the older catalog to compare with, the same save is treated more cautiously:
+  // the shelf code looks like an edit and is kept.
+  const cautious = loadWith(newer(), { sha: 'sha-2' }, held());
+  assert.equal(field(cautious, 'source-row-2', 'Shelf Code'), 'P02');
+  assert.equal(cautious.run('state.handoffConflicts.length'), 2);
+  // A corrected catalog with the same date is applied too.
+  const corrected = loadWith(
+    newer('2030-01-15'),
+    { sha: 'sha-1b', previous: earlierCatalog },
+    held(),
+  );
+  assert.equal(corrected.run('state.catalogSha'), 'sha-1b');
+  assert.equal(field(corrected, 'source-row-2', 'Shelf Code'), 'P05');
+  assert.equal(field(corrected, 'source-row-12', 'Format'), 'Spiral-bound');
+  // A device that has not yet noted its catalog's fingerprint notes it, and changes nothing else.
+  const unstamped = held();
+  delete unstamped.catalogSha;
+  const noted = loadWith(sample(), { sha: 'sha-1' }, unstamped);
+  assert.equal(noted.run('state.catalogSha'), 'sha-1');
+  assert.equal(noted.run('JSON.stringify(state.records)'), JSON.stringify(unstamped.records));
+  assert.deepEqual([...noted.saved.keys()], [KEY]);
+  // The field-by-field rule on its own.
+  moved.context.copyData = { a: 'old', b: 'mine', c: 'same', d: 'new' };
+  assert.equal(
+    JSON.stringify(
+      moved.run(
+        "upgradeFields(copyData,{a:'old',b:'old',c:'same',d:'old'},{a:'new',b:'new',c:'same',d:'new',e:'added'})",
+      ),
+    ),
+    JSON.stringify([{ field: 'b', mine: 'mine', catalog: 'new' }]),
+  );
+  assert.equal(
+    JSON.stringify(moved.context.copyData),
+    JSON.stringify({ a: 'new', b: 'mine', c: 'same', d: 'new', e: 'added' }),
+  );
+  console.log(
+    "PASS: a newer or corrected catalog updates saved copies and keeps the reader's own edits.",
+  );
+
   // ---- CSV export ------------------------------------------------------------
   assert.equal(run("csvCell('=SUM(A1)')"), '"\'=SUM(A1)"');
   assert.equal(run("csvCell('-5 degrees')"), '"\'-5 degrees"');

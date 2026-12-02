@@ -43,38 +43,59 @@ const HANDOFF = (() => {
     identityGroups: rest.identityGroups,
   };
 })();
-function migrateHandoff(saved) {
-  if (saved.catalogRevision === HANDOFF.revision) return saved;
+/**
+ * Brings one copy's fields up to the current catalog.
+ * `was` holds the copy's fields as the catalog it was based on had them, and `now` as
+ * the current catalog has them. A field takes the catalog's new value where the copy
+ * still held the old one. Where the copy holds something else, that is the reader's own
+ * edit: it is kept, and returned in the list of fields that differ from the catalog.
+ */
+function upgradeFields(data, was, now) {
+  const same = (x, y) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+  const kept = [];
+  for (const [field, value] of Object.entries(now)) {
+    if (same(value, was[field])) continue;
+    if (same(data[field], was[field])) data[field] = structuredClone(value);
+    else if (!same(data[field], value))
+      kept.push({ field, mine: data[field] ?? null, catalog: value });
+  }
+  return kept;
+}
+/**
+ * Brings a device's saved copies up to the catalog now loaded.
+ * `previous` is the list of copies as the catalog they were based on had them, when this
+ * device still has it; without it, the original records stand in for that catalog.
+ * `force` updates even when the catalog's date is unchanged (a corrected catalog).
+ */
+function migrateHandoff(saved, previous = null, force = false) {
+  if (!force && saved.catalogRevision === HANDOFF.revision) return saved;
   const next = structuredClone(saved);
   // null marks a library started on this device before any catalog was loaded.
   const startedEmpty = saved.catalogRevision === null;
+  const earlier = previous ? new Map(previous.map((r) => [r.id, r])) : null;
   next.handoffConflicts = next.handoffConflicts || [];
   for (const incoming of HANDOFF.records) {
     const existing = next.records.find((r) => r.id === incoming.id);
     const baseline = LIBRARY_DATA.books.find((b) => 'source-row-' + b._source_row === incoming.id);
     if (!existing) {
-      // A missing original ID in a personal backup is not silently reintroduced.
-      if (!baseline || startedEmpty) next.records.push(structuredClone(incoming));
+      // A copy the reader removed from an older save is not silently brought back.
+      // A copy that is new in this catalog is added.
+      if (!baseline || startedEmpty || (earlier && !earlier.has(incoming.id)))
+        next.records.push(structuredClone(incoming));
       continue;
     }
     const before = structuredClone(existing.data);
     if (incoming.historicalOnly) existing.historicalOnly = true;
-    for (const [field, value] of Object.entries(incoming.data)) {
-      const old = baseline?.[field] ?? null,
-        local = existing.data[field] ?? null;
-      if (JSON.stringify(value) === JSON.stringify(old)) continue;
-      if (JSON.stringify(local) === JSON.stringify(old))
-        existing.data[field] = structuredClone(value);
-      else if (JSON.stringify(local) !== JSON.stringify(value))
-        next.handoffConflicts.push({
-          id: existing.id,
-          Title: existing.data.Title,
-          Field: field,
-          'Your value': local,
-          'Handoff value': value,
-          Status: 'Local value preserved',
-        });
-    }
+    const was = earlier?.get(incoming.id)?.data ?? baseline ?? {};
+    for (const { field, mine, catalog } of upgradeFields(existing.data, was, incoming.data))
+      next.handoffConflicts.push({
+        id: existing.id,
+        Title: existing.data.Title,
+        Field: field,
+        'Your value': mine,
+        'Handoff value': catalog,
+        Status: 'Local value preserved',
+      });
     if (JSON.stringify(before) !== JSON.stringify(existing.data))
       next.history.push({
         id: existing.id,
