@@ -489,20 +489,26 @@
         <p class="small">
           Each person uses their own fine-grained token (it starts with
           <code>github_pat_</code>), limited to that one repository, with Contents read and write
-          access and an expiry date. The token is kept in memory only and is forgotten when the page
-          reloads.
+          access and an expiry date. The app keeps the token in memory only and forgets it when the
+          page reloads. Your browser or password manager can remember it for you: the repository is
+          saved as the username and the token as the password.
         </p>
         <form id="sync-form">
           <label
             >Private GitHub repository<input
               id="sync-repo"
+              name="username"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
               placeholder="owner/repository"
               required /></label
           ><label
             >Session token<input
               id="sync-token"
+              name="password"
               type="password"
-              autocomplete="off"
+              autocomplete="current-password"
               required /></label
           ><button>Connect and sync</button>
         </form>

@@ -153,7 +153,7 @@ Edits, additions and archived copies are stored in this browser only. Back up re
 
 How it behaves:
 
-- The token is kept in the tab's memory only, until you disconnect or reload.
+- The token is kept in the tab's memory only, until you disconnect or reload. Let your browser or password manager save it, and filling it back in is one tap.
 - Each connected, visible tab checks every 30 seconds. **Sync now** checks immediately.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
 - Edits made offline stay in the browser and sync when you reconnect.
@@ -185,7 +185,8 @@ What the app does:
 - **The catalog is not published.** It is loaded from the private repository, or from a backup, and kept on the device.
 - **Only this site's own scripts and styles can run.** A Content-Security-Policy in `index.html` also limits the page to contacting GitHub, Open Library and UPCitemdb.
 - **Everything recorded is shown as text.** Titles, names and notes are never treated as page code, whether they come from a backup, a shared file or a lookup.
-- **The token is kept in memory only.** It is never written to storage, and it is forgotten when the page reloads. Only fine-grained tokens are accepted.
+- **The token is kept in memory only.** The app never writes it to storage, and forgets it when the page reloads. Only fine-grained tokens are accepted.
+- **A password manager can remember the token.** The sync form is marked up as a sign-in form, with the repository as the username and the token as the password, so a browser or password manager can save and fill it. That keeps it out of the page's own storage, which every site at the same address can read.
 - **CSV exports are safe to open in a spreadsheet.** Cells that would run as formulas are written as plain text.
 
 What only the owner can do:

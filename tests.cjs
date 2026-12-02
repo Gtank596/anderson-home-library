@@ -563,6 +563,9 @@ var filled=migrateHandoff(begun);`);
   assert.equal(/<script(?![^>]*\bsrc=)/.test(html), false, 'inline scripts are not allowed');
   assert.equal(/\son\w+="/.test(html), false, 'inline event handlers are not allowed');
   assert.match(html, /http-equiv="Content-Security-Policy"/);
+  // The sync form is marked as a sign-in form so a password manager can keep the token.
+  assert.match(html, /id="sync-repo"[^>]*autocomplete="username"/);
+  assert.match(html, /id="sync-token"[^>]*type="password"[^>]*autocomplete="current-password"/);
   console.log('PASS: every listed script and style exists, and the page has no inline script.');
 })().catch((error) => {
   console.error(error);
