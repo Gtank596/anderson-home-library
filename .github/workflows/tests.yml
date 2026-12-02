@@ -5,6 +5,8 @@ name: Tests
 on:
   push:
   pull_request:
+  # Lets the tests be started by hand from the Actions tab.
+  workflow_dispatch:
 
 permissions:
   contents: read
