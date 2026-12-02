@@ -34,7 +34,10 @@ function selectView(name) {
     signin = view === 'signin';
   const browsing = view === 'catalog' || view === 'pretty';
   const title = signin ? 'Sign in' : screens[view];
-  $('#brand').hidden = !home && !signin;
+  // The sign-in screen has no header; the library's mark sits above the form instead.
+  $('header').hidden = signin;
+  $('#signin-mark').hidden = !signin;
+  $('#brand').hidden = !home;
   $('#back-home').hidden = home || signin;
   $('#screen-title').hidden = home;
   // On the sign-in screen the title is for screen readers only: the form says it all.

@@ -1192,10 +1192,55 @@ h1:focus {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.signing-in {
+  min-height: 100dvh;
+  /* A soft violet glow behind the form, fading to the page's own dark at the edges. */
+  background:
+    radial-gradient(ellipse 85% 55% at 50% 34%, #3a2f63 0%, #231f39 34%, transparent 70%) no-repeat,
+    #101116;
+}
+.signing-in main {
+  padding-top: clamp(3rem, 15vh, 9rem);
+}
+/* The library's mark: three books on a lilac tile. */
+.app-mark {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 1.75rem;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #dccffb, #a68ce6);
+  color: #1b1630;
+  box-shadow:
+    0 12px 32px rgb(128 100 220 / 38%),
+    inset 0 1px 0 rgb(255 255 255 / 50%);
+}
+.app-mark svg {
+  width: 46px;
+  height: 46px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The form sits on a solid frame, so it reads clearly over the glow. */
 .signing-in #sync-panel {
-  max-width: 22rem;
-  margin: 14vh auto 0;
-  padding-bottom: 0;
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: 1.75rem;
+  border: 1px solid #3a3b52;
+  border-radius: 18px;
+  background: #1a1b26;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 40%);
+}
+.signing-in #sync-form input {
+  min-height: 48px;
+  background: #13141c;
+}
+.signing-in #sync-status {
+  margin: 1rem 0 0;
 }
 .signing-in #sync-form {
   max-width: none;

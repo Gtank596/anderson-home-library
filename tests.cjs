@@ -572,6 +572,10 @@ var filled=migrateHandoff(begun);`);
   // Before any script runs, the page shows the sign-in screen and nothing of the library.
   assert.match(html, /<body class="signing-in">/);
   assert.match(html, /<section id="sync-panel">/);
+  // The sign-in screen has the library's mark above the form, and no header.
+  assert.match(html, /<div id="signin-mark"[^>]*>[\s\S]{0,200}<section id="sync-panel">/);
+  assert.match(html, /<header class="app-bar" hidden>/);
+  assert.equal(fs.existsSync('icon.svg'), true);
   // The sign-in form is three bars: Repository, Password and Sign In. Use offline is in the
   // form too, hidden until it takes Sign In's place.
   const form = html.slice(

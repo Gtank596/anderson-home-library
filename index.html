@@ -14,6 +14,7 @@
       content="The Anderson home library: a searchable catalog of physical books, shelves, and preserved catalog history."
     />
     <title>Anderson Home Library</title>
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="mobile.css" />
     <link rel="stylesheet" href="handoff.css" />
@@ -116,7 +117,7 @@
         <symbol id="icon-checksave" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11" /></symbol>
       </defs>
     </svg>
-    <header class="app-bar">
+    <header class="app-bar" hidden>
       <a class="brand" id="brand" href="#/"
         >A<span>ANDERSON<br />HOME LIBRARY</span></a
       >
@@ -483,6 +484,9 @@
       </section>
       <!-- The sign-in form. Until someone signs in it is all the page shows; afterwards it is
            part of Backups & sharing, with the explanations around it. -->
+      <div id="signin-mark" class="app-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><use href="#icon-collection"></use></svg>
+      </div>
       <section id="sync-panel">
         <h2 id="sync-heading" hidden>Shared updates</h2>
         <p id="sync-intro" hidden>

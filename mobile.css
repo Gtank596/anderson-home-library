@@ -272,3 +272,12 @@ dialog {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-width: 480px) {
+  .signing-in main {
+    padding-top: 9vh;
+  }
+  .signing-in #sync-panel {
+    padding: 1.35rem;
+  }
+}
