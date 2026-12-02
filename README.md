@@ -12,6 +12,7 @@ It is a plain web page with no build step, no installation and no paid service.
 ## Contents
 
 - [Signing in](#signing-in)
+- [Installing it as an app](#installing-it-as-an-app)
 - [Finding your way around](#finding-your-way-around)
 - [The collection](#the-collection)
 - [Pretty Side](#pretty-side)
@@ -46,6 +47,16 @@ Things to know:
 - **A device stays with the repository it first signed in to.**
 - **This is a screen, not encryption.** What a device has saved stays in its browser storage, and offline entry needs no token. It keeps the library closed to visitors and to casual use of a family device; it does not protect a device someone else fully controls.
 
+## Installing it as an app
+
+The library can be added to a phone's home screen or a computer's apps, where it opens full-screen with its own icon.
+
+- **iPhone or iPad (Safari):** Share, then **Add to Home Screen**.
+- **Android (Chrome):** the menu, then **Install app** or **Add to Home screen**.
+- **Computer (Chrome or Edge):** the install icon in the address bar.
+
+It is the same library either way, with the same saved copies and the same sign-in.
+
 ## Finding your way around
 
 The home screen links to every page. Each page has a Home link at the top and its own address, so the browser's back button and bookmarks work.
@@ -60,6 +71,8 @@ The home screen links to every page. Each page has a Home link at the top and it
 | Out on loan            | `#/loans`    | Lend copies and see who has what                                  |
 | Corrections & archives | `#/history`  | Catalog history, matches to review and the original files         |
 | Backups & sharing      | `#/backup`   | Download or restore a backup, export a CSV, sync family devices   |
+
+At the right of the header, every page shows whether this device's edits have been shared: **Synced**, **3 changes waiting**, **Sync problem** or **Offline**. Edits are shared a few seconds after you make them; selecting the status opens Backups & sharing.
 
 Addresses from before the home screen existed (`#store`) still open the same page. A printed shelf label opens that shelf's check (`#shelf=P01`).
 
@@ -100,10 +113,14 @@ After a scan, **That's my copy** attaches the ISBN to the physical edition you c
 
 Things to know:
 
-- Most of the original records have no ISBN yet. Add a verified one with **Edit this copy**, or by scanning and choosing **That's my copy**.
+- Most of the original records have no ISBN yet. The quickest way to add them is **Add ISBNs shelf by shelf** (below).
 - Title searches stay on the device and work offline.
 - Camera scanning runs on the device. It needs camera permission and a secure (https or localhost) page.
 - Without a connection, save an unfamiliar ISBN for later and use **Look up** after reconnecting. Saved ISBNs stay on that device.
+
+**Add ISBNs shelf by shelf.** Pick a shelf and stand in front of it. The app shows that shelf's books one at a time, in shelf order where it is recorded. Scan a book's barcode or type its ISBN; the app names the book that ISBN belongs to, so a wrong scan is easy to spot, and warns if the ISBN is already on another copy. Then **Attach to this copy**, **Skip this copy**, or **Stop** and carry on another day. Each ISBN attached is recorded in that copy's history.
+
+**Covers.** When an ISBN is attached, the app fetches that book's cover from Open Library once and saves it as the copy's own Cover photo. **Get missing covers** does the same for books that already have an ISBN, forty at a time. A saved cover shows on the book's card, works without a connection, and travels with backups and photo sharing. A copy's page also offers **Get cover from Open Library**.
 
 **Family wish list.** **Add a wish** records the title, author, the edition you want and why. An optional wanted ISBN confirms an exact edition match when scanned. Mark a book found while shopping; **Show found books** lets you edit it or put it back on the list. A purchase is cataloged separately with **Add book**.
 
@@ -119,9 +136,11 @@ Things to know:
 
 ## Out on loan
 
-- **Lend books** lends one or more copies to a borrower with a date. Books and items from other collections can be lent together.
+- **Lend books** lends one or more copies to a borrower with a date, and optionally a date they are due back. Books and items from other collections can be lent together.
 - **Lend this copy** on a copy's page does the same for one copy.
-- The page lists everything that is out. Marking a copy returned shows its home shelf for reshelving.
+- The page lists everything that is out: overdue copies first, then by due date, then the ones out longest. Each shows how long it has been out. Set or change **Due back** right in the list.
+- The home screen shows how many copies are out and how many are overdue.
+- Marking a copy returned shows its home shelf for reshelving.
 - Lending and returning are recorded in each copy's history.
 
 ## Puzzles, movies and your own collections
@@ -157,10 +176,10 @@ Edits, additions and archived copies are stored in this browser only. Back up re
 **Backups**
 
 - **Download family backup** saves one JSON file with all records, archived copies, change history, the whole catalog, your collections, and the photos stored on this device. If photos cannot be read, it offers a catalog-only backup.
-- **A backup is not encrypted.** It holds the catalog, borrower names, notes and photos. Keep it somewhere private.
+- **Protect a backup with a password.** Downloading asks for an optional password. With one, the file is encrypted and can only be opened with that password; restoring it asks for the password. A forgotten password cannot be recovered. Without a password the backup is readable by anyone who has the file, so keep it somewhere private.
 - **Restore family backup** shows a preview of collection totals, changed records and photo replacements before anything is merged. On a device with no catalog, restoring also loads the catalog from the backup. Records are matched by copy ID only, never by title, and records missing from the backup are not removed. Older catalog-only backups still restore.
 - **Export current CSV** saves every record with its copy ID, archived flag and collection. Historical-only records are included and flagged.
-- Photos live in the device's own storage. To move them, download a backup on the device that has them.
+- Photos are kept on each device and shared between signed-in devices (see below). A backup also carries the photos of the device that made it.
 - If saved browser data cannot be read, the app shows the catalog without your edits and refuses to save, so the damaged data is not overwritten.
 
 **Shared updates (syncing family devices)**
@@ -176,7 +195,8 @@ How it behaves:
 - Each connected, visible tab checks every 30 seconds. **Sync now** checks immediately.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
 - Edits made offline stay in the browser and sync when you reconnect.
-- The private file holds changed copies, reader notes, borrower names, wish lists, collections and change history. It does not hold photos.
+- The private file holds changed copies, reader notes, borrower names, wish lists, collections and change history.
+- **Photos are shared too.** Each photo is a file in the private repository's `photos` folder. A photo added on one device, including a fetched cover, appears on the others after their next sync. When two devices replace the same picture, the shared one is kept on both. Up to twenty photos are sent or fetched per sync; the rest follow.
 - GitHub's file size limit bounds how much history can be shared. Keep downloading backups as usual.
 - Use the same version of the app on every device before syncing.
 
@@ -190,10 +210,10 @@ While there is a connection, the app always loads its latest version and refresh
 
 ## What leaves your device
 
-- **Nothing**, for browsing, searching, editing, lending and backups. There are no trackers and no external images.
-- **Open Library** receives an ISBN when the app needs a title for one you scanned or typed.
+- **Nothing**, for browsing, searching, editing, lending and backups. There are no trackers, and pages never load pictures from other sites.
+- **Open Library** receives an ISBN when the app needs a title for one you scanned or typed, and once more when it fetches that book's cover. Covers are served by the Internet Archive, which Open Library belongs to.
 - **UPCitemdb** receives a product barcode when you scan or look one up in a non-book collection.
-- **GitHub** receives your shared file when you sign in, and only in the private repository you chose. The catalog is read from that same repository.
+- **GitHub** receives your shared file and your photos when you sign in, and only in the private repository you chose. The catalog is read from that same repository.
 
 The published site holds the app only. The catalog, the original files and everything the family records stay on the family's devices and in the private repository.
 
@@ -203,7 +223,7 @@ What the app does:
 
 - **The catalog is not published.** It is loaded from the private repository, or from a backup, and kept on the device.
 - **The library opens only after a sign-in.** GitHub has to accept the token for the device's own private repository. See [Signing in](#signing-in) for what this does and does not protect.
-- **Only this site's own scripts and styles can run.** A Content-Security-Policy in `index.html` also limits the page to contacting GitHub, Open Library and UPCitemdb.
+- **Only this site's own scripts and styles can run.** A Content-Security-Policy in `index.html` also limits the page to contacting GitHub, Open Library (and the Internet Archive, for covers) and UPCitemdb.
 - **Everything recorded is shown as text.** Titles, names and notes are never treated as page code, whether they come from a backup, a shared file or a lookup.
 - **The token is kept in memory only.** The app never writes it to storage, and forgets it when the page reloads. Only fine-grained tokens are accepted.
 - **A password manager can remember the token.** The sync form is marked up as a sign-in form, with the repository as the username and the token as the password, so a browser or password manager can save and fill it. That keeps it out of the page's own storage, which every site at the same address can read.
@@ -220,12 +240,13 @@ Still public: the name of this repository and its address, and its earlier histo
 
 ## Setting up the private repository
 
-The private repository holds two files the app uses:
+The private repository holds what the app uses:
 
 | File                            | What it is                                                              |
 | ------------------------------- | ----------------------------------------------------------------------- |
 | `anderson-library-catalog.json` | The catalog. You put it there; the app only reads it.                    |
 | `anderson-library-sync.json`    | The family's shared changes. The app creates and updates it by itself.   |
+| `photos/`                       | The family's photos, one file each. The app creates and fills it.        |
 
 1. Create a **private** GitHub repository, initialized with a README.
 2. Add `anderson-library-catalog.json` at the top level. The original files and the tools that build the catalog can live there too.
@@ -242,7 +263,14 @@ The catalog file has this shape:
 - `library.seriesEnds` and `library.collectedVolumes` (optional): how many volumes a series runs to, and which volumes a collected edition holds.
 - `handoff`: the latest dated inventory. It holds only what differs from the original records (`rows`), copies added since (`added`), shelf placements, and questions still open. The app rebuilds the full records and the field-by-field list of changes from it.
 
-One limit to know about: devices load a changed catalog file automatically, but the shared changes file is tied to the catalog's date. After publishing a catalog with a new date, start a fresh shared file.
+**Updating the catalog.** Replace `anderson-library-catalog.json` in the private repository. Each device loads the new file the next time it signs in, then:
+
+- Every value the older catalog supplied follows the newer catalog.
+- Every edit the family made is kept. Where an edit and the new catalog disagree about the same field, the edit stays and the difference is listed in Corrections & archives.
+- Copies that are new in the catalog are added.
+- The shared file carries on as it is. Devices that are still to update, and the shared file itself, are brought up to the new catalog in the same way.
+
+This works whether the catalog's date changes or only its contents do.
 
 ## How the catalog is kept
 
@@ -269,7 +297,9 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, loans, wishes and collections. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, photo sharing and collections. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+
+GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 
 **Formatting.** JavaScript, CSS and HTML are formatted with Prettier. `.prettierignore` protects the third-party code.
 
