@@ -197,6 +197,10 @@ function page(globals = {}, saved = new Map()) {
     alert: () => {},
     console,
     crypto: crypto.webcrypto,
+    TextEncoder,
+    TextDecoder,
+    btoa,
+    atob,
     setTimeout,
     Blob,
     URL,
@@ -598,6 +602,43 @@ var filled=migrateHandoff(begun);`);
     true,
   );
   console.log('PASS: wish ISBN equivalence, found wishes excluded, next volume after an omnibus.');
+
+  // ---- Password-protected backups -------------------------------------------
+  lib.load('backup-crypto.js');
+  lib.context.secretText = JSON.stringify({ version: 1, note: 'Ünïcode survives', records: [] });
+  assert.equal(
+    await run(`(async()=>{
+      const file = await encryptBackup(secretText, 'correct horse battery');
+      globalThis.lockedFile = file;
+      const plain = new TextDecoder().decode(file);
+      return isEncryptedBackup(file) && !plain.includes('survives') &&
+        (await decryptBackup(file, 'correct horse battery')) === secretText;
+    })()`),
+    true,
+  );
+  await assert.rejects(run("decryptBackup(lockedFile, 'wrong password')"), /Wrong password/);
+  // A changed byte, in the encrypted part or in the first line, is detected.
+  await assert.rejects(
+    run(
+      `(async()=>{const f=lockedFile.slice();f[f.length-1]^=1;return decryptBackup(f,'correct horse battery')})()`,
+    ),
+    /Wrong password, or the file is damaged/,
+  );
+  await assert.rejects(
+    run(
+      `(async()=>{const f=lockedFile.slice();const i=new TextDecoder().decode(f).indexOf('600000');f[i]=0x37;return decryptBackup(f,'correct horse battery')})()`,
+    ),
+    /Wrong password, or the file is damaged/,
+  );
+  assert.equal(run('isEncryptedBackup(new TextEncoder().encode(secretText))'), false);
+  assert.equal(
+    await run(`(async()=>{
+      const a = await encryptBackup(secretText, 'same password'), b = await encryptBackup(secretText, 'same password');
+      return new TextDecoder().decode(a) !== new TextDecoder().decode(b);
+    })()`),
+    true,
+  );
+  console.log('PASS: protected backups open only with their password, and tampering is detected.');
 
   // ---- Other collections -----------------------------------------------------
   const customFixture = run("templateSchema('blank')");

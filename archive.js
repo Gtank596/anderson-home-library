@@ -26,44 +26,102 @@ function photoDataURL(blob) {
     reader.readAsDataURL(blob);
   });
 }
-$('#backup').onclick = async () => {
-  const button = $('#backup');
-  button.disabled = true;
-  try {
-    const db = await photoReady;
-    if (!db) {
-      if (confirm('Photos could not be read on this device. Download a catalog-only backup?'))
-        download(
-          'anderson-catalog-only.json',
-          JSON.stringify({
-            ...state,
-            exportedAt: new Date().toISOString(),
-            catalog: storedCatalog?.catalog,
-          }),
-          'application/json',
-        );
+// Downloading a backup first offers to protect it with a password.
+$('#backup').onclick = () => {
+  $('#backup-form').reset();
+  $('#backup-message').textContent = '';
+  $('#backup-dialog').showModal();
+};
+$('#backup-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const form = e.currentTarget,
+    password = form.elements.password.value,
+    again = form.elements.again.value,
+    message = $('#backup-message'),
+    button = $('#backup-save');
+  if (password || again) {
+    if (password !== again) {
+      message.textContent = 'The two passwords do not match.';
       return;
     }
-    const catalog = structuredClone(state),
-      entries = await readPhotos(db),
-      photos = [];
-    for (const [key, blob] of entries) photos.push({ key, image: await photoDataURL(blob) });
-    download(
-      'anderson-family-backup-' + todayForLoan() + '.json',
-      JSON.stringify({
-        ...catalog,
-        exportedAt: new Date().toISOString(),
-        catalog: storedCatalog?.catalog,
-        photos,
-      }),
-      'application/json',
-    );
+    if (password.length < 8) {
+      message.textContent = 'Use at least 8 characters, or leave both empty.';
+      return;
+    }
+    if (!globalThis.crypto?.subtle) {
+      message.textContent = 'Password protection is not available in this browser.';
+      return;
+    }
+  }
+  button.disabled = true;
+  message.textContent = password ? 'Protecting the backup…' : '';
+  try {
+    if (await saveBackup(password)) $('#backup-dialog').close();
+    else message.textContent = '';
   } catch (error) {
-    alert('Backup could not be created. ' + error.message);
+    message.textContent = 'Backup could not be created. ' + error.message;
   } finally {
     button.disabled = false;
   }
 };
+/** Builds the backup and saves it, encrypted when a password is given. Resolves to false if cancelled. */
+async function saveBackup(password) {
+  const db = await photoReady;
+  let name = 'anderson-family-backup-' + todayForLoan(),
+    photos;
+  if (db) {
+    photos = [];
+    for (const [key, blob] of await readPhotos(db))
+      photos.push({ key, image: await photoDataURL(blob) });
+  } else {
+    if (!confirm('Photos could not be read on this device. Download a catalog-only backup?'))
+      return false;
+    name = 'anderson-catalog-only';
+  }
+  const text = JSON.stringify({
+    ...structuredClone(state),
+    exportedAt: new Date().toISOString(),
+    catalog: storedCatalog?.catalog,
+    ...(photos ? { photos } : {}),
+  });
+  if (password)
+    download(name + '.encrypted', await encryptBackup(text, password), 'application/octet-stream');
+  else download(name + '.json', text, 'application/json');
+  return true;
+}
+/** Asks for the password of a protected backup. Resolves to '' when the reader cancels. */
+function askBackupPassword(problem) {
+  const dialog = $('#unlock-dialog'),
+    form = $('#unlock-form');
+  form.reset();
+  $('#unlock-message').textContent = problem || '';
+  return new Promise((done) => {
+    let answer = '';
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      answer = form.elements.password.value;
+      dialog.close();
+    };
+    dialog.onclose = () => done(answer);
+    dialog.showModal();
+    form.elements.password.focus();
+  });
+}
+/** The text of a chosen backup file, asking for its password if it is protected. Resolves to null if cancelled. */
+async function readBackupFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!isEncryptedBackup(bytes)) return new TextDecoder().decode(bytes);
+  let problem = '';
+  for (;;) {
+    const password = await askBackupPassword(problem);
+    if (!password) return null;
+    try {
+      return await decryptBackup(bytes, password);
+    } catch (error) {
+      problem = error.message;
+    }
+  }
+}
 async function decodeBackupPhotos(entries) {
   if (entries === undefined) return [];
   if (!Array.isArray(entries)) throw Error('Invalid photo list.');
@@ -112,7 +170,9 @@ $('#import').onchange = async (e) => {
   pendingImport = null;
   restorePhotos = [];
   try {
-    const backup = validateBackup(JSON.parse(await file.text()));
+    const text = await readBackupFile(file);
+    if (text === null) return;
+    const backup = validateBackup(JSON.parse(text));
     const images = await decodeBackupPhotos(backup.photos);
     delete backup.photos;
     // A backup carries the catalog. It is loaded only onto a device that has none.

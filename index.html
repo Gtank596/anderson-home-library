@@ -42,6 +42,7 @@
     <link rel="preload" as="script" href="offline.js" />
     <link rel="preload" as="script" href="collections.js" />
     <link rel="preload" as="script" href="family-tools.js" />
+    <link rel="preload" as="script" href="backup-crypto.js" />
     <link rel="preload" as="script" href="archive.js" />
     <link rel="preload" as="script" href="collection-workbench.js" />
     <link rel="preload" as="script" href="collection-csv.js" />
@@ -482,8 +483,9 @@
           shows a preview before anything is merged.
         </p>
         <p class="small">
-          A backup holds the whole catalog, borrower names, notes and photos, and it is not
-          encrypted. Keep it somewhere private.
+          A backup holds the whole catalog, borrower names, notes and photos. You can protect it
+          with a password when you download it; without one it is not encrypted, so keep it
+          somewhere private.
         </p>
         <div class="page-actions">
           <button
@@ -497,7 +499,10 @@
             ><span>Download family backup</span>
           </button>
           <label class="import-button"
-            >Restore family backup<input id="import" type="file" accept=".json,application/json"
+            >Restore family backup<input
+              id="import"
+              type="file"
+              accept=".json,.encrypted,application/json"
           /></label>
           <button id="csv">Export current CSV</button>
         </div>
@@ -766,6 +771,53 @@
         <button type="submit">Save copy</button>
         <button id="book-another" type="submit">Save &amp; add another</button>
         <p id="book-stack-status" role="status"></p>
+      </form>
+    </dialog>
+    <dialog id="backup-dialog" aria-labelledby="backup-heading">
+      <button
+        type="button"
+        class="close"
+        aria-label="Cancel"
+        title="Cancel"
+        data-icon-button="only"
+      >
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="backup-heading">Download family backup</h2>
+      <p>
+        A password is optional. With one, the file can only be opened with that password, and it
+        cannot be recovered if you forget it. Leave both boxes empty for a backup anyone can read.
+      </p>
+      <form id="backup-form">
+        <label
+          >Password (optional)<input name="password" type="password" autocomplete="new-password"
+        /></label>
+        <label
+          >Repeat password<input name="again" type="password" autocomplete="new-password"
+        /></label>
+        <button id="backup-save">Download</button>
+        <p id="backup-message" role="status"></p>
+      </form>
+    </dialog>
+    <dialog id="unlock-dialog" aria-labelledby="unlock-heading">
+      <button
+        type="button"
+        class="close"
+        aria-label="Cancel"
+        title="Cancel"
+        data-icon-button="only"
+      >
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="unlock-heading">This backup is protected</h2>
+      <form id="unlock-form">
+        <label>Password<input name="password" type="password" autocomplete="off" required /></label>
+        <button>Open backup</button>
+        <p id="unlock-message" role="status"></p>
       </form>
     </dialog>
     <dialog id="import-dialog">
