@@ -576,6 +576,13 @@ var filled=migrateHandoff(begun);`);
   assert.match(html, /<div id="signin-mark"[^>]*>[\s\S]{0,200}<section id="sync-panel">/);
   assert.match(html, /<header class="app-bar" hidden>/);
   assert.equal(fs.existsSync('icon.svg'), true);
+  // The library can be installed as an app: the manifest and every icon it names must exist.
+  assert.match(html, /<link rel="manifest" href="manifest\.webmanifest"/);
+  assert.match(html, /manifest-src 'self'/);
+  const manifest = JSON.parse(script('manifest.webmanifest'));
+  assert.equal(manifest.display, 'standalone');
+  for (const icon of manifest.icons) assert.equal(fs.existsSync(icon.src), true, icon.src);
+  assert.equal(fs.existsSync('icons/apple-touch-icon.png'), true);
   // The sign-in form is three bars: Repository, Password and Sign In. Use offline is in the
   // form too, hidden until it takes Sign In's place.
   const form = html.slice(

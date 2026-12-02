@@ -6,7 +6,7 @@
          three services it uses: GitHub (shared updates), Open Library and UPCitemdb (lookups). -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://openlibrary.org https://api.upcitemdb.com; worker-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://openlibrary.org https://api.upcitemdb.com; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
@@ -15,6 +15,14 @@
     />
     <title>Anderson Home Library</title>
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <!-- Lets a phone or computer install the library as an app, opening full-screen. -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#14151b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Library" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="mobile.css" />
     <link rel="stylesheet" href="handoff.css" />
