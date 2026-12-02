@@ -256,11 +256,6 @@ aside label {
   gap: 1.2rem;
   padding: 2rem;
 }
-footer {
-  border-top: 1px solid var(--line);
-  padding: 2rem 0 3rem;
-  font-size: 0.875rem;
-}
 #backup-page button,
 #sync-panel button,
 .import-button {
@@ -369,13 +364,6 @@ pre {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  header {
-    flex-wrap: wrap;
-  }
-  nav {
-    order: 3;
-    flex-basis: 100%;
-  }
   .stats {
     gap: 2rem;
   }
@@ -388,14 +376,6 @@ pre {
   header > button {
     margin-left: auto;
     font-size: 0.8rem;
-  }
-  nav {
-    overflow: auto;
-    gap: 0;
-  }
-  nav button {
-    white-space: nowrap;
-    font-size: 0.85rem;
   }
   .intro {
     padding-top: 2rem;
@@ -1020,8 +1000,8 @@ button[data-icon-button='only'] {
   }
 }
 
-/* Home screen and page header. The home screen links to every page; every
-   other page opens on its own under a title, with a link back to home. */
+/* The page header, the home screen, and the bar of main pages fixed to the bottom
+   of the screen. */
 header {
   min-height: 5.5rem;
 }
@@ -1049,6 +1029,8 @@ h1:focus {
   outline: none;
 }
 #home,
+#settings,
+#profile,
 #sync-panel,
 #backup-page {
   max-width: 760px;
@@ -1058,37 +1040,6 @@ h1:focus {
 }
 #home {
   padding-bottom: 3rem;
-}
-.actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-}
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 56px;
-  padding: 0.5rem 1rem;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  font-weight: 700;
-  text-align: center;
-  text-decoration: none;
-}
-.btn--primary {
-  background: var(--accent);
-  color: var(--bg);
-}
-.btn--primary:hover {
-  background: #d8caf8;
-}
-.btn--secondary {
-  background: #252732;
-  border-color: var(--line);
-  color: var(--text);
 }
 .row-links {
   display: grid;
@@ -1106,7 +1057,6 @@ h1:focus {
   color: var(--text);
   text-decoration: none;
 }
-.btn--secondary:hover,
 .row-link:hover {
   background: #3b354d;
   border-color: var(--accent);
@@ -1255,13 +1205,15 @@ h1:focus {
   display: none;
 }
 /* Sync status, at the right of the header on every page. */
+/* It gives way before the header would wrap: a long status is cut short with an ellipsis. */
 .sync-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 36px;
+  display: block;
+  min-width: 0;
   margin-left: auto;
-  padding: 0.25rem 0.8rem;
+  padding: 0 0.8rem;
+  overflow: hidden;
+  line-height: 36px;
+  text-overflow: ellipsis;
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--muted);
@@ -1271,6 +1223,8 @@ h1:focus {
 }
 .sync-chip::before {
   content: '';
+  display: inline-block;
+  margin-right: 0.45rem;
   width: 0.55rem;
   height: 0.55rem;
   border-radius: 50%;
@@ -1319,4 +1273,161 @@ h1:focus {
   display: grid;
   gap: 0.75rem;
   max-width: 24rem;
+}
+
+/* ---- The bottom bar ---------------------------------------------------------------
+   The main pages, always within reach. The page leaves room for it underneath. */
+:root {
+  --tabbar: 4.25rem;
+}
+body {
+  padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom));
+}
+body.signing-in {
+  padding-bottom: 0;
+}
+.tabbar {
+  position: fixed;
+  z-index: 10;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--line);
+  background: #14151bf2;
+  backdrop-filter: blur(12px);
+}
+.tabbar-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-width: 40rem;
+  height: var(--tabbar);
+  margin: 0 auto;
+  padding: 0 0.25rem;
+}
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  /* Dimmer than other muted text, so the page you are on stands out. */
+  color: #8f8ca0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.tab .ui-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.tab:hover {
+  background: none;
+  color: var(--text);
+}
+.tab[aria-current],
+.tab[aria-expanded='true'] {
+  color: var(--accent);
+}
+/* A count riding on a tab, or a plain dot on the settings button. */
+.tab-badge {
+  position: absolute;
+  top: 0.4rem;
+  left: calc(50% + 0.4rem);
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: #f09a9a;
+  color: #2a0d12;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+}
+.tab-badge--dot {
+  top: 0.1rem;
+  left: auto;
+  right: 0.1rem;
+  min-width: 0.6rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  padding: 0;
+  background: #7fd1a0;
+}
+/* What More opens: the rest of the pages, just above the bar. */
+.more-menu {
+  position: absolute;
+  right: 0.5rem;
+  bottom: calc(100% + 0.6rem);
+  display: grid;
+  gap: 0.5rem;
+  width: min(21rem, calc(100vw - 1rem));
+  padding: 0.6rem;
+  border: 1px solid #645971;
+  border-radius: 14px;
+  background: var(--panel);
+  box-shadow: 0 16px 40px #000c;
+}
+/* The settings button in the header. */
+.icon-link {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+}
+.icon-link:hover,
+.icon-link[aria-current] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+#settings,
+#profile {
+  margin-top: 0.75rem;
+}
+.brand,
+.back-link {
+  flex: none;
+}
+#device-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 24rem;
+  margin-bottom: 1rem;
+}
+/* A collection's figures sit in one slim row above its search. */
+.stats--compact {
+  margin: 0 0 1.5rem;
+}
+.stats--compact .stat {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.55rem 0.9rem;
+}
+.stats--compact .stat strong {
+  font-size: 1.4rem;
+}
+@media (max-width: 480px) {
+  /* On a narrow screen the header keeps the library's initial and drops its name. */
+  .brand span {
+    display: none;
+  }
+}
+@media print {
+  .tabbar {
+    display: none;
+  }
 }

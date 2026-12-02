@@ -80,13 +80,10 @@ function moveToCubby(id, code) {
   // reach the shelf map above it.
   function edgeScroll() {
     if (!drag?.active) return;
+    // The bottom bar covers the foot of the page, so the lower edge starts above it.
     const edge = 70,
-      speed =
-        drag.y < edge
-          ? -(edge - drag.y) / 4
-          : drag.y > innerHeight - edge
-            ? (drag.y - (innerHeight - edge)) / 4
-            : 0;
+      foot = innerHeight - edge - $('#tabbar').offsetHeight,
+      speed = drag.y < edge ? -(edge - drag.y) / 4 : drag.y > foot ? (drag.y - foot) / 4 : 0;
     if (speed) {
       window.scrollBy(0, speed);
       carry(drag.x, drag.y);

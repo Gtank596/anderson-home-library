@@ -139,6 +139,24 @@
         <symbol id="icon-activity" viewBox="0 0 24 24">
           <path d="M3 12h4l3-8 4 16 3-8h4" />
         </symbol>
+        <symbol id="icon-home" viewBox="0 0 24 24">
+          <path d="m3 11 9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" />
+        </symbol>
+        <symbol id="icon-more" viewBox="0 0 24 24">
+          <circle cx="5" cy="12" r="1.2" />
+          <circle cx="12" cy="12" r="1.2" />
+          <circle cx="19" cy="12" r="1.2" />
+        </symbol>
+        <symbol id="icon-settings" viewBox="0 0 24 24">
+          <path
+            d="M10.4 5.2 10.6 2.7 13.4 2.7 13.6 5.2 15.7 6.0 17.6 4.4 19.6 6.4 18.0 8.3 18.8 10.4 21.3 10.6 21.3 13.4 18.8 13.6 18.0 15.7 19.6 17.6 17.6 19.6 15.7 18.0 13.6 18.8 13.4 21.3 10.6 21.3 10.4 18.8 8.3 18.0 6.4 19.6 4.4 17.6 6.0 15.7 5.2 13.6 2.7 13.4 2.7 10.6 5.2 10.4 6.0 8.3 4.4 6.4 6.4 4.4 8.3 6.0Z"
+          />
+          <circle cx="12" cy="12" r="3" />
+        </symbol>
+        <symbol id="icon-profile" viewBox="0 0 24 24">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
+        </symbol>
         <symbol id="icon-insights" viewBox="0 0 24 24">
           <path d="M4 20V10m6 10V4m6 16v-7m5 7H2" />
         </symbol>
@@ -148,109 +166,43 @@
       <a class="brand" id="brand" href="#/"
         >A<span>ANDERSON<br />HOME LIBRARY</span></a
       >
-      <a class="back-link" id="back-home" href="#/" hidden
+      <!-- Shown in place of the name on the pages that Settings leads to. -->
+      <a class="back-link" id="back-link" href="#/settings" hidden
         ><svg class="ui-icon" aria-hidden="true" focusable="false">
           <use href="#icon-previous"></use></svg
-        >Home</a
+        >Settings</a
       >
       <!-- Whether this device's edits have reached the family's shared file. -->
       <a class="sync-chip" id="sync-chip" href="#/backup" hidden></a>
+      <a
+        class="icon-link"
+        id="open-settings"
+        href="#/settings"
+        aria-label="Settings"
+        title="Settings"
+        ><svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-settings"></use></svg
+        ><span id="settings-badge" class="tab-badge tab-badge--dot" hidden></span
+      ></a>
     </header>
     <main>
+      <!-- Only ever shows a problem with saving on this device. -->
+      <p id="storage-status" class="notice" role="alert" hidden></p>
       <h1 id="screen-title" class="screen-title visually-hidden">Sign in</h1>
       <section id="home" hidden>
         <div class="intro">
           <p class="eyebrow" id="home-date">YOUR SHELVES, AT YOUR FINGERTIPS</p>
           <h1>A home for every story.</h1>
           <p>Find a favorite, explore a shelf, or rediscover something you own.</p>
-          <div id="stats" class="stats"></div>
         </div>
         <p id="catalog-missing" class="notice" hidden>
           This library&rsquo;s catalog is private and is not loaded on this device.
           <a href="#/backup">Open Backups &amp; sharing</a> to connect to the family&rsquo;s private
           repository, or to restore a backup.
         </p>
-        <nav class="actions" aria-label="Main actions">
-          <a class="btn btn--primary" href="#/catalog"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-collection"></use></svg
-            >Browse the collection</a
-          >
-          <a class="btn btn--secondary" href="#/store"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-store"></use></svg
-            >Bookstore mode</a
-          >
-        </nav>
         <!-- What is going on in the library today: drawn by today.js, and empty until
              there is something to say. -->
         <section id="today" class="today" aria-label="Today in the library"></section>
-        <nav class="row-links" aria-label="More pages">
-          <a class="row-link" href="#/pretty"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-shelves"></use></svg
-            ><span class="row-link__text"
-              >Pretty Side<small>The display shelves, cubby by cubby</small></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/reading"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-reading"></use></svg
-            ><span class="row-link__text"
-              >Reading room<small
-                >Family profiles, tonight&rsquo;s picks and series order</small
-              ></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/loans"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-loans"></use></svg
-            ><span class="row-link__text"
-              >Out on loan<small id="loans-hint">Lend copies and see who has what</small></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/activity"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-activity"></use></svg
-            ><span class="row-link__text"
-              >Latest activity<small id="activity-hint"
-                >Who added, moved, lent or finished what</small
-              ></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/insights"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-insights"></use></svg
-            ><span class="row-link__text"
-              >Insights<small>The collection, the reading and the lending in charts</small></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/history"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-archive"></use></svg
-            ><span class="row-link__text"
-              >Corrections &amp; archives<small
-                >Catalog history, matches to review and the original files</small
-              ></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/backup"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-backup"></use></svg
-            ><span class="row-link__text"
-              >Backups &amp; sharing<small
-                >Download or restore a backup, export a CSV, or sync family devices</small
-              ></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-        </nav>
       </section>
       <section id="collection-switch" hidden>
         <details id="collection-menu">
@@ -264,6 +216,8 @@
           </select></label
         >
       </section>
+      <!-- The collection in figures: drawn for whichever collection is open. -->
+      <div id="stats" class="stats stats--compact" hidden></div>
       <section id="custom-library" hidden>
         <div class="custom-actions">
           <label
@@ -508,20 +462,73 @@
               <option value="catalog">Additions and edits</option>
               <option value="checks">Shelf checks and activities</option>
             </select></label
-          ><label
+          >
+        </div>
+        <p class="small">
+          Each change shows the name of the device it was made on, once that device has one.
+          <a href="#/profile">Name this device in Profile.</a>
+        </p>
+        <div id="activity-list"></div>
+        <button id="activity-more" type="button" hidden>Show earlier changes</button>
+      </section>
+      <section id="settings" hidden>
+        <nav class="row-links" aria-label="Settings">
+          <a class="row-link" href="#/profile"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-profile"></use></svg
+            ><span class="row-link__text"
+              >Profile<small id="profile-hint">Name this device</small></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
+          <a class="row-link" href="#/activity"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-activity"></use></svg
+            ><span class="row-link__text"
+              >Latest activity<small id="activity-hint"
+                >Who added, moved, lent or finished what</small
+              ></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
+          <a class="row-link" href="#/backup"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-backup"></use></svg
+            ><span class="row-link__text"
+              >Backups &amp; sharing<small
+                >Download or restore a backup, export a CSV, or sync family devices</small
+              ></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
+          <a class="row-link" href="#/history"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-archive"></use></svg
+            ><span class="row-link__text"
+              >Corrections &amp; archives<small
+                >Catalog history, matches to review and the original files</small
+              ></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
+        </nav>
+      </section>
+      <section id="profile" hidden>
+        <form id="device-form">
+          <label
             >This device is called<input
               id="device-name"
               maxlength="40"
               placeholder="Kitchen tablet"
               autocomplete="off"
           /></label>
-        </div>
+          <button>Save name</button>
+        </form>
         <p class="small">
-          A device with a name signs the changes made on it, so the family can see where each one
-          came from. Changes made before it had a name stay unsigned.
+          A device with a name signs the changes made on it, so the family can see in Latest
+          activity where each one came from. Changes made before it had a name stay unsigned. The
+          name is kept on this device only.
         </p>
-        <div id="activity-list"></div>
-        <button id="activity-more" type="button" hidden>Show earlier changes</button>
       </section>
       <section id="insights" hidden>
         <div id="insight-figures" class="stats"></div>
@@ -637,13 +644,72 @@
           the password. To replace a token, enter the new one here while signed in.
         </p>
       </section>
-      <footer hidden>
-        <p id="catalog-note"></p>
-        <p id="storage-status">
-          Personal edits are saved in this browser, encrypted, and shared with family devices.
-        </p>
-      </footer>
     </main>
+    <!-- The main pages, always within reach at the bottom of the screen. The rest are under
+         More, and the housekeeping pages are behind the settings button in the header. -->
+    <nav id="tabbar" class="tabbar" aria-label="Main pages" hidden>
+      <div class="tabbar-inner">
+        <a class="tab" href="#/" data-tab="home"
+          ><svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#icon-home"></use></svg
+          ><span>Home</span></a
+        >
+        <a class="tab" href="#/catalog" data-tab="catalog"
+          ><svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#icon-collection"></use></svg
+          ><span>Collection</span></a
+        >
+        <a class="tab" href="#/store" data-tab="store"
+          ><svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#icon-store"></use></svg
+          ><span>Bookstore</span></a
+        >
+        <a class="tab" href="#/loans" data-tab="loans"
+          ><svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#icon-loans"></use></svg
+          ><span>Loans</span><span id="loans-badge" class="tab-badge" hidden></span
+        ></a>
+        <button
+          type="button"
+          class="tab"
+          id="tab-more"
+          aria-expanded="false"
+          aria-controls="more-menu"
+        >
+          <svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#icon-more"></use></svg
+          ><span>More</span>
+        </button>
+        <div id="more-menu" class="more-menu" hidden>
+          <a class="row-link" href="#/pretty"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-shelves"></use></svg
+            ><span class="row-link__text"
+              >Pretty Side<small>The display shelves, cubby by cubby</small></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
+          <a class="row-link" href="#/reading"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-reading"></use></svg
+            ><span class="row-link__text"
+              >Reading room<small
+                >Family profiles, tonight&rsquo;s picks and series order</small
+              ></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
+          <a class="row-link" href="#/insights"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-insights"></use></svg
+            ><span class="row-link__text"
+              >Insights<small>The collection, the reading and the lending in charts</small></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
+        </div>
+      </div>
+    </nav>
     <!-- Short messages about what just happened (toasts.js). -->
     <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
     <dialog id="shelf-dialog" aria-labelledby="shelf-heading">

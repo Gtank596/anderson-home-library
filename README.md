@@ -46,7 +46,7 @@ The first sign-in on a device loads the catalog and reloads the page, so it asks
 Things to know:
 
 - **You sign in again each time the page reloads**, because the app never stores the token, and without it nothing saved on the device can be read.
-- **Sign out** on Backups & sharing returns to the sign-in screen.
+- **Sign out** on Backups & sharing (under Settings) returns to the sign-in screen.
 - **Without a connection**, a device that has signed in before shows **Use offline** in place of Sign In. It still needs your password, which opens the device without asking GitHub. Edits made offline stay on the device and sync by themselves once the connection is back.
 - **When you replace your token**, sign in with the old one as usual, then enter the new one in the form on Backups & sharing. The device is re-locked under the new token and nothing is lost. Do this before you overwrite the old token in your password manager.
 - **If the password no longer opens a device** (the old token is gone, say), the sign-in screen offers **Reset this device**. That removes what the device has saved and loads the library again from the family's repository at the next sign-in. Edits that had not been shared yet are lost, and the screen says how many there are before you confirm.
@@ -65,9 +65,13 @@ It is the same library either way, with the same saved copies and the same sign-
 
 ## Finding your way around
 
-The home screen links to every page. Each page has a Home link at the top and its own address, so the browser's back button and bookmarks work.
+**The bar at the bottom of the screen** stays in place on every page and holds the main ones: **Home**, **Collection**, **Bookstore**, **Loans** and **More**. More opens Pretty Side, the Reading room and Insights. The page you are on is highlighted, and the Loans tab carries a count while anything is overdue.
 
-**The home screen is about today.** Under the counts it shows what applies right now, and leaves out what does not:
+**The settings button**, at the top right beside the sync status, opens Settings: **Profile**, **Latest activity**, **Backups & sharing** and **Corrections & archives**. Each of those has a link back to Settings at the top. The button carries a dot while changes from another device are waiting to be looked at.
+
+Every page has its own address, so the browser's back button and bookmarks work.
+
+**The home screen is about today.** It shows what applies right now, and leaves out what does not:
 
 - **Due back:** loans that are overdue or due within three days.
 - **Today's pick:** one book that is on its shelf and that nobody has finished. It is the same on every family device for the whole day, and a different one tomorrow.
@@ -78,20 +82,22 @@ The home screen links to every page. Each page has a Home link at the top and it
 
 | Page                   | Address      | What it is for                                                    |
 | ---------------------- | ------------ | ----------------------------------------------------------------- |
-| Home                   | `#/`         | What is going on today, and links to everything else              |
+| Home                   | `#/`         | What is going on in the library today                             |
 | The collection         | `#/catalog`  | Search, filter, add and edit copies; switch to other collections  |
 | Bookstore mode         | `#/store`    | Scan or type an ISBN to see whether you own it; the wish list     |
 | Pretty Side            | `#/pretty`   | The display shelves, cubby by cubby                               |
 | Reading room           | `#/reading`  | Reader profiles, tonight's picks and series order                 |
 | Out on loan            | `#/loans`    | Lend copies and see who has what                                  |
-| Latest activity        | `#/activity` | Who added, moved, lent or finished what, newest first             |
 | Insights               | `#/insights` | The collection, the reading and the lending in charts             |
+| Settings               | `#/settings` | The way to the four pages below                                   |
+| Profile                | `#/profile`  | This device's name                                                |
+| Latest activity        | `#/activity` | Who added, moved, lent or finished what, newest first             |
 | Corrections & archives | `#/history`  | Catalog history, matches to review and the original files         |
 | Backups & sharing      | `#/backup`   | Download or restore a backup, export a CSV, sync family devices   |
 
-At the right of the header, every page shows whether this device's edits have been shared: **Synced**, **3 changes waiting**, **Sync problem** or **Offline**. Edits are shared a few seconds after you make them; selecting the status opens Backups & sharing.
+At the top right, every page shows whether this device's edits have been shared: **Synced**, **3 changes waiting**, **Sync problem** or **Offline**. Edits are shared a few seconds after you make them; selecting the status opens Backups & sharing.
 
-**Messages and Undo.** A short message at the bottom of the page says what just happened: a copy saved, a book lent, changes arriving from another device. It leaves by itself after a few seconds. Lending, returning, moving, archiving, importing and removing a shelf also offer **Undo** in that message. Undo still works after the change has been shared, as long as nothing else has changed the library since; it puts the copies back and notes the undo in the history.
+**Messages and Undo.** A short message just above the bottom bar says what just happened: a copy saved, a book lent, changes arriving from another device. It leaves by itself after a few seconds. Lending, returning, moving, archiving, importing and removing a shelf also offer **Undo** in that message. Undo still works after the change has been shared, as long as nothing else has changed the library since; it puts the copies back and notes the undo in the history.
 
 **Motion.** Pages slide in and dialogs fade in. Anyone who has asked their device for reduced motion gets none of it.
 
@@ -107,6 +113,8 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 - **The filters in use are listed above the results**, each with a way to drop it.
 
 **Saved shelves.** Once the list is narrowed, **Save this view as a shelf** keeps that search and those filters under a name, such as "Unread fantasy hardcovers". A shelf is not a list of books: it is recounted whenever the library changes, so a book that starts to match joins it by itself. Shelves appear above the collection and on the home screen with their totals, and are shared with the family. **Out on loan**, **Overdue** and **Added this month** are built in and shown while they hold something. Removing a shelf does not touch its books.
+
+**The collection in figures.** Four figures sit above each collection. For the books: physical copies, distinct title labels, shelf codes and unknown bindings. For any other collection: physical copies, distinct titles, storage places and how many are out on loan.
 
 **One card is one physical volume.** Open a card to see everything recorded about that copy, its unchanged imported record, its history, and any audits that explicitly reference it.
 
@@ -167,7 +175,7 @@ Things to know:
 - **Lend books** lends one or more copies to a borrower with a date, and optionally a date they are due back. Books and items from other collections can be lent together.
 - **Lend this copy** on a copy's page does the same for one copy.
 - The page lists everything that is out: overdue copies first, then by due date, then the ones out longest. Each shows how long it has been out. Set or change **Due back** right in the list.
-- The home screen shows how many copies are out and how many are overdue.
+- The Loans tab in the bottom bar shows how many copies are overdue, and the home screen lists the ones due back.
 - Marking a copy returned shows its home shelf for reshelving.
 - Lending and returning are recorded in each copy's history, and both can be undone from the message that follows.
 
@@ -177,8 +185,8 @@ The change history every device already keeps and shares, in plain words and new
 
 - **Show** narrows the list to shelving, loans, reading, additions and edits, or checks.
 - Copies changed in one step, such as five books lent together, make one line that opens to list them.
-- **This device is called** gives the device a name, for example "Kitchen tablet". A named device signs the changes made on it, and the name is shown under each of them on every device. The app has no accounts, so this says where a change was made, not who made it. Changes made before a device had a name stay unsigned.
-- Changes that arrived from another device are marked **New** until you have looked at the page, and the home screen says how many there are.
+- **Profile**, under Settings, gives the device a name, for example "Kitchen tablet". A named device signs the changes made on it, and the name is shown under each of them on every device. The app has no accounts, so this says where a change was made, not who made it. Changes made before a device had a name stay unsigned.
+- Changes that arrived from another device are marked **New** until you have looked at the page. Meanwhile the settings button carries a dot, and Settings says how many there are.
 - A catalog update, which touches hundreds of copies at once, is listed under Corrections & archives instead.
 
 **Changes appear while you watch.** When another device's changes arrive, the page you are on is redrawn where it stands: the changed copies are outlined for a few seconds, and a message offers to show what changed. Nothing reloads, and the scroll position is kept. A sync is skipped while a dialog is open, and runs at the next check after it closes.
@@ -244,7 +252,7 @@ How it behaves:
 - The token is kept in the tab's memory only, until you sign out or reload. Let your browser or password manager save it, and filling it back in is one tap.
 - A token that expired still opens the device, but GitHub refuses it and the status shows **Sync problem**. Make a new token and enter it in the form on this page.
 - Each connected, visible tab checks every 30 seconds, and at once when you come back to it or the connection returns. **Sync now** checks immediately.
-- A problem with syncing is said once in a message, and stays on the status in the header until it is solved.
+- A problem with syncing is said once in a message, and stays on the status at the top of the page until it is solved.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
 - Edits made offline stay on the device and sync when the connection is back.
 - The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, collections and change history.

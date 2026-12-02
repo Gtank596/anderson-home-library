@@ -54,9 +54,46 @@ function customCard(s, data, preview = false) {
     '</div>'
   );
 }
+/**
+ * The four figures above a collection. For the books: copies, titles, shelf codes and
+ * unknown bindings. For any other collection: copies, titles, storage places and loans.
+ */
+function drawCollectionStats(schema) {
+  const box = $('#stats');
+  box.hidden = view !== 'catalog';
+  if (box.hidden) return;
+  const copies = schema ? lendable().filter((r) => r.collectionId === schema.id) : active();
+  const distinct = (values) => new Set(values.filter(Boolean)).size;
+  const titles = distinct(
+    copies.map((r) => norm((schema && r.data[schema.title]) ?? r.data.Title).trim()),
+  );
+  const figures = schema
+    ? [
+        [copies.length, 'physical copies'],
+        [titles, 'distinct titles'],
+        [
+          distinct(copies.map(homeShelf).filter((place) => place !== 'Location unrecorded')),
+          'storage places',
+        ],
+        [copies.filter((r) => r.loan).length, 'out on loan'],
+      ]
+    : [
+        [copies.length, 'physical copies'],
+        [titles, 'distinct title labels'],
+        [distinct(copies.map((r) => r.data['Shelf Code'])), 'shelf codes'],
+        [copies.filter((r) => binding(r.data) === 'Unknown').length, 'unknown bindings'],
+      ];
+  box.innerHTML = figures
+    .map(
+      ([n, label]) =>
+        '<div class="stat"><strong>' + n + '</strong><span>' + label + '</span></div>',
+    )
+    .join('');
+}
 function renderCollections() {
   const schema = catalogSchema(selectedSet);
   if (!schema) selectedSet = 'books';
+  drawCollectionStats(schema);
   const custom = view === 'catalog' && !!schema;
   $('#collection-switch').hidden = view !== 'catalog';
   $('#custom-library').hidden = !custom;

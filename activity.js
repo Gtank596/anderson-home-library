@@ -339,12 +339,20 @@ function drawActivity() {
   $('#activity-list').innerHTML = html + (heading ? '</ul>' : '');
   $('#activity-more').hidden = rows.length <= activityLimit;
 }
-/** The line under "Latest activity" on the home page. */
-function drawActivityHint() {
-  const fresh = (devicePref('arrived') || []).length;
+/**
+ * What the Settings page says under Profile and Latest activity, and the dot on the
+ * settings button while changes from other devices are waiting to be looked at.
+ */
+function drawSettingsHints() {
+  const fresh = (devicePref('arrived') || []).length,
+    name = devicePref('deviceName');
   $('#activity-hint').textContent = fresh
     ? fresh + ' new from other devices'
     : 'Who added, moved, lent or finished what';
+  $('#settings-badge').hidden = !fresh;
+  $('#profile-hint').textContent = name
+    ? 'This device signs its changes \u201c' + name + '\u201d'
+    : 'Name this device';
 }
 $('#activity-kind').onchange = () => {
   activityLimit = 60;
@@ -358,15 +366,17 @@ $('#activity-list').onclick = (e) => {
   const id = e.target.closest('[data-copy]')?.dataset.copy;
   if (id) detail(id);
 };
-// This device's name, for signing the changes made on it.
+// This device's name, for signing the changes made on it. It is set on the Profile page.
 $('#device-name').value = devicePref('deviceName') || '';
-$('#device-name').onchange = () => {
+$('#device-form').onsubmit = (e) => {
+  e.preventDefault();
   const name = $('#device-name').value.trim();
   $('#device-name').value = name;
   setDevicePref('deviceName', name);
+  drawSettingsHints();
   toast(
     name
-      ? 'Changes made on this device are now signed “' + name + '”.'
+      ? 'Changes made on this device are now signed \u201c' + name + '\u201d.'
       : 'Changes made on this device are no longer signed.',
   );
 };

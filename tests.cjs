@@ -266,7 +266,6 @@ const withCatalog = (saved) => {
   assert.equal(empty.run('state.catalogRevision'), null);
   assert.deepEqual(Object.keys(empty.run('audits')), []);
   assert.equal(empty.run('JSON.stringify(fields)'), JSON.stringify(Object.keys(blank)));
-  assert.equal(empty.el('#catalog-note').textContent, 'No catalog is loaded on this device.');
   assert.equal(empty.el('#catalog-missing').hidden, false);
   // A copy can be added, and a backup's source rows are accepted until a catalog can check them.
   assert.equal(
@@ -294,7 +293,6 @@ const withCatalog = (saved) => {
   assert.equal(lib.el('#catalog-missing').hidden, true);
   // A sealed device was opened by signing in before the app started, so the library is open.
   assert.equal(run('appLocked'), false);
-  assert.match(lib.el('#catalog-note').textContent, /^Original catalog: 11 physical copies/);
 
   // The full records and the list of changes are rebuilt from the originals and the overlay.
   assert.equal(run('HANDOFF.revision'), '2030-01-15');
@@ -426,7 +424,6 @@ var filled=migrateHandoff(begun);`);
   assert.equal(waiting.run('state.catalogRevision'), '2030-01-15');
   assert.equal(waiting.run("fields.includes('Location Verified')"), true);
   assert.deepEqual([...waiting.saved.keys()], [KEY]);
-  assert.match(waiting.el('#catalog-note').textContent, /^Showing the copies saved on this device/);
   // Once the catalog arrives, the same saved records load unchanged.
   const arrived = withCatalog(new Map([[KEY, savedState]]));
   assert.equal(arrived.run('storageError'), false);
@@ -1272,6 +1269,8 @@ var filled=migrateHandoff(begun);`);
     'loans',
     'activity',
     'insights',
+    'settings',
+    'profile',
     'history',
     'backup-page',
   ])

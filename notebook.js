@@ -120,14 +120,15 @@ function saveDue(id, due) {
   });
   return commit(next);
 }
-/** The line under "Out on loan" on the home screen: how many are out, and how many overdue. */
+/** The mark on the Loans tab in the bottom bar: how many loans are overdue. */
 function drawLoanHint() {
   const today = todayForLoan();
-  const loans = state.records.filter((r) => r.loan && !r.historicalOnly);
-  const late = loans.filter((r) => daysOverdue(r.loan, today)).length;
-  $('#loans-hint').textContent = loans.length
-    ? loans.length + ' out' + (late ? ' · ' + late + ' overdue' : '')
-    : 'Lend copies and see who has what';
+  const late = state.records.filter(
+    (r) => r.loan && !r.historicalOnly && daysOverdue(r.loan, today),
+  ).length;
+  const badge = $('#loans-badge');
+  badge.hidden = !late;
+  badge.innerHTML = late ? late + '<span class="visually-hidden"> overdue</span>' : '';
 }
 function returnCopy(id, inDetail) {
   if (!saveLoans([id], null)) return;

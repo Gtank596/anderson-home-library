@@ -69,6 +69,7 @@ function persist(text) {
   deviceVault.saveState(text).catch(() => {
     $('#storage-status').textContent =
       'Changes could not be saved on this device. Download a backup now, then reload the page.';
+    $('#storage-status').hidden = false;
     if (!persist.warned) alert($('#storage-status').textContent);
     persist.warned = true;
   });
@@ -117,6 +118,7 @@ try {
   storageError = true;
   $('#storage-status').textContent =
     'Saved browser data could not be loaded. Available catalog shown; saving is disabled to protect your existing data. Export it or use another browser.';
+  $('#storage-status').hidden = false;
 }
 // A sealed device is opened by signing in before the app starts (boot.js), so the
 // library is already open here. A device not yet sealed stays behind the sign-in screen
@@ -479,17 +481,8 @@ function render() {
     showBookstoreResults();
   renderHandoff();
   const records = active();
-  const titleCount = new Set(records.map((r) => norm(r.data.Title).trim())).size;
-  const shelves = new Set(records.map((r) => r.data['Shelf Code']).filter(Boolean)).size;
   if (typeof drawLoanHint === 'function') drawLoanHint();
-  $('#stats').innerHTML = [
-    [records.length, 'physical copies'],
-    [titleCount, 'distinct title labels'],
-    [shelves, 'shelf codes'],
-    [records.filter((r) => binding(r.data) === 'Unknown').length, 'unknown bindings'],
-  ]
-    .map(([n, s]) => `<div class="stat"><strong>${n}</strong><span>${s}</span></div>`)
-    .join('');
+  if (typeof drawSettingsHints === 'function') drawSettingsHints();
   const query = currentQuery(),
     context = queryContext();
   // The Pretty Side page shows only its own shelves; everything below narrows this pool.
@@ -789,15 +782,6 @@ function renderPrivateFiles() {
 }
 renderPrivateFiles();
 $('#catalog-missing').hidden = !!HANDOFF.revision || state.records.length > 0;
-$('#catalog-note').textContent = HANDOFF.revision
-  ? 'Original catalog: ' +
-    original.length +
-    ' physical copies, updated ' +
-    HANDOFF.revision +
-    '. Separate copies stay separate. No inferred owners, editions, or bindings.'
-  : state.records.length
-    ? 'Showing the copies saved on this device. Connect on Backups & sharing to load the full catalog.'
-    : 'No catalog is loaded on this device.';
 options();
 render();
 renderHistory();

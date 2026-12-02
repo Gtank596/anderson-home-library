@@ -47,7 +47,6 @@ function drawToday() {
   $('#home-date').textContent = new Date()
     .toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
     .toUpperCase();
-  drawActivityHint();
   const copy = (r, text) =>
     '<button type="button" class="copy-link" data-copy="' +
     esc(r.id) +

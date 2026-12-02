@@ -1,7 +1,10 @@
 'use strict';
 // Each page has its own address: #/ is the home screen, #/store is Bookstore
-// mode, and so on. The home screen links to every page and every page links
-// back. Addresses from before the home screen existed (#store) still work.
+// mode, and so on. Addresses from before the home screen existed (#store) still work.
+//
+// The bar at the bottom of the screen holds the main pages and, under More, the
+// rest. The settings button in the header leads to the housekeeping pages, each
+// of which links back to Settings.
 //
 // Until someone signs in, every address shows the sign-in screen instead. Signing in
 // then opens the page that was asked for.
@@ -16,9 +19,14 @@ const screens = {
   loans: 'Out on loan',
   activity: 'Latest activity',
   insights: 'Insights',
+  settings: 'Settings',
+  profile: 'Profile',
   history: 'Corrections & archives',
   backup: 'Backups & sharing',
 };
+// The pages under More in the bottom bar, and the ones Settings leads to.
+const morePages = ['pretty', 'reading', 'insights'];
+const settingsPages = ['profile', 'activity', 'backup', 'history'];
 // The page to open once the library is unlocked.
 let wantedScreen = 'home';
 function screenFor(hash) {
@@ -27,6 +35,22 @@ function screenFor(hash) {
   const name = hash.replace(/^#\/?/, '');
   return Object.hasOwn(screens, name) ? name : 'home';
 }
+// ---- The More menu in the bottom bar -----------------------------------------
+function showMore(open) {
+  $('#more-menu').hidden = !open;
+  $('#tab-more').setAttribute('aria-expanded', String(open));
+}
+$('#tab-more').onclick = () => showMore($('#more-menu').hidden);
+// It closes when something else is chosen, or with Escape.
+document.addEventListener('click', (e) => {
+  if (!$('#more-menu').hidden && !e.target.closest('#more-menu, #tab-more')) showMore(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || $('#more-menu').hidden) return;
+  showMore(false);
+  $('#tab-more').focus();
+});
+
 function selectView(name) {
   const asked = Object.hasOwn(screens, name) ? name : 'home';
   if (appLocked) wantedScreen = asked;
@@ -39,8 +63,18 @@ function selectView(name) {
   // The sign-in screen has no header; the library's mark sits above the form instead.
   $('header').hidden = signin;
   $('#signin-mark').hidden = !signin;
-  $('#brand').hidden = !home;
-  $('#back-home').hidden = home || signin;
+  // A page reached from Settings shows the way back there in place of the library's name.
+  const underSettings = settingsPages.includes(view);
+  $('#brand').hidden = underSettings;
+  $('#back-link').hidden = !underSettings;
+  $('#open-settings').toggleAttribute('aria-current', view === 'settings' || underSettings);
+  // The bottom bar marks where you are; a page under More marks More.
+  $('#tabbar').hidden = signin;
+  for (const tab of document.querySelectorAll('.tab[data-tab]'))
+    if (tab.dataset.tab === view) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  $('#tab-more').toggleAttribute('aria-current', morePages.includes(view));
+  showMore(false);
   $('#screen-title').hidden = home;
   // On the sign-in screen the title is for screen readers only: the form says it all.
   $('#screen-title').classList.toggle('visually-hidden', signin);
@@ -55,14 +89,15 @@ function selectView(name) {
   $('#loans').hidden = view !== 'loans';
   $('#activity').hidden = view !== 'activity';
   $('#insights').hidden = view !== 'insights';
+  $('#settings').hidden = view !== 'settings';
+  $('#profile').hidden = view !== 'profile';
   $('#history').hidden = view !== 'history';
   $('#backup-page').hidden = view !== 'backup';
   // The sign-in form is the same one Backups & sharing uses to connect.
   $('#sync-panel').hidden = !signin && view !== 'backup';
-  // Signing in shows the bare form; the explanations and the footer come with the library.
+  // Signing in shows the bare form; the explanations come with the library.
   for (const id of ['sync-heading', 'sync-intro', 'sync-help', 'sync-now', 'sync-off'])
     document.getElementById(id).hidden = signin;
-  $('footer').hidden = signin;
   if (view !== 'store') {
     stopBookCamera();
     cancelLookup();
@@ -76,7 +111,8 @@ function selectView(name) {
   render();
 }
 // Shows a page from its top, and moves focus to its heading so screen readers announce it.
-// A different page slides in: from the right going deeper, from the left going back home.
+// A different page slides in: from the right going deeper, from the left going back
+// (home, or from one of its pages to Settings).
 // The stylesheet leaves the movement out for anyone who has asked for reduced motion.
 function showScreen(name) {
   const from = view;
@@ -88,7 +124,8 @@ function showScreen(name) {
     delete main.dataset.enter;
     // Reading a layout value restarts the animation when two changes follow closely.
     void main.offsetWidth;
-    main.dataset.enter = view === 'home' ? 'back' : 'forward';
+    const back = view === 'home' || (view === 'settings' && settingsPages.includes(from));
+    main.dataset.enter = back ? 'back' : 'forward';
   }
   window.scrollTo(0, 0);
   if (document.querySelector('dialog[open]')) return;
