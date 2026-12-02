@@ -304,9 +304,13 @@ function drawProfile() {
         '</ul>'
       : '');
 }
-$('#profile-form').onsubmit = (e) => {
-  e.preventDefault();
-  const name = $('#reader-name').value.trim();
+/**
+ * Makes a reader the one this device belongs to: the home page is theirs, and the
+ * Reading room opens on their profile. A name not seen before becomes a new reader.
+ * An empty name gives the device back to the whole family.
+ */
+function chooseReader(name) {
+  name = name.trim();
   if (
     name &&
     !state.history.some(
@@ -315,11 +319,47 @@ $('#profile-form').onsubmit = (e) => {
   ) {
     const next = structuredClone(state);
     next.history.push({ action: 'create reader', reader: name, at: new Date().toISOString() });
-    if (!commit(next)) return;
+    if (!commit(next)) return false;
   }
   setDevicePref('reader', name);
+  $('#reader-name').value = name;
   updateReadingMenus();
   drawProfile();
   drawPicks();
+  return true;
+}
+/**
+ * Saves one reader's status for one copy, keeping any note they left on it. Returns
+ * whether anything changed. The change can be undone from the message that follows.
+ */
+function setReaderStatus(id, name, status) {
+  const next = structuredClone(state),
+    copy = next.records.find((r) => r.id === id);
+  if (!copy || !String(name || '').trim()) return false;
+  const before = copy.readers || [];
+  const old = before.find((n) => readerKey(n.name) === readerKey(name));
+  if (old?.status === status) return false;
+  const who = old?.name || name.trim();
+  copy.readers = [
+    ...before.filter((n) => readerKey(n.name) !== readerKey(name)),
+    { name: who, status, note: old?.note || '' },
+  ];
+  next.history.push({
+    id,
+    action: 'reader note',
+    at: new Date().toISOString(),
+    before,
+    after: copy.readers,
+  });
+  const title = copy.data.Title || 'this copy';
+  return commit(
+    next,
+    'reading status of ' + title,
+    who + ' \u00b7 ' + title + ' marked as ' + status.toLowerCase() + '.',
+  );
+}
+$('#profile-form').onsubmit = (e) => {
+  e.preventDefault();
+  chooseReader($('#reader-name').value);
 };
 $('#reader-name').value = devicePref('reader') || '';

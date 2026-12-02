@@ -1401,6 +1401,7 @@ body.signing-in {
 .back-link {
   flex: none;
 }
+#whoami-form,
 #device-form {
   display: grid;
   gap: 0.75rem;

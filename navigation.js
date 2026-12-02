@@ -108,6 +108,11 @@ function selectView(name) {
     drawPicks();
   }
   if (view === 'history') renderHistory();
+  if (view === 'profile') {
+    // The names to choose from are the readers the library already knows.
+    updateReadingMenus();
+    $('#whoami').value = devicePref('reader') || '';
+  }
   render();
 }
 // Shows a page from its top, and moves focus to its heading so screen readers announce it.
@@ -118,6 +123,8 @@ function showScreen(name) {
   const from = view;
   // Leaving the activity page: what was marked new there has now been seen.
   if (from === 'activity' && name !== from) activitySeen();
+  // Each visit to the home page shuffles its strip of new arrivals afresh.
+  if (name === 'home' && from !== 'home') newHomeVisit();
   selectView(name);
   if (view !== from) {
     const main = $('main');

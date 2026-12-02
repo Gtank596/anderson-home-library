@@ -71,14 +71,26 @@ It is the same library either way, with the same saved copies and the same sign-
 
 Every page has its own address, so the browser's back button and bookmarks work.
 
-**The home screen is about today.** It shows what applies right now, and leaves out what does not:
+**The home screen is about today**, and about whoever the device belongs to. It shows what applies right now and leaves out what does not. From the top:
 
-- **Due back:** loans that are overdue or due within three days.
-- **Today's pick:** one book that is on its shelf and that nobody has finished. It is the same on every family device for the whole day, and a different one tomorrow.
-- **Reading now:** what each reader is in the middle of.
-- **New on the shelves:** copies added in the last thirty days.
-- **Your shelves:** saved shelves with their running totals (see [The collection](#the-collection)).
-- **Latest activity:** the three most recent changes.
+- **A search box.** It lists matches from every collection as you type; select one to open it. Enter opens the Collection with the search applied, across all collections when it finds something outside the books.
+- **Since you were last here.** One line saying how many changes arrived from other devices and of what kind. It leads to Latest activity, and goes away once you have looked.
+- **Today's pick.** One book that is on its shelf, with its cover photo or a coloured tile. **Another** moves on to a different one. **I'm reading this** marks it as being read.
+- **Due back.** Loans that are overdue or due within three days, each with a **Returned** button.
+- **Reading now.** What each reader is in the middle of, each with a **Finished** button.
+- **Nearly complete.** Series with at least two volumes on the shelves and one to three missing, the closest to complete first. **Wish for vol. N** puts the first missing volume on the wish list.
+- **Your shelves.** The shelves you saved, with their running totals (see [The collection](#the-collection)). The built-in shelves are left to the Collection page, since other panels here already cover them.
+- **New on the shelves.** A strip of everything added in the last thirty days, to swipe sideways, in a fresh order on each visit. When nothing is new it becomes **Back on the shelf**: copies returned or moved in the last two weeks.
+
+Every one-tap button can be undone from the message that follows.
+
+**A home screen of your own.** On **Profile**, under Settings, say who usually uses the device. The home screen then greets that reader and adds:
+
+- **You're reading** and **Your reading list**, from the statuses saved for that reader, with **Finished** and **Start** buttons.
+- **Picked for you**: books other readers recommended to them, until they have finished them.
+- A **Today's pick** chosen for them: it leaves out what they have started or finished, and **I'm reading this** marks it in one tap. Without a reader, that button opens the book's page, where you say who is reading.
+
+Everyone else's reading moves to **The family is reading**. The reader is the same one the Reading room opens on, and the choice is kept on that device only. Leave it empty for a home screen about the whole family; the day's pick is then the same on every such device.
 
 | Page                   | Address      | What it is for                                                    |
 | ---------------------- | ------------ | ----------------------------------------------------------------- |
@@ -90,7 +102,7 @@ Every page has its own address, so the browser's back button and bookmarks work.
 | Out on loan            | `#/loans`    | Lend copies and see who has what                                  |
 | Insights               | `#/insights` | The collection, the reading and the lending in charts             |
 | Settings               | `#/settings` | The way to the four pages below                                   |
-| Profile                | `#/profile`  | This device's name                                                |
+| Profile                | `#/profile`  | Who the device belongs to, and the device's name                  |
 | Latest activity        | `#/activity` | Who added, moved, lent or finished what, newest first             |
 | Corrections & archives | `#/history`  | Catalog history, matches to review and the original files         |
 | Backups & sharing      | `#/backup`   | Download or restore a backup, export a CSV, sync family devices   |
@@ -185,7 +197,7 @@ The change history every device already keeps and shares, in plain words and new
 
 - **Show** narrows the list to shelving, loans, reading, additions and edits, or checks.
 - Copies changed in one step, such as five books lent together, make one line that opens to list them.
-- **Profile**, under Settings, gives the device a name, for example "Kitchen tablet". A named device signs the changes made on it, and the name is shown under each of them on every device. The app has no accounts, so this says where a change was made, not who made it. Changes made before a device had a name stay unsigned.
+- **Profile**, under Settings, gives the device a name, for example "Kitchen tablet" (separately from saying whose device it is). A named device signs the changes made on it, and the name is shown under each of them on every device. The app has no accounts, so this says where a change was made, not who made it. Changes made before a device had a name stay unsigned.
 - Changes that arrived from another device are marked **New** until you have looked at the page. Meanwhile the settings button carries a dot, and Settings says how many there are.
 - A catalog update, which touches hundreds of copies at once, is listed under Corrections & archives instead.
 
@@ -359,7 +371,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen's panels, the charts' numbers and the shelf map. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers and the shelf map. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

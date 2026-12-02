@@ -345,14 +345,16 @@ function drawActivity() {
  */
 function drawSettingsHints() {
   const fresh = (devicePref('arrived') || []).length,
-    name = devicePref('deviceName');
+    name = devicePref('deviceName'),
+    reader = devicePref('reader');
   $('#activity-hint').textContent = fresh
     ? fresh + ' new from other devices'
     : 'Who added, moved, lent or finished what';
   $('#settings-badge').hidden = !fresh;
-  $('#profile-hint').textContent = name
-    ? 'This device signs its changes \u201c' + name + '\u201d'
-    : 'Name this device';
+  $('#profile-hint').textContent =
+    [reader, name ? 'signs changes \u201c' + name + '\u201d' : '']
+      .filter(Boolean)
+      .join(' \u00b7 ') || 'Say who you are and name this device';
 }
 $('#activity-kind').onchange = () => {
   activityLimit = 60;

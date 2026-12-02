@@ -192,8 +192,26 @@
       <section id="home" hidden>
         <div class="intro">
           <p class="eyebrow" id="home-date">YOUR SHELVES, AT YOUR FINGERTIPS</p>
-          <h1>A home for every story.</h1>
-          <p>Find a favorite, explore a shelf, or rediscover something you own.</p>
+          <h1 id="home-greeting">A home for every story.</h1>
+          <p id="home-tagline">
+            Find a favorite, explore a shelf, or rediscover something you own.
+          </p>
+          <p id="home-profile-prompt" class="small">
+            <a href="#/profile">Tell this device who you are</a> to make this page yours.
+          </p>
+          <!-- Answers as you type; Enter opens the collection with the search applied. -->
+          <form id="home-search" class="home-search" role="search">
+            <label class="visually-hidden" for="home-query">Search everything you own</label>
+            <input
+              id="home-query"
+              type="search"
+              placeholder="Search everything you own…"
+              enterkeyhint="search"
+              autocomplete="off"
+            />
+            <button>Search</button>
+          </form>
+          <ul id="home-results" class="home-results" aria-label="Matches" hidden></ul>
         </div>
         <p id="catalog-missing" class="notice" hidden>
           This library&rsquo;s catalog is private and is not loaded on this device.
@@ -514,6 +532,22 @@
         </nav>
       </section>
       <section id="profile" hidden>
+        <form id="whoami-form">
+          <label
+            >Who usually uses this device?<input
+              id="whoami"
+              list="reader-names"
+              maxlength="80"
+              placeholder="Select or enter a name"
+              autocomplete="off"
+          /></label>
+          <button>Save</button>
+        </form>
+        <p class="small">
+          The home screen greets this reader and shows their reading, their list and the books
+          picked for them, and the Reading room opens on their profile. Leave it empty for a home
+          screen about the whole family. The choice is kept on this device only.
+        </p>
         <form id="device-form">
           <label
             >This device is called<input

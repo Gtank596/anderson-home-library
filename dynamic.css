@@ -268,27 +268,221 @@
   padding-top: 0.5rem;
   font-size: 0.85rem;
 }
-.today-pick {
+/* A panel that takes the whole width: the day's pick, the strip, the line about news. */
+.today-wide {
+  grid-column: 1 / -1;
+}
+/* One row of a panel: what it is about, and one button for the obvious next step. */
+.today-row {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.today-row > div {
+  min-width: 0;
+}
+.row-action {
+  flex: none;
+  min-height: 36px;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+/* "Since you were last here": one line that leads to the changes. */
+.today-banner {
+  display: block;
+  padding: 0.8rem 1.1rem;
+  border: 1px solid #3f7a59;
+  border-radius: 12px;
+  background: #1f3a2c;
+  color: #e6f7ec;
+  text-decoration: none;
+}
+.today-banner strong {
+  margin-right: 0.35rem;
+}
+.today-banner span {
+  text-decoration: underline;
+  white-space: nowrap;
+}
+/* The search box, and the matches that appear under it as you type. */
+.home-search {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+.home-search input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.home-results {
+  margin: 0.5rem 0 0;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  list-style: none;
+}
+.home-results button {
+  display: block;
   width: 100%;
-  margin-bottom: 0.5rem;
-  padding: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  background: none;
   text-align: left;
 }
-.today-pick strong {
+.home-results button:hover {
+  background: #2a2c38;
+}
+.home-results small {
   display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.home-none {
+  padding: 0.5rem 0.7rem;
+  color: var(--muted);
+}
+/* A book as a picture: its cover photo, or a coloured tile carrying its title. */
+.tile {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 6px;
+  box-shadow: inset 4px 0 0 #0004;
+  color: #f2f0f7;
+}
+.tile .copy-thumbnail {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tile-title {
+  display: -webkit-box;
+  overflow: hidden;
+  padding: 0.5rem 0.5rem 0.55rem 0.7rem;
   font:
-    1.15rem/1.3 Georgia,
+    0.78rem/1.25 Georgia,
+    serif;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+}
+.tile-0 {
+  background: linear-gradient(160deg, #4a3a78, #2c2447);
+}
+.tile-1 {
+  background: linear-gradient(160deg, #2f5266, #1c3340);
+}
+.tile-2 {
+  background: linear-gradient(160deg, #6a3d33, #40241e);
+}
+.tile-3 {
+  background: linear-gradient(160deg, #2f5f48, #1b382b);
+}
+.tile-4 {
+  background: linear-gradient(160deg, #66562c, #3d3319);
+}
+.tile-5 {
+  background: linear-gradient(160deg, #5a2f55, #361c33);
+}
+/* The day's pick. */
+.feature {
+  display: flex;
+  gap: 1.1rem;
+  align-items: flex-start;
+}
+.feature-cover {
+  flex: none;
+  width: 6.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.feature-text {
+  min-width: 0;
+}
+.feature-text h3 {
+  margin: 0 0 0.3rem;
+  font:
+    1.5rem/1.25 Georgia,
     serif;
 }
-.today-pick .copy-thumbnail {
-  flex: none;
-  width: 56px;
-  height: 80px;
-  border-radius: 4px;
-  object-fit: cover;
+.feature-text h3 .copy-link {
+  font-weight: 400;
+}
+.feature-text p {
+  margin: 0 0 0.4rem;
+  font-size: 0.9rem;
+}
+.feature-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+/* A strip of books to swipe through sideways. */
+.book-strip {
+  display: flex;
+  gap: 0.85rem;
+  margin: 0 -0.2rem;
+  padding: 0.2rem 0.2rem 0.6rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.book-tile {
+  /* A button centres what it holds; these line up along their tops instead. */
+  display: flex;
+  flex: 0 0 6.5rem;
+  flex-direction: column;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  scroll-snap-align: start;
+}
+.book-tile:hover {
+  background: none;
+}
+.book-tile strong {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 0.45rem;
+  font-size: 0.82rem;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.book-tile small {
+  font-size: 0.72rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .book-tile .tile,
+  .feature-cover .tile {
+    transition: transform 140ms ease;
+  }
+  .book-tile:hover .tile,
+  .feature-cover:hover .tile {
+    transform: translateY(-3px);
+  }
+}
+@media (max-width: 480px) {
+  .feature-cover {
+    width: 5rem;
+  }
+  .feature-text h3 {
+    font-size: 1.25rem;
+  }
 }
 
 /* ---- Latest activity ------------------------------------------------------------ */

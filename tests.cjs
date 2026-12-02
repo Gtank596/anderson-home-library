@@ -909,6 +909,7 @@ var filled=migrateHandoff(begun);`);
     'reading.js',
     'notebook.js',
     'smart-shelves.js',
+    'discovery.js',
     'activity.js',
     'today.js',
     'insights.js',
@@ -1217,8 +1218,217 @@ var filled=migrateHandoff(begun);`);
   );
   now('undoLast()');
   assert.equal(now("state.records.find(r=>r.id==='source-row-2').data['Shelf Code']"), 'P02');
+
+  // ---- The home page, about today and about one reader ---------------------------------
+  // A shuffle that a seed decides: the same seed gives the same order, and nothing is lost.
+  assert.equal(
+    now(
+      'JSON.stringify(seededOrder([1,2,3,4,5,6,7,8],42))===JSON.stringify(seededOrder([1,2,3,4,5,6,7,8],42))',
+    ),
+    true,
+  );
+  assert.equal(now("seededOrder([1,2,3,4,5,6,7,8],42).sort().join('')"), '12345678');
+  assert.equal(
+    now(
+      "new Set(Array.from({length:20},(_,i)=>seededOrder([1,2,3,4,5,6,7,8],i).join(''))).size > 10",
+    ),
+    true,
+  );
+  // For a reader, the day's pick leaves out what that reader has started or finished;
+  // "Another" moves on to a different book.
+  now(`var two = [
+    { id: 'a', data: {}, readers: [{ name: 'Ann', status: 'Reading', note: '' }] },
+    { id: 'b', data: {} },
+    { id: 'c', data: {} },
+  ]`);
+  assert.equal(
+    now("Array.from({length:30},(_,i)=>todaysPick(two,'2031-02-'+i,'ann').id).includes('a')"),
+    false,
+  );
+  assert.equal(
+    now("Array.from({length:30},(_,i)=>todaysPick(two,'2031-02-'+i).id).includes('a')"),
+    true,
+  );
+  assert.notEqual(
+    now("todaysPick(two,'2031-02-01','ann',0).id"),
+    now("todaysPick(two,'2031-02-01','ann',1).id"),
+  );
+  assert.equal(
+    now("greeting(9,'Ann')+greeting(13,'Ann')+greeting(21,'Ann')"),
+    'Good morning, Ann.Good afternoon, Ann.Good evening, Ann.',
+  );
+
+  // Choosing who a device belongs to makes a new reader once, and remembers the choice.
+  assert.equal(now("chooseReader(' Ann ')"), true);
+  assert.equal(now('deviceVault.prefs.reader'), 'Ann');
+  now("chooseReader('ann')");
+  assert.equal(now("state.history.filter(h=>h.action==='create reader').length"), 1);
+  // One tap sets a reader's status, keeps the note they left, and can be undone.
+  now(
+    "(()=>{const x=structuredClone(state);x.records.find(r=>r.id==='source-row-9').readers=[{name:'Ann',status:'Want to read',note:'Looks good'}];commit(x)})()",
+  );
+  assert.equal(
+    now("JSON.stringify(wantToRead(lendable(),'ann').map(r=>r.id))"),
+    '["source-row-9"]',
+  );
+  assert.equal(now("setReaderStatus('source-row-9','ann','Reading')"), true);
+  assert.equal(
+    now("JSON.stringify(state.records.find(r=>r.id==='source-row-9').readers)"),
+    JSON.stringify([{ name: 'Ann', status: 'Reading', note: 'Looks good' }]),
+  );
+  assert.equal(now("setReaderStatus('source-row-9','Ann','Reading')"), false);
+  assert.equal(
+    now(
+      "setReaderStatus('source-row-9','','Finished') || setReaderStatus('no-such-copy','Ann','Finished')",
+    ),
+    false,
+  );
+  assert.equal(now("wantToRead(lendable(),'Ann').length"), 0);
+  assert.equal(
+    now("JSON.stringify(readingNow(lendable()).map(x=>x.name+':'+x.record.id))"),
+    '["Ann:source-row-9"]',
+  );
+  now('undoLast()');
+  assert.equal(
+    now("state.records.find(r=>r.id==='source-row-9').readers[0].status"),
+    'Want to read',
+  );
+  // Books picked for a reader stay listed until that reader has finished them.
+  live.context.pickHistory = [
+    {
+      id: 'source-row-9',
+      action: 'reader pick',
+      reader: 'Ann',
+      sender: 'Ben',
+      message: 'Try this',
+      at: '2026-03-01T10:00:00.000Z',
+    },
+    {
+      id: 'source-row-12',
+      action: 'reader pick',
+      reader: 'ann',
+      sender: 'Cy',
+      message: '',
+      at: '2026-03-02T10:00:00.000Z',
+    },
+    {
+      id: 'source-row-12',
+      action: 'reader pick',
+      reader: 'Ben',
+      sender: 'Ann',
+      message: '',
+      at: '2026-03-03T10:00:00.000Z',
+    },
+  ];
+  assert.equal(
+    now("JSON.stringify(picksFor(pickHistory,lendable(),'Ann').map(x=>x.sender))"),
+    '["Cy","Ben"]',
+  );
+  now("setReaderStatus('source-row-9','Ann','Finished')");
+  assert.equal(
+    now("JSON.stringify(picksFor(pickHistory,lendable(),'Ann').map(x=>x.sender))"),
+    '["Cy"]',
+  );
+
+  // A series is "nearly complete" with two or more volumes owned and one to three missing.
+  assert.equal(now('JSON.stringify(seriesNudges(active()))'), '[]');
+  now(`var runs = [
+    ...['1', '2', '4'].map((n) => ({ id: 't' + n, data: { Series: 'Tides', 'Series #': n, Title: 'Tides ' + n } })),
+    ...['1', '2', '3', '5', '7', '9'].map((n) => ({ id: 'e' + n, data: { Series: 'Embers', 'Series #': n, Title: 'Embers ' + n } })),
+    { id: 'lone', data: { Series: 'Solo', 'Series #': '3', Title: 'Solo 3' } },
+  ]`);
+  assert.equal(
+    now('JSON.stringify(seriesNudges(runs))'),
+    JSON.stringify([
+      { series: 'Tides', missing: ['3'], owned: 3 },
+      { series: 'Embers', missing: ['4', '6', '8'], owned: 6 },
+    ]),
+  );
+  assert.equal(now("volumeWish('Tides','3')"), 'Tides, Vol. 3');
+  assert.equal(
+    now("wishForVolume('Starfall','2') && state.wishes.at(-1).title"),
+    'Starfall, Vol. 2',
+  );
+  assert.equal(now('state.wishes.at(-1).author'), 'Ines Kato');
+
+  // With nothing new, the strip shows what came back or was moved in the last two weeks
+  // and is on a shelf now.
+  live.context.shelfHistory = [
+    { id: 'a', action: 'return', at: '2026-03-05T12:00:00.000Z' },
+    { id: 'b', action: 'return', at: '2026-03-06T12:00:00.000Z' },
+    { id: 'c', action: 'move shelf', at: '2026-03-07T12:00:00.000Z', before: 'G01', after: 'P03' },
+    { id: 'a', action: 'move shelf', at: '2026-01-01T12:00:00.000Z', before: 'G01', after: 'G02' },
+    {
+      id: 'd',
+      action: 'edit',
+      at: '2026-03-08T12:00:00.000Z',
+      before: { Notes: null },
+      after: { Notes: 'x' },
+    },
+  ];
+  now(`var shelved = [
+    { id: 'a', data: {} },
+    { id: 'b', data: {}, loan: { borrower: 'Sam', date: '2026-03-07' } },
+    { id: 'c', data: {} },
+    { id: 'd', data: {} },
+  ]`);
+  assert.equal(
+    now(
+      "JSON.stringify(backOnShelf(shelved,shelfHistory,'2026-03-10').map(x=>x.record.id+':'+x.how))",
+    ),
+    '["c:moved","a:returned"]',
+  );
+  assert.equal(now("backOnShelf(shelved,shelfHistory,'2026-04-10').length"), 0);
+
+  // What other devices changed, in a few words.
+  live.context.newsHistory = [
+    {
+      id: 'source-row-4',
+      action: 'lend',
+      at: '2026-03-01T10:00:00.000Z',
+      after: { borrower: 'Sam' },
+    },
+    {
+      id: 'source-row-6',
+      action: 'lend',
+      at: '2026-03-01T10:00:00.000Z',
+      after: { borrower: 'Sam' },
+    },
+    {
+      id: 'source-row-9',
+      action: 'move shelf',
+      at: '2026-03-02T08:00:00.000Z',
+      before: 'G01',
+      after: 'P03',
+    },
+    { id: 'source-row-12', action: 'archive', at: '2026-03-03T08:00:00.000Z' },
+  ];
+  assert.equal(
+    now(
+      'JSON.stringify(arrivalSummary(newsHistory,state.records,new Set(newsHistory.slice(0,3).map(activityKey))))',
+    ),
+    JSON.stringify({ total: 3, words: '2 loan updates, 1 move' }),
+  );
+  assert.equal(now('arrivalSummary(newsHistory,state.records,new Set()).total'), 0);
+
+  // The search box: two letters or more, books and other items, titles that start with it first.
+  assert.equal(now("homeMatches(active(),'s').length"), 0);
+  assert.equal(
+    now("JSON.stringify(homeMatches(active(),'starfall').map(r=>r.id))"),
+    '["source-row-7","source-row-6","source-row-8"]',
+  );
+  assert.equal(
+    now("homeMatches(active(),'salt').map(r=>r.data.Title).join()"),
+    'The Salt Road: The Complete Trilogy',
+  );
+  assert.equal(
+    now(
+      "homeMatches([...active(),{id:'p',collectionId:'set-puzzles',data:{Title:'Starry night',pieces:1000}}],'star').map(r=>r.id).includes('p')",
+    ),
+    true,
+  );
   console.log(
-    'PASS: filter counts, saved shelves, undo, signed history, the activity list, the home page, chart numbers and the shelf map.',
+    'PASS: filter counts, saved shelves, undo, signed history, the activity list, the home page for the family and for one reader, chart numbers and the shelf map.',
   );
 
   // ---- The page itself ---------------------------------------------------------

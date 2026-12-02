@@ -1,23 +1,57 @@
 'use strict';
-// The home page, about today: what is due back, what the family is reading, a pick
-// that changes each day, what is new on the shelves, the saved shelves with their
-// totals, and the latest changes. A panel with nothing to say is left out.
+// The home page, about today, and about whoever this device belongs to.
+//
+// From the top: a search box that answers as you type; one line about what other
+// devices changed since you last looked; the day's pick; what is due back; what is
+// being read; this reader's own list and the picks made for them; series that are
+// nearly complete; the shelves someone saved; and a strip of what is new on the
+// shelves. A panel with nothing to say is left out.
+//
+// The reader a device belongs to is chosen on the Profile page (see chooseReader in
+// reading.js). With no reader chosen, the page is about the whole family.
 
+// ---- Working things out ------------------------------------------------------------
 /** A number that is the same all day and different from one day to the next. */
 function dayNumber(day) {
   let n = 0;
   for (const c of day) n = (n * 31 + c.charCodeAt(0)) >>> 0;
   return n;
 }
+/** The same items in an order that `seed` decides: the same seed, the same order. */
+function seededOrder(items, seed) {
+  const out = [...items];
+  let s = seed >>> 0;
+  const next = () => {
+    // A small generator of evenly spread numbers (mulberry32).
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
 /**
- * The day's pick: a copy that is on its shelf and that no reader has finished. Every
- * device holding the same library arrives at the same book on the same day.
+ * The day's pick: a copy that is on its shelf. For the family it is one that nobody has
+ * finished; for a reader, one that this reader has neither finished nor started. Every
+ * device holding the same library arrives at the same book on the same day. `skip` moves
+ * on to the next choice, for "Another".
  */
-function todaysPick(records, day) {
+function todaysPick(records, day, reader = '', skip = 0) {
+  const key = readerKey(reader);
+  const taken = (r) =>
+    (r.readers || []).some((n) =>
+      key
+        ? readerKey(n.name) === key && ['Finished', 'Reading'].includes(n.status)
+        : n.status === 'Finished',
+    );
   const choices = records
-    .filter((r) => !r.loan && !(r.readers || []).some((n) => n.status === 'Finished'))
+    .filter((r) => !r.loan && !taken(r))
     .sort((a, b) => a.id.localeCompare(b.id));
-  return choices.length ? choices[dayNumber(day) % choices.length] : null;
+  return choices.length ? choices[(dayNumber(day + '|' + key) + skip) % choices.length] : null;
 }
 /** Loans that are overdue, or due within the next three days, most pressing first. */
 function loansDue(records, today) {
@@ -39,29 +73,261 @@ function recentlyAdded(records, context) {
     .filter((r) => qualityTests.recent(r, context))
     .sort((a, b) => context.added.get(b.id).localeCompare(context.added.get(a.id)));
 }
+/**
+ * Copies that came back from a loan or were moved to another shelf in the last two
+ * weeks and are on a shelf now, the latest first: [{ record, how }].
+ */
+function backOnShelf(records, history, today, days = 14) {
+  const byId = new Map(records.map((r) => [r.id, r]));
+  const seen = new Map();
+  for (const h of history) {
+    if (!h || typeof h.at !== 'string' || !Number.isFinite(Date.parse(h.at))) continue;
+    const moved =
+      h.action === 'move shelf' ||
+      (h.action === 'edit' &&
+        changedFields(h.before, h.after).some((f) => locationFields.includes(f)));
+    if (h.action !== 'return' && !moved) continue;
+    const age = daysBetween(localDay(new Date(h.at)), today);
+    const record = byId.get(h.id);
+    if (!record || record.loan || age < 0 || age > days) continue;
+    const old = seen.get(h.id);
+    if (!old || old.at < h.at)
+      seen.set(h.id, { record, at: h.at, how: h.action === 'return' ? 'returned' : 'moved' });
+  }
+  return [...seen.values()].sort((a, b) => b.at.localeCompare(a.at));
+}
+/**
+ * Series that are nearly complete: at least two volumes owned and no more than three
+ * missing, the closest to complete first. Each is { series, missing, owned }.
+ */
+function seriesNudges(records, limit = 3) {
+  const nudges = [];
+  for (const series of new Set(records.map((r) => r.data.Series).filter(Boolean))) {
+    const guide = seriesGuide(records, series);
+    const owned = guide.rows.filter(([, copies]) => copies.length).length;
+    const missing = guide.rows.filter(([, copies]) => !copies.length).map(([n]) => n);
+    if (owned >= 2 && missing.length >= 1 && missing.length <= 3)
+      nudges.push({ series, missing, owned });
+  }
+  return nudges
+    .sort(
+      (a, b) =>
+        a.missing.length - b.missing.length ||
+        b.owned - a.owned ||
+        a.series.localeCompare(b.series),
+    )
+    .slice(0, limit);
+}
+/** What a wish for one missing volume is called. */
+const volumeWish = (series, volume) => series + ', Vol. ' + volume;
+/** The copies a reader has marked as wanting to read, by title. */
+function wantToRead(records, reader) {
+  const key = readerKey(reader);
+  return records
+    .filter((r) =>
+      (r.readers || []).some((n) => readerKey(n.name) === key && n.status === 'Want to read'),
+    )
+    .sort((a, b) => String(a.data.Title).localeCompare(String(b.data.Title)));
+}
+/**
+ * The books others have picked for a reader, the latest first, leaving out what the
+ * reader has finished since: [{ record, sender, message }].
+ */
+function picksFor(history, records, reader) {
+  const key = readerKey(reader),
+    byId = new Map(records.map((r) => [r.id, r]));
+  return history
+    .filter((h) => h?.action === 'reader pick' && readerKey(h.reader) === key && byId.has(h.id))
+    .map((h) => ({
+      record: byId.get(h.id),
+      sender: h.sender || '',
+      message: h.message || '',
+      at: h.at,
+    }))
+    .filter(
+      ({ record }) =>
+        !(record.readers || []).some((n) => readerKey(n.name) === key && n.status === 'Finished'),
+    )
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+}
+// How each kind of change is counted in "since you were last here": one, then several.
+const arrivalWords = {
+  loans: ['loan update', 'loan updates'],
+  shelving: ['move', 'moves'],
+  reading: ['reading update', 'reading updates'],
+  catalog: ['addition or edit', 'additions and edits'],
+  checks: ['check', 'checks'],
+};
+/**
+ * What arrived from other devices and has not been looked at yet, in a few words:
+ * { total, words } such as { total: 3, words: '2 loan updates, 1 move' }.
+ */
+function arrivalSummary(history, records, arrived) {
+  const counts = new Map();
+  let total = 0;
+  for (const row of activityFeed(history, records)) {
+    if (!arrived.has(row.key)) continue;
+    const n = Math.max(1, row.ids.length);
+    counts.set(row.group, (counts.get(row.group) || 0) + n);
+    total += n;
+  }
+  return {
+    total,
+    words: Object.keys(arrivalWords)
+      .filter((group) => counts.has(group))
+      .map(
+        (group) => counts.get(group) + ' ' + arrivalWords[group][counts.get(group) === 1 ? 0 : 1],
+      )
+      .join(', '),
+  };
+}
+/**
+ * The copies a few typed words find, books and other items alike, for the search box on
+ * the home page. A title that starts with what was typed comes first.
+ */
+function homeMatches(records, text, limit = 6) {
+  const typed = norm(text).trim();
+  if (typed.length < 2) return [];
+  const words = typed.split(/\s+/);
+  const leads = (r) => Number(norm(r.data.Title).startsWith(typed));
+  return records
+    .filter((r) =>
+      r.collectionId
+        ? words.every((w) => norm(Object.values(r.data).join(' ')).includes(w))
+        : matches(r.data, text),
+    )
+    .sort(
+      (a, b) =>
+        leads(b) - leads(a) ||
+        String(a.data.Title).localeCompare(String(b.data.Title), undefined, { numeric: true }),
+    )
+    .slice(0, limit);
+}
+/** "Good evening, Ann." for the hour of the day. */
+function greeting(hour, name) {
+  const part = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  return part + ', ' + name + '.';
+}
+
+// ---- Drawing -------------------------------------------------------------------------
+// The strip of new arrivals is reshuffled on each visit to the page, not at every redraw.
+let homeSeed = Math.floor(Math.random() * 2 ** 32);
+function newHomeVisit() {
+  homeSeed = Math.floor(Math.random() * 2 ** 32);
+  // The search box starts empty each time, with no matches left over from the last visit.
+  $('#home-query').value = '';
+  $('#home-results').hidden = true;
+}
+// How many times "Another" has been asked for, and on which day.
+let pickSkip = { day: '', count: 0 };
+/** A book as a small picture: its cover photo, or a coloured tile carrying its title. */
+function bookTile(r) {
+  const picture = typeof copyThumbnail === 'function' ? copyThumbnail(r.id) : '';
+  return (
+    '<span class="tile tile-' +
+    (dayNumber(r.id) % 6) +
+    '">' +
+    (picture || '<span class="tile-title">' + esc(r.data.Title || 'Untitled') + '</span>') +
+    '</span>'
+  );
+}
 function drawToday() {
   const context = queryContext(),
     today = context.today,
     books = active(),
-    everything = lendable();
+    everything = lendable(),
+    reader = devicePref('reader') || '',
+    mine = readerKey(reader);
   $('#home-date').textContent = new Date()
     .toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
     .toUpperCase();
+  $('#home-greeting').textContent = reader
+    ? greeting(new Date().getHours(), reader)
+    : 'A home for every story.';
+  $('#home-tagline').textContent = reader
+    ? 'Here is what is going on in the library today.'
+    : 'Find a favorite, explore a shelf, or rediscover something you own.';
+  $('#home-profile-prompt').hidden = !!reader;
+
   const copy = (r, text) =>
     '<button type="button" class="copy-link" data-copy="' +
     esc(r.id) +
     '">' +
     esc(text) +
     '</button>';
-  const panel = (title, body, more) =>
-    '<section class="today-panel"><h2>' +
+  const panel = (title, body, more, wide) =>
+    '<section class="today-panel' +
+    (wide ? ' today-wide' : '') +
+    '"><h2>' +
     esc(title) +
     '</h2>' +
     body +
     (more ? '<a class="today-more" href="' + more[0] + '">' + esc(more[1]) + '</a>' : '') +
     '</section>';
-  const list = (items) => '<ul>' + items.map((item) => '<li>' + item + '</li>').join('') + '</ul>';
+  // A row may end in one button that does the obvious next thing to it.
+  const row = (main, action) =>
+    '<li class="today-row"><div>' + main + '</div>' + (action || '') + '</li>';
+  const list = (rows) => '<ul>' + rows.join('') + '</ul>';
+  const act = (attribute, value, label, extra = '') =>
+    '<button type="button" class="row-action" ' +
+    attribute +
+    '="' +
+    esc(value) +
+    '"' +
+    extra +
+    '>' +
+    esc(label) +
+    '</button>';
   const panels = [];
+
+  // What other devices changed since this one last looked.
+  const news = arrivalSummary(state.history, state.records, arrivedKeys());
+  if (news.total)
+    panels.push(
+      '<a class="today-banner today-wide" href="#/activity"><strong>Since you were last here</strong> ' +
+        esc(
+          news.total +
+            (news.total === 1 ? ' change' : ' changes') +
+            ' from other devices: ' +
+            news.words +
+            '.',
+        ) +
+        ' <span>See what changed</span></a>',
+    );
+
+  // The day's pick, for this reader when the device has one.
+  if (pickSkip.day !== today) pickSkip = { day: today, count: 0 };
+  const pick = todaysPick(books, today, reader, pickSkip.count);
+  if (pick) {
+    const notes = (pick.readers || []).filter((n) => n.note && readerKey(n.name) !== mine);
+    panels.push(
+      '<section class="today-panel today-wide"><h2>' +
+        (reader ? 'Today’s pick for you' : 'Today’s pick') +
+        '</h2><div class="feature"><button type="button" class="feature-cover" data-copy="' +
+        esc(pick.id) +
+        '" aria-label="' +
+        esc('Open ' + (pick.data.Title || 'this book')) +
+        '">' +
+        bookTile(pick) +
+        '</button><div class="feature-text"><h3>' +
+        copy(pick, pick.data.Title || 'Untitled') +
+        '</h3><p>' +
+        esc(
+          [pick.data.Author, pick.data.Genre, pick.data['Shelf Code'] || pick.data['Shelf Area']]
+            .filter(Boolean)
+            .join(' · '),
+        ) +
+        '</p>' +
+        notes
+          .slice(0, 1)
+          .map((n) => '<p>' + esc(n.name + ' recommends it · ' + n.note) + '</p>')
+          .join('') +
+        '<div class="feature-actions">' +
+        act('data-start', pick.id, 'I’m reading this') +
+        act('data-another', '1', 'Another') +
+        '</div></div></div></section>',
+    );
+  }
 
   const due = loansDue(everything, today);
   if (due.length)
@@ -71,88 +337,137 @@ function drawToday() {
         list(
           due
             .slice(0, 4)
-            .map(
-              (r) =>
+            .map((r) =>
+              row(
                 copy(r, r.data.Title) +
-                '<small>' +
-                (daysOverdue(r.loan, today) ? '<span class="tag overdue">Overdue</span> ' : '') +
-                esc(r.loan.borrower + ' · ' + loanTiming(r.loan, today)) +
-                '</small>',
+                  '<small>' +
+                  (daysOverdue(r.loan, today) ? '<span class="tag overdue">Overdue</span> ' : '') +
+                  esc(r.loan.borrower + ' · ' + loanTiming(r.loan, today)) +
+                  '</small>',
+                act('data-return', r.id, 'Returned'),
+              ),
             ),
         ),
         ['#/loans', due.length > 4 ? 'All ' + due.length + ' due back' : 'Out on loan'],
       ),
     );
 
-  const pick = todaysPick(books, today);
-  if (pick) {
-    const notes = (pick.readers || []).filter((n) => n.note);
+  // This reader's own reading first, then everyone else's.
+  const reading = readingNow(everything);
+  const finish = ({ name, record }) =>
+    act('data-finish', record.id, 'Finished', ' data-reader="' + esc(name) + '"');
+  const yours = reading.filter((x) => mine && readerKey(x.name) === mine);
+  const others = reading.filter((x) => !mine || readerKey(x.name) !== mine);
+  if (yours.length)
     panels.push(
       panel(
-        'Today’s pick',
-        '<button type="button" class="today-pick" data-copy="' +
-          esc(pick.id) +
-          '">' +
-          (typeof copyThumbnail === 'function' ? copyThumbnail(pick.id) : '') +
-          '<span><strong>' +
-          esc(pick.data.Title || 'Untitled') +
-          '</strong><small>' +
-          esc(
-            [pick.data.Author, pick.data.Genre, pick.data['Shelf Code'] || pick.data['Shelf Area']]
-              .filter(Boolean)
-              .join(' · '),
-          ) +
-          '</small>' +
-          notes
-            .slice(0, 1)
-            .map((n) => '<small>' + esc(n.name + ' recommends it · ' + n.note) + '</small>')
-            .join('') +
-          '</span></button>',
-        ['#/reading', 'More picks in the Reading room'],
+        'You’re reading',
+        list(yours.slice(0, 5).map((x) => row(copy(x.record, x.record.data.Title), finish(x)))),
+        ['#/reading', 'Your profile in the Reading room'],
       ),
     );
-  }
-
-  const reading = readingNow(everything);
-  if (reading.length)
+  if (others.length)
     panels.push(
       panel(
-        'Reading now',
+        reader ? 'The family is reading' : 'Reading now',
         list(
-          reading
+          others
             .slice(0, 5)
-            .map(
-              ({ name, record }) =>
-                copy(record, record.data.Title) + '<small>' + esc(name) + '</small>',
+            .map((x) =>
+              row(
+                copy(x.record, x.record.data.Title) + '<small>' + esc(x.name) + '</small>',
+                finish(x),
+              ),
             ),
         ),
         ['#/reading', 'Reading room'],
       ),
     );
 
-  const added = recentlyAdded(everything, context);
-  if (added.length)
+  if (reader) {
+    const wanted = wantToRead(everything, reader);
+    if (wanted.length)
+      panels.push(
+        panel(
+          'Your reading list',
+          list(
+            wanted
+              .slice(0, 4)
+              .map((r) =>
+                row(
+                  copy(r, r.data.Title) +
+                    '<small>' +
+                    esc(r.loan ? 'Out on loan' : r.data['Shelf Code'] || r.data.Author || '') +
+                    '</small>',
+                  act('data-begin', r.id, 'Start'),
+                ),
+              ),
+          ),
+          wanted.length > 4 ? ['#/reading', 'All ' + wanted.length + ' on your list'] : null,
+        ),
+      );
+    const picked = picksFor(state.history, everything, reader);
+    if (picked.length)
+      panels.push(
+        panel(
+          'Picked for you',
+          list(
+            picked
+              .slice(0, 3)
+              .map(({ record, sender, message }) =>
+                row(
+                  copy(record, record.data.Title) +
+                    '<small>' +
+                    esc([sender ? 'From ' + sender : '', message].filter(Boolean).join(' · ')) +
+                    '</small>',
+                ),
+              ),
+          ),
+        ),
+      );
+  }
+
+  // Series one to three volumes short of a complete run.
+  const wishes = new Set((state.wishes || []).filter((w) => !w.found).map((w) => norm(w.title)));
+  const nudges = seriesNudges(books);
+  if (nudges.length)
     panels.push(
       panel(
-        'New on the shelves',
+        'Nearly complete',
         list(
-          added
-            .slice(0, 5)
-            .map(
-              (r) =>
-                copy(r, r.data.Title) +
-                '<small>' +
+          nudges.map(({ series, missing }) => {
+            const first = missing[0],
+              wished = wishes.has(norm(volumeWish(series, first)));
+            return row(
+              '<button type="button" class="copy-link" data-series="' +
+                esc(series) +
+                '">' +
+                esc(series) +
+                '</button><small>' +
                 esc(
-                  [r.data.Author, 'added ' + context.added.get(r.id)].filter(Boolean).join(' · '),
+                  missing.length === 1
+                    ? 'One volume short: volume ' + first
+                    : missing.length + ' volumes short: ' + missing.join(', '),
                 ) +
+                (wished ? ' · on the wish list' : '') +
                 '</small>',
-            ),
+              wished
+                ? ''
+                : act(
+                    'data-wish',
+                    series,
+                    'Wish for vol. ' + first,
+                    ' data-volume="' + esc(first) + '"',
+                  ),
+            );
+          }),
         ),
-        added.length > 5 ? ['#/catalog', added.length + ' added this month'] : null,
+        ['#/reading', 'Series order in the Reading room'],
       ),
     );
 
-  const shelves = shelfSummaries(books, context);
+  // Only the shelves someone saved: the built-in ones repeat what other panels say.
+  const shelves = shelfSummaries(books, context).filter((s) => !s.builtIn);
   if (shelves.length)
     panels.push(
       panel(
@@ -174,30 +489,171 @@ function drawToday() {
       ),
     );
 
-  const feed = activityFeed(state.history, state.records).slice(0, 3);
-  if (feed.length) {
-    const copies = new Map(state.records.map((r) => [r.id, r])),
-      arrived = arrivedKeys();
+  // A strip to swipe through: what is new, or failing that, what is back on its shelf.
+  const added = recentlyAdded(everything, context);
+  const back = added.length ? [] : backOnShelf(everything, state.history, today);
+  const strip = added.length
+    ? seededOrder(added, homeSeed).map((r) => ({
+        record: r,
+        note: 'Added ' + context.added.get(r.id),
+      }))
+    : back.map(({ record, how }) => ({
+        record,
+        note: (how === 'returned' ? 'Returned' : 'Moved') + ' · ' + homeShelf(record),
+      }));
+  if (strip.length) {
+    const title = added.length ? 'New on the shelves' : 'Back on the shelf';
     panels.push(
       panel(
-        'Latest activity',
-        '<ul class="activity-day">' +
-          feed.map((row) => activityLine(row, arrived.has(row.key), copies, true)).join('') +
-          '</ul>',
-        ['#/activity', 'All activity'],
+        title,
+        '<div class="book-strip" tabindex="0" role="group" aria-label="' +
+          title +
+          ', ' +
+          strip.length +
+          (strip.length === 1 ? ' copy' : ' copies') +
+          '. Scroll sideways for more.">' +
+          strip
+            .slice(0, 30)
+            .map(
+              ({ record, note }) =>
+                '<button type="button" class="book-tile" data-copy="' +
+                esc(record.id) +
+                '">' +
+                bookTile(record) +
+                '<strong>' +
+                esc(record.data.Title || 'Untitled') +
+                '</strong><small>' +
+                esc(note) +
+                '</small></button>',
+            )
+            .join('') +
+          '</div>',
+        null,
+        true,
       ),
     );
   }
+
   $('#today').innerHTML = panels.join('');
   $('#today').hidden = !panels.length;
 }
+
+// ---- Doing things from the page -----------------------------------------------------------
+/** Adds a wish for one missing volume of a series. */
+function wishForVolume(series, volume) {
+  const title = volumeWish(series, volume);
+  const author = active().find((r) => r.data.Series === series)?.data.Author || '';
+  const next = structuredClone(state);
+  next.wishes = mergeImportedWishes(next.wishes, [
+    {
+      id: crypto.randomUUID(),
+      title,
+      author,
+      edition: '',
+      reason: 'Completes the series',
+      found: false,
+    },
+  ]);
+  return commit(next, 'wish for ' + title, 'Added to the wish list: ' + title + '.');
+}
 $('#today').onclick = (e) => {
   const button = e.target.closest('button');
-  if (button?.dataset.copy) detail(button.dataset.copy);
-  else if (button?.dataset.shelf) {
+  if (!button) return;
+  const reader = devicePref('reader') || '';
+  const data = button.dataset;
+  if (data.copy) detail(data.copy);
+  else if (data.shelf) {
     // A shelf narrows the books, whichever collection was open last.
     navigate('catalog');
     if (selectedSet !== 'books') chooseCollection('books');
-    openShelf(button.dataset.shelf);
+    openShelf(data.shelf);
+  } else if (data.another) {
+    pickSkip.count++;
+    drawToday();
+  } else if (data.start || data.begin) {
+    // With no reader chosen for this device, the copy's own page asks who is reading.
+    const id = data.start || data.begin;
+    if (!reader) detail(id);
+    else if (setReaderStatus(id, reader, 'Reading')) render();
+  } else if (data.finish) {
+    if (setReaderStatus(data.finish, data.reader, 'Finished')) render();
+  } else if (data.return) {
+    if (saveLoans([data.return], null)) render();
+  } else if (data.wish) {
+    if (wishForVolume(data.wish, data.volume)) render();
+  } else if (data.series) {
+    navigate('reading');
+    $('#series-name').value = data.series;
+    drawSeries();
+    $('#series-name').scrollIntoView({ block: 'center' });
   }
+};
+
+// ---- The search box ----------------------------------------------------------------------
+/** Opens the collection narrowed to a search: every collection, when it finds other items too. */
+function searchEverything(text) {
+  const typed = text.trim();
+  if (!typed) return;
+  const elsewhere = homeMatches(lendable(), typed, Infinity).some((r) => r.collectionId);
+  navigate('catalog');
+  if (selectedSet !== 'books') chooseCollection('books');
+  $('#search-scope').value = elsewhere ? 'all' : 'one';
+  applyQuery({ search: typed, sort: $('#sort').value });
+}
+function drawHomeMatches() {
+  const text = $('#home-query').value,
+    all = homeMatches(lendable(), text, Infinity),
+    box = $('#home-results');
+  box.hidden = text.trim().length < 2;
+  if (box.hidden) return;
+  box.innerHTML =
+    all
+      .slice(0, 6)
+      .map(
+        (r) =>
+          '<li><button type="button" data-copy="' +
+          esc(r.id) +
+          '"><strong>' +
+          esc(r.data.Title || 'Untitled') +
+          '</strong><small>' +
+          esc(
+            [
+              r.collectionId ? catalogSchema(r.collectionId)?.name : r.data.Author,
+              r.loan ? 'Out on loan' : homeShelf(r),
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          ) +
+          '</small></button></li>',
+      )
+      .join('') +
+    (all.length > 6
+      ? '<li><button type="button" data-all>See all ' + all.length + ' matches</button></li>'
+      : all.length
+        ? ''
+        : '<li class="home-none">Nothing you own matches that.</li>');
+}
+$('#home-query').oninput = drawHomeMatches;
+$('#home-search').onsubmit = (e) => {
+  e.preventDefault();
+  searchEverything($('#home-query').value);
+};
+$('#home-results').onclick = (e) => {
+  const button = e.target.closest('button');
+  if (button?.dataset.copy) detail(button.dataset.copy);
+  else if (button?.hasAttribute('data-all')) searchEverything($('#home-query').value);
+};
+
+// ---- Who this device belongs to (the Profile page) ---------------------------------------------
+$('#whoami-form').onsubmit = (e) => {
+  e.preventDefault();
+  const name = $('#whoami').value.trim();
+  if (!chooseReader(name)) return;
+  $('#whoami').value = name;
+  drawSettingsHints();
+  toast(
+    name
+      ? 'The home screen is now ' + name + '’s on this device.'
+      : 'The home screen is about the whole family again.',
+  );
 };
