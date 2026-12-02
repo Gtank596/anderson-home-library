@@ -177,6 +177,8 @@ function commit(next, undoLabel) {
     localStorage.setItem(KEY, saved);
     undoChange = undoLabel ? { before: state, saved } : null;
     state = next;
+    // Lets the sync code show that there is something new to share (family-sync.js).
+    if (typeof syncStateChanged === 'function') syncStateChanged();
     $('#undo-change').hidden = !undoChange;
     if (undoLabel) $('#undo-last').textContent = 'Undo ' + undoLabel;
     return true;

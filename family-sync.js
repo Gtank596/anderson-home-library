@@ -19,6 +19,53 @@
     };
   }
   const empty = () => snapshot([], []);
+
+  // ---- The status shown on every page ------------------------------------
+  let lastError = '',
+    followUp = 0;
+  /** How many things this device holds that the shared file, as last seen, does not. */
+  function waitingChanges() {
+    const mine = snapshot(state.records, state.history, state.wishes, state.collections);
+    const base = state.syncBase || empty();
+    const byId = (list) => new Map((list || []).map((r) => [r.id, r]));
+    const a = byId(mine.records),
+      b = byId(base.records);
+    let count = 0;
+    for (const id of new Set([...a.keys(), ...b.keys()])) if (!same(a.get(id), b.get(id))) count++;
+    if (!same(mine.wishes, base.wishes)) count++;
+    if (!same(mine.collections, base.collections)) count++;
+    // A shelf check or an activity adds to the history without changing a copy.
+    if (!count && mine.history.length !== base.history.length) count = 1;
+    return count;
+  }
+  function updateSyncChip() {
+    const chip = $('#sync-chip');
+    if (storageError) return;
+    const waiting = waitingChanges();
+    const changes = waiting + (waiting === 1 ? ' change' : ' changes') + ' waiting';
+    const [stateName, text] = !session
+      ? ['offline', waiting ? 'Offline · ' + changes : 'Offline']
+      : busy
+        ? ['syncing', 'Syncing…']
+        : lastError
+          ? ['problem', 'Sync problem']
+          : waiting
+            ? ['waiting', changes]
+            : ['synced', 'Synced'];
+    chip.hidden = false;
+    chip.dataset.state = stateName;
+    chip.textContent = text;
+    chip.title = lastError || 'Open Backups & sharing';
+  }
+  // Called by commit() in app.js whenever something is saved on this device.
+  globalThis.syncStateChanged = () => {
+    updateSyncChip();
+    // Share an edit a few seconds after it is made, without waiting for the next check.
+    if (session && !busy) {
+      clearTimeout(followUp);
+      followUp = setTimeout(() => sync(), 3000);
+    }
+  };
   function unpack(snapshot) {
     if (snapshot.catalogRevision !== HANDOFF.revision)
       throw Error('The shared file was made with a different catalog than the one on this device.');
@@ -133,6 +180,7 @@
   async function sync(manual = false) {
     if (!session || busy || storageError || document.querySelector('dialog[open]')) return;
     busy = true;
+    updateSyncChip();
     const s = session,
       path = '/contents/anderson-library-sync.json';
     try {
@@ -323,12 +371,14 @@
         if (!commit({ ...state, syncRepo: s.repo, syncBase: structuredClone(shared) }))
           throw Error('Shared changes saved. Local sync checkpoint could not be saved.');
       }
+      lastError = '';
       notice('Connected to ' + s.repo + ' · Last checked ' + new Date().toLocaleTimeString());
       renderPrivateFiles();
     } catch (error) {
       // fetch() throws a TypeError when the network cannot be reached at all.
       const unreachable = error instanceof TypeError;
-      notice(unreachable ? 'Could not reach GitHub. Check your connection.' : error.message);
+      lastError = unreachable ? 'Could not reach GitHub. Check your connection.' : error.message;
+      notice(lastError);
       if (appLocked) {
         // A sign-in that failed leaves nothing behind to retry with.
         if (session === s) session = null;
@@ -336,6 +386,7 @@
       }
     } finally {
       busy = false;
+      updateSyncChip();
     }
   }
   $('#sync-form').onsubmit = (e) => {
@@ -369,6 +420,7 @@
   $('#sync-off').onclick = () => {
     if (!busy) {
       session = null;
+      lastError = '';
       notice('');
       lockApp();
     }
@@ -377,4 +429,5 @@
     if (!document.hidden) sync();
   }, 30000);
   window.addEventListener('focus', () => sync());
+  updateSyncChip();
 })();

@@ -1261,3 +1261,39 @@ h1:focus {
 #sync-status:empty {
   display: none;
 }
+/* Sync status, at the right of the header on every page. */
+.sync-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  margin-left: auto;
+  padding: 0.25rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sync-chip::before {
+  content: '';
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.sync-chip[data-state='synced']::before {
+  background: #7fd1a0;
+}
+.sync-chip[data-state='waiting']::before,
+.sync-chip[data-state='syncing']::before {
+  background: #e8c27a;
+}
+.sync-chip[data-state='problem']::before {
+  background: #f09a9a;
+}
+.sync-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
