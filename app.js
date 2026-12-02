@@ -76,6 +76,9 @@ try {
   $('#storage-status').textContent =
     'Saved browser data could not be loaded. Available catalog shown; saving is disabled to protect your existing data. Export it or use another browser.';
 }
+// The library stays behind the sign-in screen until navigation.js unlocks it. If the
+// saved data could not be read, it opens at once so that what is left can be exported.
+let appLocked = !storageError;
 // Saved records can carry fields that only a loaded catalog would otherwise supply.
 for (const r of state.records)
   if (!r.collectionId)

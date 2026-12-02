@@ -74,7 +74,7 @@ function printShelfLabels(initial) {
   draw();
 }
 function shelfRoute() {
-  if (!location.hash.startsWith('#shelf=')) return;
+  if (appLocked || !location.hash.startsWith('#shelf=')) return;
   let place;
   try {
     place = decodeURIComponent(location.hash.slice(7));

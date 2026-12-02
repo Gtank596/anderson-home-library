@@ -263,6 +263,8 @@ const KEY = 'anderson-library-v1';
   assert.equal(run('JSON.stringify(original)'), JSON.stringify(sample().library.books));
   assert.equal(run("active().filter(r=>binding(r.data)==='Unknown').length"), 2);
   assert.equal(lib.el('#catalog-missing').hidden, true);
+  // The library starts locked, behind the sign-in screen.
+  assert.equal(run('appLocked'), true);
   assert.match(lib.el('#catalog-note').textContent, /^Original catalog: 11 physical copies/);
 
   // The full records and the list of changes are rebuilt from the originals and the overlay.
@@ -395,6 +397,10 @@ var filled=migrateHandoff(begun);`);
   assert.equal(arrived.run('storageError'), false);
   assert.equal(arrived.run('JSON.stringify(state)'), savedState);
   assert.deepEqual([...arrived.saved.keys()], [KEY]);
+  // Saved data that cannot be read opens the library at once, so what is left can be exported.
+  const damaged = withCatalog(new Map([[KEY, '{not json']]));
+  assert.equal(damaged.run('storageError'), true);
+  assert.equal(damaged.run('appLocked'), false);
   console.log('PASS: saved records stay usable before the catalog is loaded, and unchanged after.');
 
   // ---- CSV export ------------------------------------------------------------
@@ -563,6 +569,14 @@ var filled=migrateHandoff(begun);`);
   assert.equal(/<script(?![^>]*\bsrc=)/.test(html), false, 'inline scripts are not allowed');
   assert.equal(/\son\w+="/.test(html), false, 'inline event handlers are not allowed');
   assert.match(html, /http-equiv="Content-Security-Policy"/);
+  // Before any script runs, the page shows the sign-in screen and nothing of the library.
+  assert.match(html, /<section id="signin">/);
+  for (const id of ['home', 'catalog', 'bookstore', 'reading', 'loans', 'history', 'backup-page'])
+    assert.match(
+      html,
+      new RegExp('<section id="' + id + '"[^>]* hidden'),
+      id + ' must start hidden',
+    );
   // The sync form is marked as a sign-in form so a password manager can keep the token.
   assert.match(html, /id="sync-repo"[^>]*autocomplete="username"/);
   assert.match(html, /id="sync-token"[^>]*type="password"[^>]*autocomplete="current-password"/);

@@ -131,7 +131,21 @@
         <button type="button" id="undo-last"></button>
       </aside>
       <h1 id="screen-title" class="screen-title" hidden></h1>
-      <section id="home">
+      <!-- Shown until someone signs in. The form itself is in #sync-panel below. -->
+      <section id="signin">
+        <p>
+          This library is private. Sign in with the family&rsquo;s private repository and your own
+          token to open it.
+        </p>
+        <div id="offline-entry" hidden>
+          <p class="notice">
+            GitHub cannot be reached. This device has signed in before, so you can use the library
+            offline. Your edits stay on this device until the next sign-in.
+          </p>
+          <button id="use-offline" type="button">Use offline</button>
+        </div>
+      </section>
+      <section id="home" hidden>
         <div class="intro">
           <p class="eyebrow">YOUR SHELVES, AT YOUR FINGERTIPS</p>
           <h1>A home for every story.</h1>
@@ -480,19 +494,15 @@
           /></label>
           <button id="csv">Export current CSV</button>
         </div>
-        <h2>Shared updates</h2>
-        <p>
+      </section>
+      <section id="sync-panel" hidden>
+        <h2 id="sync-heading">Shared updates</h2>
+        <p id="sync-intro">
           Connect each device to the family&rsquo;s private GitHub repository. The first connection
           loads the catalog onto this device. After that, connecting shares this device&rsquo;s
           catalog changes, reader notes, borrower names, wish lists and change history.
         </p>
-        <p class="small">
-          Each person uses their own fine-grained token (it starts with
-          <code>github_pat_</code>), limited to that one repository, with Contents read and write
-          access and an expiry date. The app keeps the token in memory only and forgets it when the
-          page reloads. Your browser or password manager can remember it for you: the repository is
-          saved as the username and the token as the password.
-        </p>
+
         <form id="sync-form">
           <label
             >Private GitHub repository<input
@@ -510,16 +520,22 @@
               type="password"
               autocomplete="current-password"
               required /></label
-          ><button>Connect and sync</button>
+          ><button>Sign in and sync</button>
         </form>
-        <button id="sync-now">Sync now</button> <button id="sync-off">Disconnect</button>
-        <p id="sync-status" role="status">Disconnected. Edits are saved on this device.</p>
+        <button id="sync-now">Sync now</button> <button id="sync-off">Sign out</button>
+        <p id="sync-status" role="status">Not signed in.</p>
+        <p class="small">
+          Each person uses their own fine-grained token (it starts with
+          <code>github_pat_</code>), limited to that one repository, with Contents read and write
+          access and an expiry date. The app keeps the token in memory only and forgets it when the
+          page reloads. Your browser or password manager can remember it for you: the repository is
+          saved as the username and the token as the password.
+        </p>
       </section>
       <footer>
         <p id="catalog-note"></p>
         <p id="storage-status">
-          Personal edits are saved in this browser. Connect shared updates to sync with family
-          devices.
+          Personal edits are saved in this browser. Sign in to sync them with family devices.
         </p>
       </footer>
     </main>

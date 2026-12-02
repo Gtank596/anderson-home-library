@@ -4,13 +4,14 @@ A searchable catalog of a family's physical books, with shelf locations, lending
 
 It is a plain web page with no build step, no installation and no paid service.
 
-**This repository holds the app only.** The family's catalog is private. It lives in a separate private repository and is loaded onto each device when that device connects (see [Backups & sharing](#backups--sharing)). A visitor who is not connected sees an empty library.
+**This repository holds the app only.** The family's catalog is private. It lives in a separate private repository and is loaded onto each device when that device signs in (see [Signing in](#signing-in)). A visitor who is not signed in sees only the sign-in screen.
 
 - **Use it:** https://gtank596.github.io/anderson-home-library/
-- **Run it from this folder:** open `index.html` in a modern browser, or run `python -m http.server 8765` and visit http://localhost:8765. It starts empty until you connect or restore a backup.
+- **Run it from this folder:** open `index.html` in a modern browser, or run `python -m http.server 8765` and visit http://localhost:8765. It opens on the sign-in screen.
 
 ## Contents
 
+- [Signing in](#signing-in)
 - [Finding your way around](#finding-your-way-around)
 - [The collection](#the-collection)
 - [Pretty Side](#pretty-side)
@@ -26,6 +27,24 @@ It is a plain web page with no build step, no installation and no paid service.
 - [Setting up the private repository](#setting-up-the-private-repository)
 - [How the catalog is kept](#how-the-catalog-is-kept)
 - [Working on the code](#working-on-the-code)
+
+## Signing in
+
+The library opens on a sign-in screen. Nothing else is shown until you sign in.
+
+1. Enter the family's private repository as `owner/repository`.
+2. Enter your own token (see [Backups & sharing](#backups--sharing) for how to make one).
+3. Choose **Sign in and sync**.
+
+The first sign-in on a device loads the catalog and reloads the page, so it asks for the token once more. Let your browser or password manager save it, and each later sign-in is one tap.
+
+Things to know:
+
+- **You sign in again each time the page reloads**, because the app never stores the token.
+- **Sign out** on Backups & sharing returns to the sign-in screen.
+- **Without a connection**, a device that has signed in before shows **Use offline**. Edits made offline stay on the device and sync at the next sign-in.
+- **A device stays with the repository it first signed in to.**
+- **This is a screen, not encryption.** What a device has saved stays in its browser storage, and offline entry needs no token. It keeps the library closed to visitors and to casual use of a family device; it does not protect a device someone else fully controls.
 
 ## Finding your way around
 
@@ -139,7 +158,7 @@ Edits, additions and archived copies are stored in this browser only. Back up re
 
 - **Download family backup** saves one JSON file with all records, archived copies, change history, the whole catalog, your collections, and the photos stored on this device. If photos cannot be read, it offers a catalog-only backup.
 - **A backup is not encrypted.** It holds the catalog, borrower names, notes and photos. Keep it somewhere private.
-- **Restore family backup** shows a preview of collection totals, changed records and photo replacements before anything is merged. On a device with no catalog, restoring also loads the catalog from the backup, so a new device can be set up without GitHub. Records are matched by copy ID only, never by title, and records missing from the backup are not removed. Older catalog-only backups still restore.
+- **Restore family backup** shows a preview of collection totals, changed records and photo replacements before anything is merged. On a device with no catalog, restoring also loads the catalog from the backup. Records are matched by copy ID only, never by title, and records missing from the backup are not removed. Older catalog-only backups still restore.
 - **Export current CSV** saves every record with its copy ID, archived flag and collection. Historical-only records are included and flagged.
 - Photos live in the device's own storage. To move them, download a backup on the device that has them.
 - If saved browser data cannot be read, the app shows the catalog without your edits and refuses to save, so the damaged data is not overwritten.
@@ -148,12 +167,12 @@ Edits, additions and archived copies are stored in this browser only. Back up re
 
 1. Set up the family's private repository once (see [Setting up the private repository](#setting-up-the-private-repository)) and invite the family members who will contribute.
 2. Each person creates their own fine-grained token (it starts with `github_pat_`), limited to that one repository, with Contents read and write permission and an expiry date. Other kinds of token are refused.
-3. On each device, open Backups & sharing and connect with the same `owner/repository` and that person's own token.
-4. The first connection loads the catalog onto the device and reloads the page. Enter the token once more to start syncing.
+3. On each device, sign in with the same `owner/repository` and that person's own token.
+4. The first sign-in loads the catalog onto the device and reloads the page. Enter the token once more to open the library and start syncing.
 
 How it behaves:
 
-- The token is kept in the tab's memory only, until you disconnect or reload. Let your browser or password manager save it, and filling it back in is one tap.
+- The token is kept in the tab's memory only, until you sign out or reload. Let your browser or password manager save it, and filling it back in is one tap.
 - Each connected, visible tab checks every 30 seconds. **Sync now** checks immediately.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
 - Edits made offline stay in the browser and sync when you reconnect.
@@ -161,11 +180,11 @@ How it behaves:
 - GitHub's file size limit bounds how much history can be shared. Keep downloading backups as usual.
 - Use the same version of the app on every device before syncing.
 
-Without connecting, the app still works as an empty library on that device.
+Signing in is what connects a device, so every open library is syncing unless it was opened offline.
 
 ## Using it without a connection
 
-Open the hosted app online once on each device and load the catalog. When Bookstore mode says **Ready for offline browsing**, the library, wish list and ISBN matching against your own shelves work without a connection.
+Sign in online once on each device. When Bookstore mode says **Ready for offline browsing**, that device can open the library without a connection: the sign-in screen shows **Use offline**, and the library, wish list and ISBN matching against your own shelves all work.
 
 While there is a connection, the app always loads its latest version and refreshes the saved copy. The saved copy is used when the connection fails or is too slow to answer. The app and its styles are saved this way. The catalog is kept separately in the device's storage.
 
@@ -174,7 +193,7 @@ While there is a connection, the app always loads its latest version and refresh
 - **Nothing**, for browsing, searching, editing, lending and backups. There are no trackers and no external images.
 - **Open Library** receives an ISBN when the app needs a title for one you scanned or typed.
 - **UPCitemdb** receives a product barcode when you scan or look one up in a non-book collection.
-- **GitHub** receives your shared file, only if you connect Shared updates, and only in the private repository you chose. The catalog is read from that same repository.
+- **GitHub** receives your shared file when you sign in, and only in the private repository you chose. The catalog is read from that same repository.
 
 The published site holds the app only. The catalog, the original files and everything the family records stay on the family's devices and in the private repository.
 
@@ -183,6 +202,7 @@ The published site holds the app only. The catalog, the original files and every
 What the app does:
 
 - **The catalog is not published.** It is loaded from the private repository, or from a backup, and kept on the device.
+- **The library opens only after a sign-in.** GitHub has to accept the token for the device's own private repository. See [Signing in](#signing-in) for what this does and does not protect.
 - **Only this site's own scripts and styles can run.** A Content-Security-Policy in `index.html` also limits the page to contacting GitHub, Open Library and UPCitemdb.
 - **Everything recorded is shown as text.** Titles, names and notes are never treated as page code, whether they come from a backup, a shared file or a lookup.
 - **The token is kept in memory only.** The app never writes it to storage, and forgets it when the page reloads. Only fine-grained tokens are accepted.
@@ -211,7 +231,7 @@ The private repository holds two files the app uses:
 2. Add `anderson-library-catalog.json` at the top level. The original files and the tools that build the catalog can live there too.
 3. Invite the family members who will contribute.
 
-A library can also be started without a catalog file: connect to a private repository that has none, and add copies by hand.
+A library can also be started without a catalog file: sign in to a private repository that has none, and add copies by hand.
 
 The catalog file has this shape:
 

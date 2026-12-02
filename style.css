@@ -262,10 +262,13 @@ footer {
   font-size: 0.875rem;
 }
 #backup-page button,
+#sync-panel button,
+#signin button,
 .import-button {
   margin: 0.5rem 0.5rem 0.5rem 0;
 }
 #backup-page button:not([data-icon-button]),
+#sync-panel button,
 .import-button {
   display: inline-block;
 }
@@ -1054,8 +1057,13 @@ h1:focus {
   outline: none;
 }
 #home,
+#signin,
+#sync-panel,
 #backup-page {
   max-width: 760px;
+}
+#sync-panel {
+  padding-bottom: 2rem;
 }
 #home {
   padding-bottom: 3rem;

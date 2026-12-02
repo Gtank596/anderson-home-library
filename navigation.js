@@ -2,6 +2,9 @@
 // Each page has its own address: #/ is the home screen, #/store is Bookstore
 // mode, and so on. The home screen links to every page and every page links
 // back. Addresses from before the home screen existed (#store) still work.
+//
+// Until someone signs in (see family-sync.js), every address shows the sign-in
+// screen instead. Signing in then opens the page that was asked for.
 const siteTitle = document.title;
 // Page name -> the title shown at the top of that page. Home has its own heading.
 const screens = {
@@ -14,6 +17,8 @@ const screens = {
   history: 'Corrections & archives',
   backup: 'Backups & sharing',
 };
+// The page to open once the library is unlocked.
+let wantedScreen = 'home';
 function screenFor(hash) {
   // A printed shelf label (#shelf=P01) opens its shelf check over the collection.
   if (hash.startsWith('#shelf=')) return 'catalog';
@@ -21,15 +26,20 @@ function screenFor(hash) {
   return Object.hasOwn(screens, name) ? name : 'home';
 }
 function selectView(name) {
-  view = Object.hasOwn(screens, name) ? name : 'home';
+  const asked = Object.hasOwn(screens, name) ? name : 'home';
+  if (appLocked) wantedScreen = asked;
+  view = appLocked ? 'signin' : asked;
   page = 0;
-  const home = view === 'home';
+  const home = view === 'home',
+    signin = view === 'signin';
   const browsing = view === 'catalog' || view === 'pretty';
-  $('#brand').hidden = !home;
-  $('#back-home').hidden = home;
+  const title = signin ? 'Sign in' : screens[view];
+  $('#brand').hidden = !home && !signin;
+  $('#back-home').hidden = home || signin;
   $('#screen-title').hidden = home;
-  $('#screen-title').textContent = screens[view];
-  document.title = home ? siteTitle : screens[view] + ' · ' + siteTitle;
+  $('#screen-title').textContent = title;
+  document.title = home ? siteTitle : title + ' · ' + siteTitle;
+  $('#signin').hidden = !signin;
   $('#home').hidden = !home;
   $('.tools').hidden = !browsing;
   $('#catalog').hidden = !browsing;
@@ -38,6 +48,12 @@ function selectView(name) {
   $('#loans').hidden = view !== 'loans';
   $('#history').hidden = view !== 'history';
   $('#backup-page').hidden = view !== 'backup';
+  // The sign-in form is the same one Backups & sharing uses to connect.
+  $('#sync-panel').hidden = !signin && view !== 'backup';
+  for (const id of ['sync-heading', 'sync-intro', 'sync-now', 'sync-off'])
+    document.getElementById(id).hidden = signin;
+  $('#catalog-note').hidden = signin;
+  if (signin) showOfflineEntry();
   if (view !== 'store') {
     stopBookCamera();
     cancelLookup();
@@ -76,6 +92,52 @@ function screenFromAddress() {
   }
   return name;
 }
+
+// ---- Signing in ----------------------------------------------------------
+// The library opens once a sign-in to the family's private repository has been
+// accepted. This is a screen, not encryption: what the device has saved stays in
+// the browser's storage.
+
+/** Opens the library, on the page that was asked for before signing in. */
+function unlockApp() {
+  if (!appLocked) return;
+  appLocked = false;
+  showScreen(wantedScreen);
+  // A shelf label's address waited behind the sign-in screen.
+  shelfRoute();
+}
+/** Closes the library again and returns to the sign-in screen. */
+function lockApp() {
+  if (appLocked) return;
+  appLocked = true;
+  document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
+  showScreen(view);
+}
+// A device that has signed in before may be used without a connection, so the
+// library still works in a shop. Edits wait on the device until the next sign-in.
+const knownDevice = () =>
+  !!state.syncRepo || (!!storedCatalog?.source && storedCatalog.source !== 'backup');
+let githubUnreachable = false;
+function showOfflineEntry() {
+  $('#offline-entry').hidden =
+    !appLocked || !knownDevice() || (navigator.onLine !== false && !githubUnreachable);
+}
+/** Called when a sign-in could not reach GitHub at all. */
+function offerOffline() {
+  githubUnreachable = true;
+  showOfflineEntry();
+}
+$('#use-offline').onclick = () => {
+  $('#sync-status').textContent =
+    'Offline. Edits are saved on this device. Sign in on Backups & sharing to sync them.';
+  unlockApp();
+};
+window.addEventListener('online', () => {
+  githubUnreachable = false;
+  showOfflineEntry();
+});
+window.addEventListener('offline', showOfflineEntry);
+
 $('#catalog-scan').onclick = () => {
   navigate('store');
   startBookCamera();

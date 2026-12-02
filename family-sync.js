@@ -140,6 +140,17 @@
       const meta = await check(await request(s, ''));
       if (!meta.private || !meta.permissions?.push)
         throw Error('Choose a private repository you can write to.');
+      // This device belongs to the repository it synced with, or loaded its catalog from.
+      const paired =
+        (state.syncBase && state.syncRepo) ||
+        (storedCatalog?.source !== 'backup' && storedCatalog?.source) ||
+        '';
+      if (paired && paired !== s.repo)
+        throw Error(
+          'This browser is paired with ' +
+            paired +
+            '. Use that repository or another browser profile.',
+        );
       // The catalog is kept in the same private repository. Load it when this device
       // has none, or holds a different copy, then start again with it in place.
       const listing = await check(await request(s, '/contents/'));
@@ -182,6 +193,10 @@
         location.reload();
         return;
       }
+      // GitHub accepted the token for this device's repository, and the device holds that
+      // repository's catalog: open the library. Anything that goes wrong with the sync after
+      // this is reported, but does not lock it again.
+      unlockApp();
       if (!entry && !HANDOFF.revision && state.catalogRevision)
         throw Error(
           'This repository has no catalog file (' + catalogFile + ') yet. Add it before syncing.',
@@ -198,12 +213,6 @@
           )
         : empty();
       if (document.querySelector('dialog[open]') || session !== s) return;
-      if (state.syncBase && state.syncRepo !== s.repo)
-        throw Error(
-          'This browser is paired with ' +
-            state.syncRepo +
-            '. Use that repository or another browser profile.',
-        );
       if (!info && state.syncBase)
         throw Error(
           'The shared file is missing. Restore it in the private repository before syncing.',
@@ -317,7 +326,14 @@
       notice('Connected to ' + s.repo + ' · Last checked ' + new Date().toLocaleTimeString());
       renderPrivateFiles();
     } catch (error) {
-      notice(error.message);
+      // fetch() throws a TypeError when the network cannot be reached at all.
+      const unreachable = error instanceof TypeError;
+      notice(unreachable ? 'Could not reach GitHub. Check your connection.' : error.message);
+      if (appLocked) {
+        // A sign-in that failed leaves nothing behind to retry with.
+        if (session === s) session = null;
+        if (unreachable) offerOffline();
+      }
     } finally {
       busy = false;
     }
@@ -349,12 +365,12 @@
       notice('Catalog loaded from ' + loadedFrom + '. Enter your token again to start syncing.');
     }
   } catch {}
-  $('#sync-now').onclick = () =>
-    session ? sync(true) : notice('Connect with a token for this session first.');
+  $('#sync-now').onclick = () => (session ? sync(true) : notice('Sign in with your token first.'));
   $('#sync-off').onclick = () => {
     if (!busy) {
       session = null;
-      notice('Disconnected. Edits are saved on this device.');
+      notice('Signed out. Edits are saved on this device.');
+      lockApp();
     }
   };
   setInterval(() => {
