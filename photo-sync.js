@@ -71,14 +71,7 @@ function photosChanged(key) {
   else photoShas.clear();
   if (typeof syncStateChanged === 'function') syncStateChanged();
 }
-function storePhoto(db, key, blob) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('photos', 'readwrite');
-    tx.objectStore('photos').put(blob, key);
-    tx.oncomplete = resolve;
-    tx.onabort = tx.onerror = () => reject(tx.error);
-  });
-}
+const storePhoto = (db, key, blob) => storePhotos(db, [[key, blob]]);
 /**
  * Brings this device's photos and the repository's `photos` folder into step.
  * `api` reaches the repository ({ repo, get(path), put(path, body) }); `listing` is the

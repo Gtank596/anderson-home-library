@@ -61,8 +61,27 @@ let state = {
   ...(catalogSha ? { catalogSha } : {}),
 };
 let storageError = false;
+// What was last handed to the vault, to tell whether an undo still applies.
+let lastSaved = null;
+/** Saves the library on this device, sealed. The save follows a moment behind the edit. */
+function persist(text) {
+  lastSaved = text;
+  deviceVault.saveState(text).catch(() => {
+    $('#storage-status').textContent =
+      'Changes could not be saved on this device. Download a backup now, then reload the page.';
+    if (!persist.warned) alert($('#storage-status').textContent);
+    persist.warned = true;
+  });
+}
+// Small settings kept on this device only: the last collection, the last reader, ISBNs to look up.
+const devicePref = (name) => deviceVault.prefs[name];
+function setDevicePref(name, value) {
+  deviceVault.prefs[name] = value;
+  deviceVault.savePrefs().catch(() => {});
+}
 try {
-  const raw = localStorage.getItem(KEY);
+  const raw = deviceVault.stateText;
+  lastSaved = raw;
   if (raw) {
     const parsed = JSON.parse(raw);
     validateBackup(parsed);
@@ -74,7 +93,7 @@ try {
     const newContents =
       !newDate && !!catalogSha && !!parsed.catalogSha && parsed.catalogSha !== catalogSha;
     if (HANDOFF.revision && (newDate || newContents)) {
-      localStorage.setItem(KEY + '-before-' + HANDOFF.revision, raw);
+      deviceVault.keepBefore(HANDOFF.revision, raw).catch(() => {});
       // The catalog these copies were based on, if this device kept it. It tells the
       // reader's own edits apart from values the older catalog supplied.
       const earlier = deviceCatalog?.previous;
@@ -86,12 +105,12 @@ try {
       const upgraded = migrateHandoff(parsed, based ? earlier.records : null, true);
       if (catalogSha) upgraded.catalogSha = catalogSha;
       else delete upgraded.catalogSha;
-      localStorage.setItem(KEY, JSON.stringify(upgraded));
+      persist(JSON.stringify(upgraded));
       state = upgraded;
     } else if (HANDOFF.revision && catalogSha && parsed.catalogSha !== catalogSha) {
       // The first time this device learns its catalog's fingerprint: note it.
       state = { ...parsed, catalogSha };
-      localStorage.setItem(KEY, JSON.stringify(state));
+      persist(JSON.stringify(state));
     }
   }
 } catch (e) {
@@ -99,9 +118,11 @@ try {
   $('#storage-status').textContent =
     'Saved browser data could not be loaded. Available catalog shown; saving is disabled to protect your existing data. Export it or use another browser.';
 }
-// The library stays behind the sign-in screen until navigation.js unlocks it. If the
-// saved data could not be read, it opens at once so that what is left can be exported.
-let appLocked = !storageError;
+// A sealed device is opened by signing in before the app starts (boot.js), so the
+// library is already open here. A device not yet sealed stays behind the sign-in screen
+// until GitHub accepts the password. If the saved data could not be read, the library
+// opens at once so that what is left can be exported.
+let appLocked = !storageError && deviceVault.status !== 'open';
 // Saved records can carry fields that only a loaded catalog would otherwise supply.
 for (const r of state.records)
   if (!r.collectionId)
@@ -179,7 +200,7 @@ function validateBackup(x) {
 let undoChange = null;
 $('#undo-last').onclick = () => {
   if (!undoChange) return;
-  if (localStorage.getItem(KEY) !== undoChange.saved) {
+  if (lastSaved !== undoChange.saved) {
     undoChange = null;
     $('#undo-change').hidden = true;
     alert('The saved catalog has changed. Reload to see its latest version.');
@@ -198,9 +219,9 @@ function commit(next, undoLabel) {
   }
   try {
     const saved = JSON.stringify(next);
-    localStorage.setItem(KEY, saved);
     undoChange = undoLabel ? { before: state, saved } : null;
     state = next;
+    persist(saved);
     // Lets the sync code show that there is something new to share (family-sync.js).
     if (typeof syncStateChanged === 'function') syncStateChanged();
     $('#undo-change').hidden = !undoChange;

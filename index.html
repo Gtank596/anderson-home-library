@@ -53,6 +53,7 @@
     <link rel="preload" as="script" href="qr-label-code.js" />
     <link rel="preload" as="script" href="family-shelves.js" />
     <link rel="preload" as="script" href="navigation.js" />
+    <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
   </head>
   <body class="signing-in">
@@ -480,8 +481,8 @@
       <section id="backup-page" hidden>
         <h2>Backups</h2>
         <p>
-          Edits are saved in this browser only, so download a backup regularly. Restoring a backup
-          shows a preview before anything is merged.
+          Edits are saved in this browser only, encrypted, so download a backup regularly. Restoring
+          a backup shows a preview before anything is merged.
         </p>
         <p class="small">
           A backup holds the whole catalog, borrower names, notes and photos. You can protect it
@@ -540,24 +541,31 @@
               required
           /></label>
           <button id="sync-submit">Sign In</button>
-          <!-- Takes the place of Sign In when there is no connection (see navigation.js). -->
-          <button id="use-offline" type="button" hidden>Use offline</button>
         </form>
         <button id="sync-now" hidden>Sync now</button>
         <button id="sync-off" hidden>Sign out</button>
         <p id="sync-status" role="status"></p>
+        <!-- Shown only after a password fails to open a sealed device. -->
+        <div id="reset-device" hidden>
+          <p class="small">
+            Replaced or lost this device&rsquo;s password? Reset the device and sign in again; its
+            library is loaded again from the family&rsquo;s repository.
+          </p>
+          <button type="button" id="reset-device-button">Reset this device</button>
+        </div>
         <p id="sync-help" class="small" hidden>
           Each person uses their own fine-grained token (it starts with
           <code>github_pat_</code>), limited to that one repository, with Contents read and write
-          access and an expiry date. The app keeps the token in memory only and forgets it when the
-          page reloads. Your browser or password manager can remember it for you: the repository is
-          saved as the username and the token as the password.
+          access and an expiry date. The token also unlocks what this device has saved. The app
+          keeps it in memory only and forgets it when the page reloads. Your browser or password
+          manager can remember it for you: the repository is saved as the username and the token as
+          the password. To replace a token, enter the new one here while signed in.
         </p>
       </section>
       <footer hidden>
         <p id="catalog-note"></p>
         <p id="storage-status">
-          Personal edits are saved in this browser. Sign in to sync them with family devices.
+          Personal edits are saved in this browser, encrypted, and shared with family devices.
         </p>
       </footer>
     </main>

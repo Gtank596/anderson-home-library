@@ -316,13 +316,9 @@ $('#profile-form').onsubmit = (e) => {
     next.history.push({ action: 'create reader', reader: name, at: new Date().toISOString() });
     if (!commit(next)) return;
   }
-  try {
-    localStorage.setItem(KEY + '-selected-reader', name);
-  } catch {}
+  setDevicePref('reader', name);
   updateReadingMenus();
   drawProfile();
   drawPicks();
 };
-try {
-  $('#reader-name').value = localStorage.getItem(KEY + '-selected-reader') || '';
-} catch {}
+$('#reader-name').value = devicePref('reader') || '';

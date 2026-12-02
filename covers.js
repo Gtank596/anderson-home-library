@@ -16,12 +16,7 @@ function coversMissing(records) {
 async function savePhotoBlob(key, blob) {
   const db = await photoReady;
   if (!db) throw Error('Photo storage is unavailable.');
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction('photos', 'readwrite');
-    tx.objectStore('photos').put(blob, key);
-    tx.oncomplete = resolve;
-    tx.onabort = tx.onerror = () => reject(tx.error);
-  });
+  await storePhotos(db, [[key, blob]]);
   const old = photoUrls.get(key);
   photoUrls.set(key, URL.createObjectURL(blob));
   if (old) URL.revokeObjectURL(old);

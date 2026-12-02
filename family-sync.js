@@ -23,6 +23,7 @@
 
   // ---- The status shown on every page ------------------------------------
   let lastError = '',
+    unreachable = false,
     followUp = 0;
   /** How many things this device holds that the shared file, as last seen, does not. */
   function waitingChanges() {
@@ -44,15 +45,18 @@
     if (storageError) return;
     const waiting = waitingChanges();
     const changes = waiting + (waiting === 1 ? ' change' : ' changes') + ' waiting';
-    const [stateName, text] = !session
-      ? ['offline', waiting ? 'Offline · ' + changes : 'Offline']
-      : busy
-        ? ['syncing', 'Syncing…']
-        : lastError
-          ? ['problem', 'Sync problem']
-          : waiting
-            ? ['waiting', changes]
-            : ['synced', 'Synced'];
+    // The sign-in screen may say, before a reset, how much has not been shared.
+    deviceVault.noteHint({ pending: waiting });
+    const [stateName, text] =
+      !session || unreachable
+        ? ['offline', waiting ? 'Offline · ' + changes : 'Offline']
+        : busy
+          ? ['syncing', 'Syncing…']
+          : lastError
+            ? ['problem', 'Sync problem']
+            : waiting
+              ? ['waiting', changes]
+              : ['synced', 'Synced'];
     chip.hidden = false;
     chip.dataset.state = stateName;
     chip.textContent = text;
@@ -152,7 +156,10 @@
       throw Error(
         response.status === 409 || response.status === 422
           ? 'Another device may have saved first. Sync again to merge its changes.'
-          : 'GitHub returned ' +
+          : response.status === 401
+            ? 'GitHub did not accept this password. If the token expired, make a new one and sign in with it' +
+              (appLocked ? '.' : ' under Backups & sharing.')
+            : 'GitHub returned ' +
               response.status +
               '. Check your connection, repository and token permissions.',
       );
@@ -223,6 +230,15 @@
             paired +
             '. Use that repository or another browser profile.',
         );
+      // GitHub has accepted this password for this device's repository. A device not yet
+      // sealed is sealed under it now; a device opened with an older password is re-sealed
+      // under this one, so a renewed token carries everything over.
+      if (deviceVault.status !== 'open') {
+        notice('Protecting what this device saves…');
+        await deviceVault.adopt(s.token, JSON.stringify(state), s.repo);
+        await sealStoredPhotos();
+      } else if (!deviceVault.opensWith(s.token)) await deviceVault.rewrap(s.token);
+      deviceVault.noteHint({ repo: s.repo });
       // The catalog is kept in the same private repository. Load it when this device
       // has none, or holds a different copy, then start again with it in place.
       const listing = await check(await request(s, '/contents/'));
@@ -403,6 +419,7 @@
           throw Error('Shared changes saved. Local sync checkpoint could not be saved.');
       }
       lastError = '';
+      unreachable = false;
       // Photos are shared after the catalog. Trouble with them is reported, but the
       // catalog sync above has already succeeded.
       let photoNote = '';
@@ -435,14 +452,11 @@
       renderPrivateFiles();
     } catch (error) {
       // fetch() throws a TypeError when the network cannot be reached at all.
-      const unreachable = error instanceof TypeError;
+      unreachable = error instanceof TypeError;
       lastError = unreachable ? 'Could not reach GitHub. Check your connection.' : error.message;
       notice(lastError);
-      if (appLocked) {
-        // A sign-in that failed leaves nothing behind to retry with.
-        if (session === s) session = null;
-        if (unreachable) offerOffline();
-      }
+      // A sign-in that failed leaves nothing behind to retry with.
+      if (appLocked && session === s) session = null;
     } finally {
       busy = false;
       updateSyncChip();
@@ -465,16 +479,22 @@
     $('#sync-token').value = '';
     sync(true);
   };
-  $('#sync-repo').value = state.syncRepo || '';
-  // After the catalog has just been loaded, the page reloads: say so, and ask for the token again.
-  try {
-    const loadedFrom = sessionStorage.getItem(KEY + '-catalog-loaded');
-    if (loadedFrom) {
-      sessionStorage.removeItem(KEY + '-catalog-loaded');
-      $('#sync-repo').value = loadedFrom;
-      notice('Catalog loaded. Sign in once more to open the library.');
-    }
-  } catch {}
+  // The repository this device belongs to: the one it synced with, loaded its catalog
+  // from, or last signed in to.
+  const homeRepo =
+    state.syncRepo ||
+    (storedCatalog?.source !== 'backup' && storedCatalog?.source) ||
+    deviceVault.repo ||
+    '';
+  $('#sync-repo').value = homeRepo;
+  // A sealed device was opened with the password before the app started. The same
+  // password signs in to GitHub, so syncing starts without asking again. With no
+  // connection the library is simply open, and the sync catches up later.
+  const opened = deviceVault.takePassword();
+  if (opened && homeRepo) {
+    session = { repo: homeRepo, token: opened };
+    setTimeout(() => sync(), 0);
+  }
   $('#sync-now').onclick = () => (session ? sync(true) : notice('Sign in with your token first.'));
   $('#sync-off').onclick = () => {
     if (!busy) {

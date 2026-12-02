@@ -17,25 +17,60 @@ function photoDatabase() {
     open.onerror = () => reject(open.error);
   });
 }
+/** Every entry in the photo store exactly as stored: [key, value] pairs. */
+function storedPhotos(db) {
+  return new Promise((resolve, reject) => {
+    const entries = [],
+      tx = db.transaction('photos'),
+      request = tx.objectStore('photos').openCursor();
+    request.onsuccess = () => {
+      const c = request.result;
+      if (c) {
+        entries.push([c.key, c.value]);
+        c.continue();
+      }
+    };
+    tx.oncomplete = () => resolve(entries);
+    tx.onabort = tx.onerror = () => reject(tx.error);
+  });
+}
+/** Every photo on this device as a picture: [key, Blob] pairs. */
+async function readPhotos(db) {
+  const photos = [];
+  for (const [key, value] of await storedPhotos(db))
+    photos.push([key, await deviceVault.openPhoto(key, value)]);
+  return photos;
+}
+/**
+ * Puts pictures in the photo store, sealed. Sealing takes a moment and a storage
+ * transaction will not wait for it, so everything is sealed before the transaction opens.
+ */
+async function storePhotos(db, entries) {
+  const sealed = [];
+  for (const [key, blob] of entries) sealed.push([key, await deviceVault.sealPhoto(key, blob)]);
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('photos', 'readwrite'),
+      store = tx.objectStore('photos');
+    for (const [key, value] of sealed) store.put(value, key);
+    tx.oncomplete = resolve;
+    tx.onabort = tx.onerror = () => reject(tx.error || Error('Photos could not be saved.'));
+  });
+}
+/** Seals any photo still stored readable, from before this device was sealed. */
+async function sealStoredPhotos() {
+  const db = await photoReady;
+  if (!db || deviceVault.status !== 'open') return;
+  const plain = (await storedPhotos(db)).filter(([, value]) => value instanceof Blob);
+  if (plain.length) await storePhotos(db, plain);
+}
 const photoReady = photoDatabase()
   .then(async (db) => {
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction('photos'),
-        request = tx.objectStore('photos').openCursor();
-      request.onsuccess = () => {
-        const c = request.result;
-        if (c) {
-          photoUrls.set(c.key, URL.createObjectURL(c.value));
-          c.continue();
-        }
-      };
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
+    for (const [key, blob] of await readPhotos(db)) photoUrls.set(key, URL.createObjectURL(blob));
     if (photoUrls.size) render();
     return db;
   })
   .catch(() => null);
+photoReady.then(() => sealStoredPhotos()).catch(() => {});
 async function resizePhoto(file) {
   const img = new Image(),
     url = URL.createObjectURL(file);
@@ -98,12 +133,7 @@ function showCopyPhotos(id) {
       const db = await photoReady;
       if (!db) throw Error();
       const blob = await resizePhoto(file);
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction('photos', 'readwrite');
-        tx.objectStore('photos').put(blob, key);
-        tx.oncomplete = resolve;
-        tx.onabort = tx.onerror = () => reject(tx.error);
-      });
+      await storePhotos(db, [[key, blob]]);
       const old = photoUrls.get(key);
       photoUrls.set(key, URL.createObjectURL(blob));
       if (old) URL.revokeObjectURL(old);

@@ -2,22 +2,6 @@
 let restorePhotos = [],
   restoreCatalog = null,
   importing = false;
-function readPhotos(db) {
-  return new Promise((resolve, reject) => {
-    const photos = [],
-      tx = db.transaction('photos'),
-      request = tx.objectStore('photos').openCursor();
-    request.onsuccess = () => {
-      const c = request.result;
-      if (c) {
-        photos.push([c.key, c.value]);
-        c.continue();
-      }
-    };
-    tx.oncomplete = () => resolve(photos);
-    tx.onabort = tx.onerror = () => reject(tx.error);
-  });
-}
 function photoDataURL(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -216,41 +200,14 @@ $('#import').onchange = async (e) => {
     input.value = '';
   }
 };
-// A failed catalog save aborts all photo writes. An aborted photo transaction
-// after a catalog save restores the exact previous browser snapshot.
+// A backup's photos are stored first, sealed, and its copies after them. If the photos
+// cannot be stored, nothing of the backup is merged.
 async function commitArchive(next, photos) {
   if (!photos.length) return commit(next);
   const db = await photoReady;
   if (!db) throw Error('Photo storage is unavailable.');
-  const previous = state,
-    raw = localStorage.getItem(KEY);
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction('photos', 'readwrite'),
-      store = tx.objectStore('photos');
-    let saved = false;
-    tx.oncomplete = resolve;
-    tx.onabort = () => {
-      try {
-        if (saved) {
-          if (raw === null) localStorage.removeItem(KEY);
-          else localStorage.setItem(KEY, raw);
-          state = previous;
-        }
-      } catch (error) {
-        reject(error);
-        return;
-      }
-      reject(tx.error || Error('Photo and catalog restore did not complete.'));
-    };
-    for (const [i, [key, blob]] of photos.entries()) {
-      const req = store.put(blob, key);
-      if (i === photos.length - 1)
-        req.onsuccess = () => {
-          saved = commit(next);
-          if (!saved) tx.abort();
-        };
-    }
-  });
+  await storePhotos(db, photos);
+  if (!commit(next)) return false;
   for (const [key, blob] of photos) {
     const old = photoUrls.get(key);
     photoUrls.set(key, URL.createObjectURL(blob));

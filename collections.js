@@ -2,9 +2,7 @@
 let selectedSet = 'books',
   draftSet = null,
   originalSet = null;
-try {
-  selectedSet = localStorage.getItem(KEY + '-collection') || 'books';
-} catch {}
+selectedSet = devicePref('collection') || 'books';
 const collectionGlyph = (name) =>
   '<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-' +
   esc(name) +
@@ -19,9 +17,7 @@ const optionTag = (value, label, selected) =>
   '</option>';
 function chooseCollection(id) {
   selectedSet = id;
-  try {
-    localStorage.setItem(KEY + '-collection', id);
-  } catch {}
+  setDevicePref('collection', id);
   $('#collection-menu').open = false;
   $('#custom-search').value = '';
   render();
@@ -428,12 +424,7 @@ async function saveItemPhoto(file) {
   if (!db) throw Error('Photo storage is unavailable on this device.');
   const key = 'item-photo/' + crypto.randomUUID(),
     blob = await resizePhoto(file);
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction('photos', 'readwrite');
-    tx.objectStore('photos').put(blob, key);
-    tx.oncomplete = resolve;
-    tx.onabort = tx.onerror = () => reject(tx.error);
-  });
+  await storePhotos(db, [[key, blob]]);
   photoUrls.set(key, URL.createObjectURL(blob));
   if (typeof photosChanged === 'function') photosChanged(key);
   return key;

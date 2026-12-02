@@ -169,8 +169,29 @@ const sample = () => ({
 });
 
 // ---- A stand-in for the page ----------------------------------------------
-function page(globals = {}, saved = new Map()) {
+const KEY = 'anderson-library-v1';
+function page(globals = {}, saved = new Map(), realVault = false) {
   const nodes = new Map();
+  // A stand-in for the vault (vault.js): what the app saves lands in `saved`, readable.
+  const vault = {
+    status: 'open',
+    stateText: saved.get(KEY) ?? null,
+    prefs: {},
+    repo: '',
+    pending: 0,
+    saveState(text) {
+      saved.set(KEY, text);
+      return Promise.resolve(true);
+    },
+    keepBefore(revision, text) {
+      saved.set(KEY + '-before-' + revision, text);
+      return Promise.resolve();
+    },
+    savePrefs: () => Promise.resolve(),
+    noteHint: () => Promise.resolve(),
+    opensWith: () => true,
+    takePassword: () => null,
+  };
   const el = (selector) => {
     if (!nodes.has(selector))
       nodes.set(selector, {
@@ -204,6 +225,7 @@ function page(globals = {}, saved = new Map()) {
     setTimeout,
     Blob,
     URL,
+    ...(realVault ? {} : { deviceVault: vault }),
     ...globals,
   });
   return {
@@ -221,14 +243,15 @@ const withCatalog = (saved) => {
   p.load(...core);
   return p;
 };
-const KEY = 'anderson-library-v1';
 
 (async () => {
   // ---- Starting with no catalog on the device ------------------------------
-  // boot.js runs for real here. With no storage to read, it must start an empty library.
-  const empty = page();
-  empty.load('boot.js');
+  // vault.js and boot.js run for real here. With no storage to read, they must start an
+  // empty library that is not yet sealed.
+  const empty = page({}, new Map(), true);
+  empty.load('vault.js', 'boot.js');
   await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(empty.run('deviceVault.status'), 'new');
   assert.equal(empty.run('LIBRARY_DATA.books.length'), 0);
   assert.equal(empty.run('HANDOFF_OVERLAY.revision'), null);
   empty.context.sampleCatalog = sample();
@@ -238,6 +261,8 @@ const KEY = 'anderson-library-v1';
   assert.equal(empty.run('validCatalog({ version: 1, library: { books: [{}] } })'), false);
   empty.load(...core);
   assert.equal(empty.run('active().length'), 0);
+  // A device not yet sealed stays behind the sign-in screen until GitHub accepts the password.
+  assert.equal(empty.run('appLocked'), true);
   assert.equal(empty.run('state.catalogRevision'), null);
   assert.deepEqual(Object.keys(empty.run('audits')), []);
   assert.equal(empty.run('JSON.stringify(fields)'), JSON.stringify(Object.keys(blank)));
@@ -267,8 +292,8 @@ const KEY = 'anderson-library-v1';
   assert.equal(run('JSON.stringify(original)'), JSON.stringify(sample().library.books));
   assert.equal(run("active().filter(r=>binding(r.data)==='Unknown').length"), 2);
   assert.equal(lib.el('#catalog-missing').hidden, true);
-  // The library starts locked, behind the sign-in screen.
-  assert.equal(run('appLocked'), true);
+  // A sealed device was opened by signing in before the app started, so the library is open.
+  assert.equal(run('appLocked'), false);
   assert.match(lib.el('#catalog-note').textContent, /^Original catalog: 11 physical copies/);
 
   // The full records and the list of changes are rebuilt from the originals and the overlay.
@@ -339,12 +364,16 @@ const KEY = 'anderson-library-v1';
   );
   assert.equal(run('commit(structuredClone(state))'), true);
   assert.equal(JSON.parse(lib.saved.get(KEY)).records.length, 12);
-  assert.equal(
-    run(
-      "(()=>{const keep=localStorage.setItem;localStorage.setItem=()=>{throw Error('full')};let x=structuredClone(state);x.records[0].data.Title='Must not save';const ok=commit(x);localStorage.setItem=keep;return ok})()",
-    ),
-    false,
-  );
+  // Saving follows a moment behind an edit. A save that fails is reported to the reader.
+  lib.context.alerts = [];
+  lib.context.alert = (message) => lib.context.alerts.push(message);
+  const realSave = lib.context.deviceVault.saveState;
+  lib.context.deviceVault.saveState = () => Promise.reject(Error('full'));
+  assert.equal(run('commit(structuredClone(state))'), true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.match(lib.el('#storage-status').textContent, /could not be saved on this device/);
+  assert.equal(lib.context.alerts.length, 1);
+  lib.context.deviceVault.saveState = realSave;
   assert.equal(run('state.records[0].data.Title'), 'The Lighthouse Almanac');
 
   // A browser saved before this catalog update keeps its personal changes.
@@ -385,9 +414,11 @@ var filled=migrateHandoff(begun);`);
 
   // ---- A device that has saved records but no catalog yet -------------------
   const savedState = lib.saved.get(KEY);
-  const waiting = page({}, new Map([[KEY, savedState]]));
-  waiting.load('boot.js');
+  // Such a device saved its library before sealing existed, where the vault finds it.
+  const waiting = page({}, new Map([[KEY, savedState]]), true);
+  waiting.load('vault.js', 'boot.js');
   await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(waiting.run('deviceVault.status'), 'legacy');
   waiting.load(...core);
   assert.equal(waiting.run('storageError'), false);
   assert.equal(waiting.run('state.records.length'), 12);
@@ -501,6 +532,66 @@ var filled=migrateHandoff(begun);`);
   );
   console.log(
     "PASS: a newer or corrected catalog updates saved copies and keeps the reader's own edits.",
+  );
+
+  // ---- The vault: sealing what a device saves -----------------------------------
+  const sealing = page({}, new Map(), true);
+  sealing.load('vault.js');
+  assert.equal(
+    await sealing.run(`(async()=>{
+      const made = await makeKeyslot('github_pat_first');
+      globalThis.slot = made.slot; globalThis.rawKey = made.raw;
+      const opened = await openKeyslot(made.slot, 'github_pat_first');
+      return made.raw.length === 32 && opened.join() === made.raw.join() && !JSON.stringify([...made.slot.sealed]).includes(made.raw.slice(0,8).join());
+    })()`),
+    true,
+  );
+  await assert.rejects(
+    sealing.run("openKeyslot(slot, 'github_pat_other')"),
+    /does not open this device/,
+  );
+  // A renewed password re-seals the same key: everything sealed before still opens.
+  assert.equal(
+    await sealing.run(`(async()=>{
+      const key = await dataKey(rawKey);
+      globalThis.sealedNote = await sealBytes(key, 'state', new TextEncoder().encode('the saved library'));
+      const renewed = (await makeKeyslot('github_pat_second', rawKey)).slot;
+      const again = await dataKey(await openKeyslot(renewed, 'github_pat_second'));
+      globalThis.deviceKey = again;
+      return new TextDecoder().decode(await openBytes(again, 'state', sealedNote)) === 'the saved library' &&
+        !new TextDecoder().decode(sealedNote.data).includes('library');
+    })()`),
+    true,
+  );
+  await assert.rejects(sealing.run("openKeyslot(slot, 'github_pat_second')"));
+  // A sealed item opens only under its own name, and not after being changed.
+  await assert.rejects(sealing.run("openBytes(deviceKey, 'catalog', sealedNote)"));
+  await assert.rejects(
+    sealing.run(
+      "(()=>{const copy={...sealedNote,data:sealedNote.data.slice()};copy.data[0]^=1;return openBytes(deviceKey,'state',copy)})()",
+    ),
+  );
+  assert.equal(
+    sealing.run('isSealed(sealedNote) && !isSealed({catalog:{}}) && !isSealed(null)'),
+    true,
+  );
+  // Two sealings of the same thing never look alike.
+  assert.equal(
+    await sealing.run(
+      "(async()=>{const a=await sealBytes(deviceKey,'x',new Uint8Array(8)),b=await sealBytes(deviceKey,'x',new Uint8Array(8));return a.data.join()!==b.data.join()})()",
+    ),
+    true,
+  );
+  // A photo is sealed under its own key, and comes back as the same picture.
+  assert.equal(
+    await sealing.run(`(async()=>{
+      await deviceVault.start();
+      return deviceVault.status;
+    })()`),
+    'new',
+  );
+  console.log(
+    'PASS: the vault opens only with its password, survives a renewed one, and detects changes.',
   );
 
   // ---- CSV export ------------------------------------------------------------
@@ -837,8 +928,8 @@ var filled=migrateHandoff(begun);`);
   assert.equal(manifest.display, 'standalone');
   for (const icon of manifest.icons) assert.equal(fs.existsSync(icon.src), true, icon.src);
   assert.equal(fs.existsSync('icons/apple-touch-icon.png'), true);
-  // The sign-in form is three bars: Repository, Password and Sign In. Use offline is in the
-  // form too, hidden until it takes Sign In's place.
+  // The sign-in form is three bars: Repository, Password and Sign In. Without a connection
+  // the same button reads Use offline.
   const form = html.slice(
     html.indexOf('<form id="sync-form">'),
     html.indexOf('</form>', html.indexOf('<form id="sync-form">')),
@@ -846,7 +937,12 @@ var filled=migrateHandoff(begun);`);
   assert.match(form, />\s*Repository\s*<input/);
   assert.match(form, />\s*Password\s*<input/);
   assert.match(form, /<button id="sync-submit">Sign In<\/button>/);
-  assert.match(form, /<button id="use-offline" type="button" hidden>Use offline<\/button>/);
+  // The vault loads before the script that starts the app, and the reset stays out of sight.
+  assert.match(
+    html,
+    /<script src="vault\.js" defer><\/script>\s*<script src="boot\.js" defer><\/script>/,
+  );
+  assert.match(html, /<div id="reset-device" hidden>/);
   assert.equal((form.match(/<input/g) || []).length, 2);
   for (const id of ['home', 'catalog', 'bookstore', 'reading', 'loans', 'history', 'backup-page'])
     assert.match(

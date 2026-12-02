@@ -39,13 +39,17 @@ The library opens on a sign-in screen with three things on it: **Repository**, *
 
 The first sign-in on a device loads the catalog and reloads the page, so it asks you to sign in once more. Let your browser or password manager save the two fields, and each later sign-in is one tap.
 
+**Signing in is also what unlocks the device.** Everything a device saves (the catalog, your edits, the change history and the photos) is stored encrypted, and your token is the password that opens it. See [Security](#security) for how.
+
 Things to know:
 
-- **You sign in again each time the page reloads**, because the app never stores the token.
+- **You sign in again each time the page reloads**, because the app never stores the token, and without it nothing saved on the device can be read.
 - **Sign out** on Backups & sharing returns to the sign-in screen.
-- **Without a connection**, a device that has signed in before shows **Use offline** in place of Sign In. Edits made offline stay on the device and sync at the next sign-in. Reload the page once you are connected again to sign in.
+- **Without a connection**, a device that has signed in before shows **Use offline** in place of Sign In. It still needs your password, which opens the device without asking GitHub. Edits made offline stay on the device and sync by themselves once the connection is back.
+- **When you replace your token**, sign in with the old one as usual, then enter the new one in the form on Backups & sharing. The device is re-locked under the new token and nothing is lost. Do this before you overwrite the old token in your password manager.
+- **If the password no longer opens a device** (the old token is gone, say), the sign-in screen offers **Reset this device**. That removes what the device has saved and loads the library again from the family's repository at the next sign-in. Edits that had not been shared yet are lost, and the screen says how many there are before you confirm.
 - **A device stays with the repository it first signed in to.**
-- **This is a screen, not encryption.** What a device has saved stays in its browser storage, and offline entry needs no token. It keeps the library closed to visitors and to casual use of a family device; it does not protect a device someone else fully controls.
+- **What this does not protect.** While the library is open, anyone using that device can read it, so sign out or close the tab on a shared device. A password manager that fills the token for whoever holds the device opens the library for them too.
 
 ## Installing it as an app
 
@@ -171,7 +175,7 @@ This page keeps the catalog's paper trail.
 
 ## Backups & sharing
 
-Edits, additions and archived copies are stored in this browser only. Back up regularly. The catalog itself is also kept on the device once it has been loaded.
+Edits, additions and archived copies are stored in this browser only, encrypted (see [Security](#security)). Back up regularly. The catalog itself is also kept on the device once it has been loaded.
 
 **Backups**
 
@@ -187,26 +191,27 @@ Edits, additions and archived copies are stored in this browser only. Back up re
 1. Set up the family's private repository once (see [Setting up the private repository](#setting-up-the-private-repository)) and invite the family members who will contribute.
 2. Each person creates their own fine-grained token (it starts with `github_pat_`), limited to that one repository, with Contents read and write permission and an expiry date. Other kinds of token are refused.
 3. On each device, sign in with the same `owner/repository` and that person's own token.
-4. The first sign-in loads the catalog onto the device and reloads the page. Enter the token once more to open the library and start syncing.
+4. The first sign-in locks the device under that token, loads the catalog onto it and reloads the page. Enter the token once more to open the library and start syncing.
 
 How it behaves:
 
 - The token is kept in the tab's memory only, until you sign out or reload. Let your browser or password manager save it, and filling it back in is one tap.
+- A token that expired still opens the device, but GitHub refuses it and the status shows **Sync problem**. Make a new token and enter it in the form on this page.
 - Each connected, visible tab checks every 30 seconds. **Sync now** checks immediately.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
-- Edits made offline stay in the browser and sync when you reconnect.
+- Edits made offline stay on the device and sync when the connection is back.
 - The private file holds changed copies, reader notes, borrower names, wish lists, collections and change history.
 - **Photos are shared too.** Each photo is a file in the private repository's `photos` folder. A photo added on one device, including a fetched cover, appears on the others after their next sync. When two devices replace the same picture, the shared one is kept on both. Up to twenty photos are sent or fetched per sync; the rest follow.
 - GitHub's file size limit bounds how much history can be shared. Keep downloading backups as usual.
 - Use the same version of the app on every device before syncing.
 
-Signing in is what connects a device, so every open library is syncing unless it was opened offline.
+Signing in is what connects a device, so every open library is syncing unless it has no connection.
 
 ## Using it without a connection
 
-Sign in online once on each device. When Bookstore mode says **Ready for offline browsing**, that device can open the library without a connection: **Use offline** takes the place of Sign In, and the library, wish list and ISBN matching against your own shelves all work.
+Sign in online once on each device. When Bookstore mode says **Ready for offline browsing**, that device can open the library without a connection: **Use offline** takes the place of Sign In and opens the device with your password alone. The library, wish list and ISBN matching against your own shelves all work.
 
-While there is a connection, the app always loads its latest version and refreshes the saved copy. The saved copy is used when the connection fails or is too slow to answer. The app and its styles are saved this way. The catalog is kept separately in the device's storage.
+While there is a connection, the app always loads its latest version and refreshes the saved copy. The saved copy is used when the connection fails or is too slow to answer. The app and its styles are saved this way. The catalog is kept separately in the device's storage, encrypted.
 
 ## What leaves your device
 
@@ -222,7 +227,9 @@ The published site holds the app only. The catalog, the original files and every
 What the app does:
 
 - **The catalog is not published.** It is loaded from the private repository, or from a backup, and kept on the device.
-- **The library opens only after a sign-in.** GitHub has to accept the token for the device's own private repository. See [Signing in](#signing-in) for what this does and does not protect.
+- **What a device saves is encrypted.** The catalog, your edits, the change history, small settings and every photo are stored sealed with AES-256-GCM under a key made on that device. The key itself is stored locked under your token (PBKDF2, 600,000 rounds), so the saved library cannot be read, by another site at the same address or by someone copying the browser's files, without the token. Each sealed item is tied to its own name and fails to open if it was altered or swapped.
+- **The library opens only after a sign-in.** The first time, GitHub has to accept the token for the device's own private repository, and the device is locked under it. After that the token opens the device, with or without a connection. See [Signing in](#signing-in) for what this does and does not protect.
+- **Three things are stored readable:** the locked key, the repository's name (to fill in the sign-in form) and a count of edits not yet shared (to warn before a reset).
 - **Only this site's own scripts and styles can run.** A Content-Security-Policy in `index.html` also limits the page to contacting GitHub, Open Library (and the Internet Archive, for covers) and UPCitemdb.
 - **Everything recorded is shown as text.** Titles, names and notes are never treated as page code, whether they come from a backup, a shared file or a lookup.
 - **The token is kept in memory only.** The app never writes it to storage, and forgets it when the page reloads. Only fine-grained tokens are accepted.
@@ -287,7 +294,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 
 ## Working on the code
 
-**Layout.** Every script is a plain file; there are no modules and no bundler. `index.html` lists the scripts, and `boot.js` loads the catalog saved on the device and then runs them in order. `app.js` holds the catalog and storage, `navigation.js` the pages, `family-sync.js` shared updates, and the other scripts one feature each. `qr-label-code.js` is third-party (see `QR-LICENSE.txt`).
+**Layout.** Every script is a plain file; there are no modules and no bundler. `index.html` lists the scripts. `vault.js` encrypts what the device saves; `boot.js` asks for the password when the device is locked, loads the catalog saved on it and then runs the other scripts in order. `app.js` holds the catalog and storage, `navigation.js` the pages, `family-sync.js` shared updates, and the other scripts one feature each. `qr-label-code.js` is third-party (see `QR-LICENSE.txt`).
 
 **No inline code.** The Content-Security-Policy blocks inline scripts, inline event handlers and inline styles. Put behaviour in a script file and appearance in a stylesheet.
 
@@ -297,7 +304,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, photo sharing and collections. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing and collections. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

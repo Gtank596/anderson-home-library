@@ -1,7 +1,6 @@
 'use strict';
-const pendingKey = KEY + '-pending-isbns';
 function pendingISBNs() {
-  const items = JSON.parse(localStorage.getItem(pendingKey) || '[]');
+  const items = devicePref('pendingIsbns') || [];
   if (!Array.isArray(items)) throw Error();
   return [...new Set(items.map(canonicalISBN).filter(Boolean))];
 }
@@ -31,7 +30,7 @@ function drawPendingISBNs() {
 }
 function savePendingISBN(isbn) {
   try {
-    localStorage.setItem(pendingKey, JSON.stringify([...new Set([...pendingISBNs(), isbn])]));
+    setDevicePref('pendingIsbns', [...new Set([...pendingISBNs(), isbn])]);
     drawPendingISBNs();
     $('#store-status').textContent = 'ISBN saved for lookup on this device.';
   } catch {
@@ -50,9 +49,9 @@ $('#saved-scans').onclick = (e) => {
     void checkScannedBook();
   } else if (button.dataset.forget) {
     try {
-      localStorage.setItem(
-        pendingKey,
-        JSON.stringify(pendingISBNs().filter((n) => n !== button.dataset.forget)),
+      setDevicePref(
+        'pendingIsbns',
+        pendingISBNs().filter((n) => n !== button.dataset.forget),
       );
       drawPendingISBNs();
     } catch {
@@ -61,9 +60,6 @@ $('#saved-scans').onclick = (e) => {
   }
 };
 drawPendingISBNs();
-window.addEventListener('storage', (e) => {
-  if (e.key === pendingKey) drawPendingISBNs();
-});
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker
     .register('./library-worker.js')

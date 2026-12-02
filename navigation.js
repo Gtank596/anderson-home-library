@@ -3,8 +3,8 @@
 // mode, and so on. The home screen links to every page and every page links
 // back. Addresses from before the home screen existed (#store) still work.
 //
-// Until someone signs in (see family-sync.js), every address shows the sign-in
-// screen instead. Signing in then opens the page that was asked for.
+// Until someone signs in, every address shows the sign-in screen instead. Signing in
+// then opens the page that was asked for.
 const siteTitle = document.title;
 // Page name -> the title shown at the top of that page. Home has its own heading.
 const screens = {
@@ -59,7 +59,6 @@ function selectView(name) {
   for (const id of ['sync-heading', 'sync-intro', 'sync-help', 'sync-now', 'sync-off'])
     document.getElementById(id).hidden = signin;
   $('footer').hidden = signin;
-  showOfflineEntry();
   if (view !== 'store') {
     stopBookCamera();
     cancelLookup();
@@ -100,9 +99,9 @@ function screenFromAddress() {
 }
 
 // ---- Signing in ----------------------------------------------------------
-// The library opens once a sign-in to the family's private repository has been
-// accepted. This is a screen, not encryption: what the device has saved stays in
-// the browser's storage.
+// A sealed device is opened by signing in before the app starts (boot.js), so the
+// library arrives here already open. A device not yet sealed shows the sign-in
+// screen until GitHub accepts the password, which is also when it is sealed.
 
 /** Opens the library, on the page that was asked for before signing in. */
 function unlockApp() {
@@ -112,39 +111,20 @@ function unlockApp() {
   // A shelf label's address waited behind the sign-in screen.
   shelfRoute();
 }
-/** Closes the library again and returns to the sign-in screen. */
+/**
+ * Closes the library again. A sealed device forgets its key by reloading the page,
+ * which returns to the sign-in screen with nothing readable left in memory.
+ */
 function lockApp() {
   if (appLocked) return;
+  if (deviceVault.status === 'open') {
+    location.reload();
+    return;
+  }
   appLocked = true;
   document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
   showScreen(view);
 }
-// A device that has signed in before may be used without a connection, so the
-// library still works in a shop. Edits wait on the device until the next sign-in.
-const knownDevice = () =>
-  !!state.syncRepo || (!!storedCatalog?.source && storedCatalog.source !== 'backup');
-let githubUnreachable = false;
-// When offline entry is on offer, Use offline takes the place of Sign In.
-function showOfflineEntry() {
-  const offline = appLocked && knownDevice() && (navigator.onLine === false || githubUnreachable);
-  $('#use-offline').hidden = !offline;
-  $('#sync-submit').hidden = offline;
-}
-/** Called when a sign-in could not reach GitHub at all. */
-function offerOffline() {
-  githubUnreachable = true;
-  showOfflineEntry();
-}
-$('#use-offline').onclick = () => {
-  $('#sync-status').textContent =
-    'Offline. Edits are saved on this device. Sign in on Backups & sharing to sync them.';
-  unlockApp();
-};
-window.addEventListener('online', () => {
-  githubUnreachable = false;
-  showOfflineEntry();
-});
-window.addEventListener('offline', showOfflineEntry);
 
 $('#catalog-scan').onclick = () => {
   navigate('store');
