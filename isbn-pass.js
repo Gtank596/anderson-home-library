@@ -321,6 +321,9 @@ function isbnShelf(shelf) {
       return;
     }
     attached++;
+    // Fetch its cover in the background; the pass does not wait for it.
+    if (typeof addCover === 'function' && navigator.onLine !== false)
+      addCover(queue[index]).catch(() => {});
     advance();
   };
   $('#isbn-rescan').onclick = () => {

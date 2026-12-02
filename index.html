@@ -3,10 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <!-- Only this site may supply scripts and styles, and the page may only contact the
-         three services it uses: GitHub (shared updates), Open Library and UPCitemdb (lookups). -->
+         services it uses: GitHub (shared updates), Open Library (lookups, and covers, which it
+         serves from archive.org) and UPCitemdb (lookups). -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://openlibrary.org https://api.upcitemdb.com; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://openlibrary.org https://covers.openlibrary.org https://archive.org https://*.archive.org https://api.upcitemdb.com; worker-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
@@ -46,6 +47,7 @@
     <link rel="preload" as="script" href="collection-csv.js" />
     <link rel="preload" as="script" href="stacks.js" />
     <link rel="preload" as="script" href="isbn-pass.js" />
+    <link rel="preload" as="script" href="covers.js" />
     <link rel="preload" as="script" href="qr-label-code.js" />
     <link rel="preload" as="script" href="family-shelves.js" />
     <link rel="preload" as="script" href="navigation.js" />
@@ -371,6 +373,9 @@
         <h2>Add ISBNs</h2>
         <p id="isbn-pass-count"></p>
         <button id="isbn-pass-start" type="button">Add ISBNs shelf by shelf</button>
+        <p id="covers-count"></p>
+        <button id="covers-start" type="button" hidden>Get missing covers</button>
+        <p id="covers-status" role="status"></p>
         <h2>Family wish list</h2>
         <button id="wish-add" aria-label="Add a wish" title="Add a wish" data-icon-button="caption">
           <svg class="ui-icon" aria-hidden="true" focusable="false">

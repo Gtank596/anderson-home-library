@@ -281,6 +281,7 @@ function render() {
   if (view === 'loans') drawLoans();
   if (view === 'store') drawWishes();
   if (view === 'store' && typeof drawIsbnHint === 'function') drawIsbnHint();
+  if (view === 'store' && typeof drawCoverHint === 'function') drawCoverHint();
   if (view === 'reading') {
     drawProfile();
     if (typeof activityMenus === 'function') {

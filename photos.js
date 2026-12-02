@@ -86,6 +86,7 @@ function showCopyPhotos(id) {
       .join('');
   }
   photoReady.then(gallery);
+  if (typeof offerCover === 'function') photoReady.then(() => offerCover(id, panel, gallery));
   form.onsubmit = async (e) => {
     e.preventDefault();
     const file = form.elements.image.files[0];
@@ -107,6 +108,7 @@ function showCopyPhotos(id) {
       photoUrls.set(key, URL.createObjectURL(blob));
       if (old) URL.revokeObjectURL(old);
       gallery();
+      if (typeof photosChanged === 'function') photosChanged();
       form.reset();
       status.textContent = 'Photo saved on this device.';
       render();

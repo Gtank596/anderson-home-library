@@ -494,8 +494,18 @@ var filled=migrateHandoff(begun);`);
     'source-row-4',
   );
   assert.equal(run("searchBookstore(active(),'080442957X','','').copies.length"), 1);
+  // Covers: which books could have one fetched, and where from.
+  lib.context.photoUrls = new Map([['source-row-12/Cover', 'blob:already']]);
+  lib.context.photoKey = (id, type) => id + '/' + type;
+  lib.load('covers.js');
+  assert.equal(
+    run("coverUrl('9780804429573')"),
+    'https://covers.openlibrary.org/b/isbn/9780804429573-L.jpg?default=false',
+  );
+  assert.equal(run('coversMissing(active()).map(r=>r.id).join()'), 'source-row-4');
+  assert.match(script('index.html'), /connect-src[^;]*https:\/\/covers\.openlibrary\.org/);
   console.log(
-    'PASS: ISBN validation and matching, the guided ISBN pass, edition fallback, personal reading lists.',
+    'PASS: ISBN validation and matching, the guided ISBN pass, covers, edition fallback, personal reading lists.',
   );
 
   // ---- Loans and wishes ------------------------------------------------------
