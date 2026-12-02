@@ -464,7 +464,39 @@ var filled=migrateHandoff(begun);`);
 })()`),
     true,
   );
-  console.log('PASS: ISBN validation and matching, edition fallback, personal reading lists.');
+  // The guided ISBN pass: which books still need one, shelf by shelf, and attaching it.
+  lib.load('isbn-pass.js');
+  const needing = run(
+    '[...shelvesNeedingIsbn(active())].map(([shelf,list])=>shelf+":"+list.length).join(",")',
+  );
+  assert.equal(needing, 'G01:1,G02:1,P02:2,Shelf unrecorded:6');
+  assert.equal(
+    run("shelvesNeedingIsbn(active()).get('P02').some(r=>r.id==='source-row-12')"),
+    false,
+  );
+  assert.equal(
+    run(`isbnPassOrder([
+      {id:'c',data:{'Shelf Sequence':null}},{id:'b',data:{'Shelf Sequence':2}},
+      {id:'d',data:{}},{id:'a',data:{'Shelf Sequence':1}},
+    ]).map(r=>r.id).join('')`),
+    'abcd',
+  );
+  assert.equal(run("attachIsbn('source-row-4','not an isbn')"), false);
+  assert.equal(run("attachIsbn('source-row-4','0-8044-2957-X')"), true);
+  assert.equal(run("state.records.find(r=>r.id==='source-row-4').data.ISBN"), '9780804429573');
+  assert.equal(
+    run("state.history.at(-1).action+':'+state.history.at(-1).before.ISBN"),
+    'edit:null',
+  );
+  assert.equal(run("shelvesNeedingIsbn(active()).has('G01')"), false);
+  assert.equal(
+    run("copiesWithIsbn('9780804429573','source-row-9').map(r=>r.id).join()"),
+    'source-row-4',
+  );
+  assert.equal(run("searchBookstore(active(),'080442957X','','').copies.length"), 1);
+  console.log(
+    'PASS: ISBN validation and matching, the guided ISBN pass, edition fallback, personal reading lists.',
+  );
 
   // ---- Loans and wishes ------------------------------------------------------
   const wished = {
