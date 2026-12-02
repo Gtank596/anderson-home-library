@@ -22,6 +22,10 @@ self.addEventListener('install', (event) =>
       const cache = await caches.open(cacheName);
       await cache.addAll(assets);
       await cache.put(home, response);
+      // Drop saved files the app no longer lists, such as the catalog that earlier
+      // releases shipped with the app.
+      const listed = new Set([home, ...assets.map((asset) => asset.url)]);
+      for (const saved of await cache.keys()) if (!listed.has(saved.url)) await cache.delete(saved);
       await self.skipWaiting();
     })(),
   ),
@@ -44,12 +48,16 @@ async function networkFirst(event, url) {
   // 'no-cache' asks the server whether its copy has changed, rather than trusting the browser's.
   const network = fetch(url, { cache: 'no-cache' }).then((response) => {
     if (response.ok) event.waitUntil(cache.put(url, response.clone()));
+    // The server says the file is gone: forget the saved copy rather than bring it back.
+    else if (response.status === 404) event.waitUntil(cache.delete(url));
     return response;
   });
   if (!saved) return network;
   event.waitUntil(network.catch(() => {}));
   return Promise.race([
-    network.then((response) => (response.ok ? response : saved)).catch(() => saved),
+    network
+      .then((response) => (response.ok || response.status === 404 ? response : saved))
+      .catch(() => saved),
     new Promise((resolve) => setTimeout(() => resolve(saved), networkWait)),
   ]);
 }
