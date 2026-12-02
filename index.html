@@ -41,7 +41,7 @@
     <link rel="preload" as="script" href="navigation.js" />
     <script src="boot.js" defer></script>
   </head>
-  <body>
+  <body class="signing-in">
     <svg class="icon-definitions" width="0" height="0" aria-hidden="true" focusable="false">
       <defs>
         <symbol id="icon-collection" viewBox="0 0 24 24">
@@ -130,21 +130,7 @@
       <aside hidden id="undo-change" aria-live="polite">
         <button type="button" id="undo-last"></button>
       </aside>
-      <h1 id="screen-title" class="screen-title" hidden></h1>
-      <!-- Shown until someone signs in. The form itself is in #sync-panel below. -->
-      <section id="signin">
-        <p>
-          This library is private. Sign in with the family&rsquo;s private repository and your own
-          token to open it.
-        </p>
-        <div id="offline-entry" hidden>
-          <p class="notice">
-            GitHub cannot be reached. This device has signed in before, so you can use the library
-            offline. Your edits stay on this device until the next sign-in.
-          </p>
-          <button id="use-offline" type="button">Use offline</button>
-        </div>
-      </section>
+      <h1 id="screen-title" class="screen-title visually-hidden">Sign in</h1>
       <section id="home" hidden>
         <div class="intro">
           <p class="eyebrow">YOUR SHELVES, AT YOUR FINGERTIPS</p>
@@ -495,36 +481,42 @@
           <button id="csv">Export current CSV</button>
         </div>
       </section>
-      <section id="sync-panel" hidden>
-        <h2 id="sync-heading">Shared updates</h2>
-        <p id="sync-intro">
+      <!-- The sign-in form. Until someone signs in it is all the page shows; afterwards it is
+           part of Backups & sharing, with the explanations around it. -->
+      <section id="sync-panel">
+        <h2 id="sync-heading" hidden>Shared updates</h2>
+        <p id="sync-intro" hidden>
           Connect each device to the family&rsquo;s private GitHub repository. The first connection
           loads the catalog onto this device. After that, connecting shares this device&rsquo;s
           catalog changes, reader notes, borrower names, wish lists and change history.
         </p>
-
         <form id="sync-form">
           <label
-            >Private GitHub repository<input
+            >Repository<input
               id="sync-repo"
               name="username"
               autocomplete="username"
               autocapitalize="none"
               spellcheck="false"
               placeholder="owner/repository"
-              required /></label
-          ><label
-            >Session token<input
+              required
+          /></label>
+          <label
+            >Password<input
               id="sync-token"
               name="password"
               type="password"
               autocomplete="current-password"
-              required /></label
-          ><button>Sign in and sync</button>
+              required
+          /></label>
+          <button id="sync-submit">Sign In</button>
+          <!-- Takes the place of Sign In when there is no connection (see navigation.js). -->
+          <button id="use-offline" type="button" hidden>Use offline</button>
         </form>
-        <button id="sync-now">Sync now</button> <button id="sync-off">Sign out</button>
-        <p id="sync-status" role="status">Not signed in.</p>
-        <p class="small">
+        <button id="sync-now" hidden>Sync now</button>
+        <button id="sync-off" hidden>Sign out</button>
+        <p id="sync-status" role="status"></p>
+        <p id="sync-help" class="small" hidden>
           Each person uses their own fine-grained token (it starts with
           <code>github_pat_</code>), limited to that one repository, with Contents read and write
           access and an expiry date. The app keeps the token in memory only and forgets it when the
@@ -532,7 +524,7 @@
           saved as the username and the token as the password.
         </p>
       </section>
-      <footer>
+      <footer hidden>
         <p id="catalog-note"></p>
         <p id="storage-status">
           Personal edits are saved in this browser. Sign in to sync them with family devices.

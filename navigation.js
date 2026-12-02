@@ -37,9 +37,11 @@ function selectView(name) {
   $('#brand').hidden = !home && !signin;
   $('#back-home').hidden = home || signin;
   $('#screen-title').hidden = home;
+  // On the sign-in screen the title is for screen readers only: the form says it all.
+  $('#screen-title').classList.toggle('visually-hidden', signin);
+  document.body.classList.toggle('signing-in', signin);
   $('#screen-title').textContent = title;
   document.title = home ? siteTitle : title + ' · ' + siteTitle;
-  $('#signin').hidden = !signin;
   $('#home').hidden = !home;
   $('.tools').hidden = !browsing;
   $('#catalog').hidden = !browsing;
@@ -50,10 +52,11 @@ function selectView(name) {
   $('#backup-page').hidden = view !== 'backup';
   // The sign-in form is the same one Backups & sharing uses to connect.
   $('#sync-panel').hidden = !signin && view !== 'backup';
-  for (const id of ['sync-heading', 'sync-intro', 'sync-now', 'sync-off'])
+  // Signing in shows the bare form; the explanations and the footer come with the library.
+  for (const id of ['sync-heading', 'sync-intro', 'sync-help', 'sync-now', 'sync-off'])
     document.getElementById(id).hidden = signin;
-  $('#catalog-note').hidden = signin;
-  if (signin) showOfflineEntry();
+  $('footer').hidden = signin;
+  showOfflineEntry();
   if (view !== 'store') {
     stopBookCamera();
     cancelLookup();
@@ -118,9 +121,11 @@ function lockApp() {
 const knownDevice = () =>
   !!state.syncRepo || (!!storedCatalog?.source && storedCatalog.source !== 'backup');
 let githubUnreachable = false;
+// When offline entry is on offer, Use offline takes the place of Sign In.
 function showOfflineEntry() {
-  $('#offline-entry').hidden =
-    !appLocked || !knownDevice() || (navigator.onLine !== false && !githubUnreachable);
+  const offline = appLocked && knownDevice() && (navigator.onLine === false || githubUnreachable);
+  $('#use-offline').hidden = !offline;
+  $('#sync-submit').hidden = offline;
 }
 /** Called when a sign-in could not reach GitHub at all. */
 function offerOffline() {

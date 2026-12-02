@@ -30,19 +30,19 @@ It is a plain web page with no build step, no installation and no paid service.
 
 ## Signing in
 
-The library opens on a sign-in screen. Nothing else is shown until you sign in.
+The library opens on a sign-in screen with three things on it: **Repository**, **Password** and **Sign In**. Nothing else is shown until you sign in.
 
-1. Enter the family's private repository as `owner/repository`.
-2. Enter your own token (see [Backups & sharing](#backups--sharing) for how to make one).
-3. Choose **Sign in and sync**.
+1. **Repository:** the family's private repository, as `owner/repository`.
+2. **Password:** your own token (see [Backups & sharing](#backups--sharing) for how to make one).
+3. Choose **Sign In**.
 
-The first sign-in on a device loads the catalog and reloads the page, so it asks for the token once more. Let your browser or password manager save it, and each later sign-in is one tap.
+The first sign-in on a device loads the catalog and reloads the page, so it asks you to sign in once more. Let your browser or password manager save the two fields, and each later sign-in is one tap.
 
 Things to know:
 
 - **You sign in again each time the page reloads**, because the app never stores the token.
 - **Sign out** on Backups & sharing returns to the sign-in screen.
-- **Without a connection**, a device that has signed in before shows **Use offline**. Edits made offline stay on the device and sync at the next sign-in.
+- **Without a connection**, a device that has signed in before shows **Use offline** in place of Sign In. Edits made offline stay on the device and sync at the next sign-in. Reload the page once you are connected again to sign in.
 - **A device stays with the repository it first signed in to.**
 - **This is a screen, not encryption.** What a device has saved stays in its browser storage, and offline entry needs no token. It keeps the library closed to visitors and to casual use of a family device; it does not protect a device someone else fully controls.
 
@@ -184,7 +184,7 @@ Signing in is what connects a device, so every open library is syncing unless it
 
 ## Using it without a connection
 
-Sign in online once on each device. When Bookstore mode says **Ready for offline browsing**, that device can open the library without a connection: the sign-in screen shows **Use offline**, and the library, wish list and ISBN matching against your own shelves all work.
+Sign in online once on each device. When Bookstore mode says **Ready for offline browsing**, that device can open the library without a connection: **Use offline** takes the place of Sign In, and the library, wish list and ISBN matching against your own shelves all work.
 
 While there is a connection, the app always loads its latest version and refreshes the saved copy. The saved copy is used when the connection fails or is too slow to answer. The app and its styles are saved this way. The catalog is kept separately in the device's storage.
 

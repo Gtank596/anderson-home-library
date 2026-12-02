@@ -570,7 +570,19 @@ var filled=migrateHandoff(begun);`);
   assert.equal(/\son\w+="/.test(html), false, 'inline event handlers are not allowed');
   assert.match(html, /http-equiv="Content-Security-Policy"/);
   // Before any script runs, the page shows the sign-in screen and nothing of the library.
-  assert.match(html, /<section id="signin">/);
+  assert.match(html, /<body class="signing-in">/);
+  assert.match(html, /<section id="sync-panel">/);
+  // The sign-in form is three bars: Repository, Password and Sign In. Use offline is in the
+  // form too, hidden until it takes Sign In's place.
+  const form = html.slice(
+    html.indexOf('<form id="sync-form">'),
+    html.indexOf('</form>', html.indexOf('<form id="sync-form">')),
+  );
+  assert.match(form, />\s*Repository\s*<input/);
+  assert.match(form, />\s*Password\s*<input/);
+  assert.match(form, /<button id="sync-submit">Sign In<\/button>/);
+  assert.match(form, /<button id="use-offline" type="button" hidden>Use offline<\/button>/);
+  assert.equal((form.match(/<input/g) || []).length, 2);
   for (const id of ['home', 'catalog', 'bookstore', 'reading', 'loans', 'history', 'backup-page'])
     assert.match(
       html,

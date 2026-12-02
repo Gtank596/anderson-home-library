@@ -362,14 +362,14 @@
     if (loadedFrom) {
       sessionStorage.removeItem(KEY + '-catalog-loaded');
       $('#sync-repo').value = loadedFrom;
-      notice('Catalog loaded from ' + loadedFrom + '. Enter your token again to start syncing.');
+      notice('Catalog loaded. Sign in once more to open the library.');
     }
   } catch {}
   $('#sync-now').onclick = () => (session ? sync(true) : notice('Sign in with your token first.'));
   $('#sync-off').onclick = () => {
     if (!busy) {
       session = null;
-      notice('Signed out. Edits are saved on this device.');
+      notice('');
       lockApp();
     }
   };
