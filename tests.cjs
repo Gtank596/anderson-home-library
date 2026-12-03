@@ -1555,7 +1555,7 @@ var filled=migrateHandoff(begun);`);
   // A tile keeps its colour wherever the copy is shown.
   assert.equal(now('coverTile(puzzle) === coverTile(puzzle)'), true);
   assert.match(now('anyCard(active()[0], info)'), /^<article class="card book-card/);
-  // Anything can be bookmarked, and the home page's strip lists books and other things alike.
+  // Anything can be bookmarked, and the Bookmarks page lists books and other things alike.
   now("toggleBookmark('item-1')");
   assert.equal(now('bookmarksOf(lendable())[0].id'), 'item-1');
   console.log(
@@ -1610,6 +1610,7 @@ var filled=migrateHandoff(begun);`);
     'loans',
     'activity',
     'insights',
+    'bookmarks',
     'settings',
     'profile',
     'history',

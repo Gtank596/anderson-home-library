@@ -8,7 +8,8 @@
 //
 // A bookmark belongs to the reader a device is set to (see the Profile page), or to the
 // family when the device has none. Bookmarks are shared with the family's other devices,
-// so a reader finds theirs on every device set to their name.
+// so a reader finds theirs on every device set to their name. They have a page of
+// their own under More in the bottom bar.
 
 // ---- Pictures ------------------------------------------------------------------------
 /** A number that is the same all day and different from one day to the next. */
@@ -132,7 +133,7 @@ function pressBookmark(button) {
   else if (!devicePref('bookmarkTip')) {
     // Said once on each device: where bookmarks can be found again.
     setDevicePref('bookmarkTip', true);
-    toast('Bookmarked. Your bookmarks are on the home page, and under “Bookmarked” here.');
+    toast('Bookmarked. Find your bookmarks under More, at the bottom of the screen.');
   }
 }
 
@@ -293,6 +294,26 @@ function cardClick(e) {
   } else if (button.hasAttribute('data-clear')) applyQuery({ sort: $('#sort').value });
 }
 $('#cards').onclick = cardClick;
+
+// ---- The Bookmarks page ------------------------------------------------------------
+/** Everything this device's reader has bookmarked, in every collection, the latest first. */
+function drawBookmarks() {
+  const reader = devicePref('reader') || '',
+    marked = bookmarksOf(lendable()),
+    info = cardInfo();
+  $('#bookmark-whose').innerHTML = reader
+    ? esc('These are ' + reader + '’s bookmarks, the latest first.')
+    : 'These are the family’s bookmarks, the latest first. ' +
+      '<a href="#/profile">Tell this device who you are</a> to keep a list of your own.';
+  $('#bookmark-count').textContent = marked.length
+    ? marked.length + (marked.length === 1 ? ' bookmark' : ' bookmarks')
+    : '';
+  $('#bookmark-cards').innerHTML =
+    marked.map((r) => anyCard(r, info, true)).join('') ||
+    '<div class="empty"><p>Nothing is bookmarked yet. Press the bookmark in the corner of ' +
+      'any card to keep it here.</p><a href="#/catalog">Open the collection</a></div>';
+}
+$('#bookmark-cards').onclick = cardClick;
 // The copy's own page has a bookmark button too.
 $('#detail-body').onclick = (e) => {
   const button = e.target.closest('button[data-bookmark]');

@@ -575,6 +575,12 @@
           name is kept on this device only.
         </p>
       </section>
+      <!-- Everything this device's reader has bookmarked, in every collection (cards.js). -->
+      <section id="bookmarks" hidden>
+        <p id="bookmark-whose"></p>
+        <p id="bookmark-count" role="status"></p>
+        <div id="bookmark-cards" class="cards"></div>
+      </section>
       <section id="insights" hidden>
         <div id="insight-figures" class="stats"></div>
         <div id="insight-charts" class="insight-grid"></div>
@@ -726,6 +732,14 @@
           ><span>More</span>
         </button>
         <div id="more-menu" class="more-menu" hidden>
+          <a class="row-link" href="#/bookmarks"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-bookmark"></use></svg
+            ><span class="row-link__text"
+              >Bookmarks<small>Everything you marked to find again</small></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
           <a class="row-link" href="#/pretty"
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-shelves"></use></svg

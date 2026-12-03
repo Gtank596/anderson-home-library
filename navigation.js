@@ -19,13 +19,14 @@ const screens = {
   loans: 'Out on loan',
   activity: 'Latest activity',
   insights: 'Insights',
+  bookmarks: 'Bookmarks',
   settings: 'Settings',
   profile: 'Profile',
   history: 'Corrections & archives',
   backup: 'Backups & sharing',
 };
 // The pages under More in the bottom bar, and the ones Settings leads to.
-const morePages = ['pretty', 'reading', 'insights'];
+const morePages = ['bookmarks', 'pretty', 'reading', 'insights'];
 const settingsPages = ['profile', 'activity', 'backup', 'history'];
 // The page to open once the library is unlocked.
 let wantedScreen = 'home';
@@ -90,6 +91,7 @@ function selectView(name) {
   $('#loans').hidden = view !== 'loans';
   $('#activity').hidden = view !== 'activity';
   $('#insights').hidden = view !== 'insights';
+  $('#bookmarks').hidden = view !== 'bookmarks';
   $('#settings').hidden = view !== 'settings';
   $('#profile').hidden = view !== 'profile';
   $('#history').hidden = view !== 'history';

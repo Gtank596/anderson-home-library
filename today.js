@@ -4,8 +4,8 @@
 // From the top: a search box that answers as you type; one line about what other
 // devices changed since you last looked; the day's pick; what is due back; what is
 // being read; this reader's own list and the picks made for them; series that are
-// nearly complete; the shelves someone saved; the bookmarks; and a strip of what is
-// new on the shelves. A panel with nothing to say is left out.
+// nearly complete; the shelves someone saved; and a strip of what is new on the
+// shelves. A panel with nothing to say is left out.
 //
 // The reader a device belongs to is chosen on the Profile page (see chooseReader in
 // reading.js). With no reader chosen, the page is about the whole family.
@@ -498,25 +498,6 @@ function drawToday() {
             )
             .join('') +
           '</div>',
-      ),
-    );
-
-  // The copies bookmarked by this device's reader, or by the family when it has none.
-  const marked = bookmarksOf(everything);
-  if (marked.length)
-    panels.push(
-      stripPanel(
-        reader ? 'Your bookmarks' : 'Bookmarked',
-        marked.map((record) => ({
-          record,
-          // Something from another collection with no place recorded says which collection.
-          note: record.loan
-            ? 'Out on loan'
-            : (record.collectionId &&
-                homeShelf(record) === 'Location unrecorded' &&
-                catalogSchema(record.collectionId)?.name) ||
-              homeShelf(record),
-        })),
       ),
     );
 

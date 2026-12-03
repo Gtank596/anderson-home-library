@@ -65,7 +65,7 @@ It is the same library either way, with the same saved copies and the same sign-
 
 ## Finding your way around
 
-**The bar at the bottom of the screen** stays in place on every page and holds the main ones: **Home**, **Collection**, **Bookstore**, **Loans** and **More**. More opens Pretty Side, the Reading room and Insights. The page you are on is highlighted, and the Loans tab carries a count while anything is overdue.
+**The bar at the bottom of the screen** stays in place on every page and holds the main ones: **Home**, **Collection**, **Bookstore**, **Loans** and **More**. More opens Bookmarks, Pretty Side, the Reading room and Insights. The page you are on is highlighted, and the Loans tab carries a count while anything is overdue.
 
 **The settings button**, at the top right beside the sync status, opens Settings: **Profile**, **Latest activity**, **Backups & sharing** and **Corrections & archives**. Each of those has a link back to Settings at the top. The button carries a dot while changes from another device are waiting to be looked at.
 
@@ -79,7 +79,6 @@ Every page has its own address, so the browser's back button and bookmarks work.
 - **Due back.** Loans that are overdue or due within three days, each with a **Returned** button.
 - **Reading now.** What each reader is in the middle of, each with a **Finished** button.
 - **Nearly complete.** Series with at least two volumes on the shelves and one to three missing, the closest to complete first. **Wish for vol. N** puts the first missing volume on the wish list.
-- **Your bookmarks.** A strip of everything you bookmarked, books and other things alike, the latest first (see [The collection](#the-collection)).
 - **Your shelves.** The shelves you saved, with their running totals (see [The collection](#the-collection)). The built-in shelves are left to the Collection page, since other panels here already cover them.
 - **New on the shelves.** A strip of everything added in the last thirty days, to swipe sideways, in a fresh order on each visit. When nothing is new it becomes **Back on the shelf**: copies returned or moved in the last two weeks.
 
@@ -102,6 +101,7 @@ Everyone else's reading moves to **The family is reading**. The reader is the sa
 | Reading room           | `#/reading`  | Reader profiles, tonight's picks and series order                 |
 | Out on loan            | `#/loans`    | Lend copies and see who has what                                  |
 | Insights               | `#/insights` | The collection, the reading and the lending in charts             |
+| Bookmarks              | `#/bookmarks` | Everything you bookmarked, in every collection                   |
 | Settings               | `#/settings` | The way to the four pages below                                   |
 | Profile                | `#/profile`  | Who the device belongs to, and the device's name                  |
 | Latest activity        | `#/activity` | Who added, moved, lent or finished what, newest first             |
@@ -143,7 +143,7 @@ Select a card anywhere else to open it and see everything recorded about that co
 
 **Bookmarks.** The bookmark on a card, or on the copy's own page, marks a book, a puzzle, a film or anything else you want to find again. It marks the thing itself, not a place inside it.
 
-- **Finding them again.** Bookmarks are on the home screen, under the **Bookmarked** shelf above the books, and under **Show only**. In any other collection, **Bookmarked** appears above the cards while that collection has one, next to **Out on loan**.
+- **Finding them again.** **Bookmarks**, under More in the bottom bar, lists everything you bookmarked in every collection, the latest first, each as its full card. Among the books they are also under the **Bookmarked** shelf and under **Show only**. In any other collection, **Bookmarked** appears above the cards while that collection has one, next to **Out on loan**.
 - **Whose they are.** A bookmark belongs to the reader the device is set to on **Profile**. A device with no reader keeps the family's own list, which every such device shares.
 - **They follow you.** Bookmarks are shared like everything else, so a reader finds theirs on every device set to their name. They are not listed in Latest activity.
 - **Naming a device later.** When a device that had no reader is given one, that reader starts with the family's bookmarks, unless they already have some of their own. The family's list stays as it was.

@@ -531,6 +531,7 @@ function render() {
   if (view === 'home' && typeof drawToday === 'function') drawToday();
   if (view === 'activity' && typeof drawActivity === 'function') drawActivity();
   if (view === 'insights' && typeof drawInsights === 'function') drawInsights();
+  if (view === 'bookmarks' && typeof drawBookmarks === 'function') drawBookmarks();
   // Copies another device has just changed are pointed out wherever they are shown.
   if (typeof flashChanged === 'function') flashChanged();
 }
