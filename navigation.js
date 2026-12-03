@@ -77,7 +77,8 @@ function selectView(name) {
   showMore(false);
   $('#screen-title').hidden = home;
   // On the sign-in screen the title is for screen readers only: the form says it all.
-  $('#screen-title').classList.toggle('visually-hidden', signin);
+  // So it is on the Collection page, where the collection's own name is the heading.
+  $('#screen-title').classList.toggle('visually-hidden', signin || view === 'catalog');
   document.body.classList.toggle('signing-in', signin);
   $('#screen-title').textContent = title;
   document.title = home ? siteTitle : title + ' · ' + siteTitle;

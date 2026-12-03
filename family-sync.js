@@ -8,11 +8,12 @@
   const notice = (message) => {
     $('#sync-status').textContent = message;
   };
-  function snapshot(records, history, wishes = [], collections = [], shelves = []) {
+  function snapshot(records, history, wishes = [], collections = [], shelves = [], bookmarks = []) {
     return {
       ...(collections.length ? { collections } : {}),
       ...(wishes.length ? { wishes } : {}),
       ...(shelves.length ? { shelves } : {}),
+      ...(bookmarks.length ? { bookmarks } : {}),
       version: 1,
       catalogRevision: HANDOFF.revision,
       ...(catalogSha ? { catalogSha } : {}),
@@ -36,6 +37,7 @@
       state.wishes,
       state.collections,
       state.shelves,
+      state.bookmarks,
     );
     const base = state.syncBase || empty();
     const byId = (list) => new Map((list || []).map((r) => [r.id, r]));
@@ -46,6 +48,7 @@
     if (!same(mine.wishes, base.wishes)) count++;
     if (!same(mine.collections, base.collections)) count++;
     if (!same(mine.shelves, base.shelves)) count++;
+    if (!same(mine.bookmarks, base.bookmarks)) count++;
     // A shelf check or an activity adds to the history without changing a copy.
     if (!count && mine.history.length !== base.history.length) count = 1;
     return count;
@@ -340,6 +343,9 @@
       const baseShelves = byId(state.syncBase?.shelves),
         myShelves = byId(state.shelves),
         theirShelves = byId(remote.shelves);
+      const baseMarks = byId(state.syncBase?.bookmarks),
+        myMarks = byId(state.bookmarks),
+        theirMarks = byId(remote.bookmarks);
       // Merges this device's catalog with the shared one. `resolve` is asked about every
       // value that both sides changed since the last sync, always in the same order.
       const merge = (resolve) => {
@@ -387,7 +393,20 @@
             ),
           )
           .filter(Boolean);
-        return { records, wishes, collections, shelves };
+        // A bookmark is the same to the letter on every device, so these never disagree:
+        // one added anywhere is kept, and one removed anywhere is gone.
+        const bookmarks = [...new Set([...myMarks.keys(), ...theirMarks.keys()])]
+          .map((id) =>
+            mergeValue(
+              baseMarks.get(id),
+              myMarks.get(id),
+              theirMarks.get(id),
+              'Bookmark ' + id,
+              resolve,
+            ),
+          )
+          .filter(Boolean);
+        return { records, wishes, collections, shelves, bookmarks };
       };
       // First pass: find what both sides changed, deciding nothing.
       const conflicts = [];
@@ -405,8 +424,10 @@
       }
       // Second pass: the same conflicts come up in the same order, now with an answer each.
       let answered = 0;
-      const { records, wishes, collections, shelves } = merge(() => decisions[answered++]);
-      const shared = snapshot(records, history, wishes, collections, shelves);
+      const { records, wishes, collections, shelves, bookmarks } = merge(
+        () => decisions[answered++],
+      );
+      const shared = snapshot(records, history, wishes, collections, shelves, bookmarks);
       validateCatalogs(shared);
       const content = encode(shared);
       if (content.length > 1320000)
@@ -419,6 +440,7 @@
         wishes,
         collections,
         ...(shelves.length || state.shelves ? { shelves } : {}),
+        ...(bookmarks.length || state.bookmarks ? { bookmarks } : {}),
         syncRepo: s.repo,
         syncBase: structuredClone(remote),
       };

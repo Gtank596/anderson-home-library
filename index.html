@@ -34,6 +34,7 @@
     <link rel="preload" as="script" href="collections-model.js" />
     <link rel="preload" as="script" href="app.js" />
     <link rel="preload" as="script" href="toasts.js" />
+    <link rel="preload" as="script" href="cards.js" />
     <link rel="preload" as="script" href="mobile.js" />
     <link rel="preload" as="script" href="reading.js" />
     <link rel="preload" as="script" href="family-sync.js" />
@@ -130,6 +131,9 @@
           <path d="m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" />
         </symbol>
         <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+        <symbol id="icon-bookmark" viewBox="0 0 24 24">
+          <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" />
+        </symbol>
         <symbol id="icon-photo" viewBox="0 0 24 24">
           <rect x="3" y="4" width="18" height="16" rx="2" />
           <path d="m4 17 5-5 4 4 3-3 5 5" />
@@ -223,10 +227,14 @@
         <section id="today" class="today" aria-label="Today in the library"></section>
       </section>
       <section id="collection-switch" hidden>
-        <details id="collection-menu">
-          <summary id="current-collection"></summary>
-          <div id="collection-options"></div>
-        </details>
+        <!-- The collection's name is the page's heading, and the way to another collection. -->
+        <div class="collection-head">
+          <p class="eyebrow">THE COLLECTION</p>
+          <details id="collection-menu">
+            <summary id="current-collection"></summary>
+            <div id="collection-options"></div>
+          </details>
+        </div>
         <label class="search-scope"
           >Search scope<select id="search-scope">
             <option value="one">This collection</option>
@@ -243,6 +251,8 @@
             ><input type="search" id="custom-search" /></label
           ><button id="custom-add" type="button"></button>
         </div>
+        <!-- Bookmarked, and out on loan: shown while they would find something. -->
+        <div id="custom-chips" class="shelf-chips" hidden></div>
         <p id="custom-count" role="status"></p>
         <div id="custom-cards" class="cards"></div>
       </section>
@@ -301,6 +311,7 @@
               <label
                 >Show only<select id="quality">
                   <option value="">All copies</option>
+                  <option value="bookmarked">Bookmarked</option>
                   <option value="onloan">Out on loan</option>
                   <option value="overdue">Overdue</option>
                   <option value="longloan">Lent out over a month</option>

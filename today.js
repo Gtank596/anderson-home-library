@@ -4,19 +4,13 @@
 // From the top: a search box that answers as you type; one line about what other
 // devices changed since you last looked; the day's pick; what is due back; what is
 // being read; this reader's own list and the picks made for them; series that are
-// nearly complete; the shelves someone saved; and a strip of what is new on the
-// shelves. A panel with nothing to say is left out.
+// nearly complete; the shelves someone saved; the bookmarks; and a strip of what is
+// new on the shelves. A panel with nothing to say is left out.
 //
 // The reader a device belongs to is chosen on the Profile page (see chooseReader in
 // reading.js). With no reader chosen, the page is about the whole family.
 
 // ---- Working things out ------------------------------------------------------------
-/** A number that is the same all day and different from one day to the next. */
-function dayNumber(day) {
-  let n = 0;
-  for (const c of day) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-  return n;
-}
 /** The same items in an order that `seed` decides: the same seed, the same order. */
 function seededOrder(items, seed) {
   const out = [...items];
@@ -220,17 +214,6 @@ function newHomeVisit() {
 }
 // How many times "Another" has been asked for, and on which day.
 let pickSkip = { day: '', count: 0 };
-/** A book as a small picture: its cover photo, or a coloured tile carrying its title. */
-function bookTile(r) {
-  const picture = typeof copyThumbnail === 'function' ? copyThumbnail(r.id) : '';
-  return (
-    '<span class="tile tile-' +
-    (dayNumber(r.id) % 6) +
-    '">' +
-    (picture || '<span class="tile-title">' + esc(r.data.Title || 'Untitled') + '</span>') +
-    '</span>'
-  );
-}
 function drawToday() {
   const context = queryContext(),
     today = context.today,
@@ -268,6 +251,35 @@ function drawToday() {
   const row = (main, action) =>
     '<li class="today-row"><div>' + main + '</div>' + (action || '') + '</li>';
   const list = (rows) => '<ul>' + rows.join('') + '</ul>';
+  // A strip of pictures to swipe through sideways: [{ record, note }].
+  const stripPanel = (title, items) =>
+    panel(
+      title,
+      '<div class="book-strip" tabindex="0" role="group" aria-label="' +
+        title +
+        ', ' +
+        items.length +
+        (items.length === 1 ? ' copy' : ' copies') +
+        '. Scroll sideways for more.">' +
+        items
+          .slice(0, 30)
+          .map(
+            ({ record, note }) =>
+              '<button type="button" class="book-tile" data-copy="' +
+              esc(record.id) +
+              '">' +
+              coverTile(record) +
+              '<strong>' +
+              esc(copyTitle(record)) +
+              '</strong><small>' +
+              esc(note) +
+              '</small></button>',
+          )
+          .join('') +
+        '</div>',
+      null,
+      true,
+    );
   const act = (attribute, value, label, extra = '') =>
     '<button type="button" class="row-action" ' +
     attribute +
@@ -308,7 +320,7 @@ function drawToday() {
         '" aria-label="' +
         esc('Open ' + (pick.data.Title || 'this book')) +
         '">' +
-        bookTile(pick) +
+        coverTile(pick) +
         '</button><div class="feature-text"><h3>' +
         copy(pick, pick.data.Title || 'Untitled') +
         '</h3><p>' +
@@ -489,6 +501,25 @@ function drawToday() {
       ),
     );
 
+  // The copies bookmarked by this device's reader, or by the family when it has none.
+  const marked = bookmarksOf(everything);
+  if (marked.length)
+    panels.push(
+      stripPanel(
+        reader ? 'Your bookmarks' : 'Bookmarked',
+        marked.map((record) => ({
+          record,
+          // Something from another collection with no place recorded says which collection.
+          note: record.loan
+            ? 'Out on loan'
+            : (record.collectionId &&
+                homeShelf(record) === 'Location unrecorded' &&
+                catalogSchema(record.collectionId)?.name) ||
+              homeShelf(record),
+        })),
+      ),
+    );
+
   // A strip to swipe through: what is new, or failing that, what is back on its shelf.
   const added = recentlyAdded(everything, context);
   const back = added.length ? [] : backOnShelf(everything, state.history, today);
@@ -501,38 +532,8 @@ function drawToday() {
         record,
         note: (how === 'returned' ? 'Returned' : 'Moved') + ' · ' + homeShelf(record),
       }));
-  if (strip.length) {
-    const title = added.length ? 'New on the shelves' : 'Back on the shelf';
-    panels.push(
-      panel(
-        title,
-        '<div class="book-strip" tabindex="0" role="group" aria-label="' +
-          title +
-          ', ' +
-          strip.length +
-          (strip.length === 1 ? ' copy' : ' copies') +
-          '. Scroll sideways for more.">' +
-          strip
-            .slice(0, 30)
-            .map(
-              ({ record, note }) =>
-                '<button type="button" class="book-tile" data-copy="' +
-                esc(record.id) +
-                '">' +
-                bookTile(record) +
-                '<strong>' +
-                esc(record.data.Title || 'Untitled') +
-                '</strong><small>' +
-                esc(note) +
-                '</small></button>',
-            )
-            .join('') +
-          '</div>',
-        null,
-        true,
-      ),
-    );
-  }
+  if (strip.length)
+    panels.push(stripPanel(added.length ? 'New on the shelves' : 'Back on the shelf', strip));
 
   $('#today').innerHTML = panels.join('');
   $('#today').hidden = !panels.length;

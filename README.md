@@ -79,6 +79,7 @@ Every page has its own address, so the browser's back button and bookmarks work.
 - **Due back.** Loans that are overdue or due within three days, each with a **Returned** button.
 - **Reading now.** What each reader is in the middle of, each with a **Finished** button.
 - **Nearly complete.** Series with at least two volumes on the shelves and one to three missing, the closest to complete first. **Wish for vol. N** puts the first missing volume on the wish list.
+- **Your bookmarks.** A strip of everything you bookmarked, books and other things alike, the latest first (see [The collection](#the-collection)).
 - **Your shelves.** The shelves you saved, with their running totals (see [The collection](#the-collection)). The built-in shelves are left to the Collection page, since other panels here already cover them.
 - **New on the shelves.** A strip of everything added in the last thirty days, to swipe sideways, in a fresh order on each visit. When nothing is new it becomes **Back on the shelf**: copies returned or moved in the last two weeks.
 
@@ -119,16 +120,34 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 
 **Searching.** Search covers title, author, series, genre, ISBN, notes, edition, shelf and contained works. It ignores case and accents, and tolerates one inserted, deleted or substituted character in words of five letters or more. Omnibus contents and the stories inside anthology volumes are searchable but do not count as extra physical copies.
 
-**Filtering and sorting.** Filter by binding, owner, read status, genre, series, shelf area, shelf code or shelf look. **Show only** narrows to copies that are out on loan, overdue, lent out over a month, added in the last thirty days, without an ISBN or a photo, or flagged in their notes. Sort by original shelf order, title, author or shelf code.
+**Filtering and sorting.** Filter by binding, owner, read status, genre, series, shelf area, shelf code or shelf look. **Show only** narrows to copies that are bookmarked, out on loan, overdue, lent out over a month, added in the last thirty days, without an ISBN or a photo, or flagged in their notes. Sort by original shelf order, title, author or shelf code.
 
 - **Every choice says how many copies it would show**, given the search and the other filters already in use. A choice that would show nothing cannot be picked.
 - **The filters in use are listed above the results**, each with a way to drop it.
 
-**Saved shelves.** Once the list is narrowed, **Save this view as a shelf** keeps that search and those filters under a name, such as "Unread fantasy hardcovers". A shelf is not a list of books: it is recounted whenever the library changes, so a book that starts to match joins it by itself. Shelves appear above the collection and on the home screen with their totals, and are shared with the family. **Out on loan**, **Overdue** and **Added this month** are built in and shown while they hold something. Removing a shelf does not touch its books.
+**Saved shelves.** Once the list is narrowed, **Save this view as a shelf** keeps that search and those filters under a name, such as "Unread fantasy hardcovers". A shelf is not a list of books: it is recounted whenever the library changes, so a book that starts to match joins it by itself. Shelves appear above the collection and on the home screen with their totals, and are shared with the family. **Bookmarked**, **Out on loan**, **Overdue** and **Added this month** are built in and shown while they hold something. Removing a shelf does not touch its books.
 
 **The collection in figures.** Four figures sit above each collection. For the books: physical copies, distinct title labels, shelf codes and unknown bindings. For any other collection: physical copies, distinct titles, storage places and how many are out on loan.
 
-**One card is one physical volume.** Open a card to see everything recorded about that copy, its unchanged imported record, its history, and any audits that explicitly reference it.
+**The collection's name is the page's heading.** Select it to switch to another collection, or to reach the tools that work on a whole collection.
+
+**One card is one physical volume.** Every collection, the Pretty Side and a search across everything show a copy as the same card:
+
+- **Its picture** on the left: the cover photo, or a coloured tile carrying the title. A copy keeps its colour wherever it is shown, and something that is not a book carries its collection's icon.
+- **Where it lives**, or that it is out on loan, then its title, and what is recorded about it.
+- **What is going on with it.** A copy on loan says who has it and when it is due. Labels mark a copy added in the last thirty days, one that somebody is reading, and, on a device set to a reader, what that reader is reading, has on their list or has finished.
+- **One button for the obvious next step**: **Returned** for a copy on loan, **Finished** for the book this device's reader is reading, **Start** for one on their list. Each can be undone from the message that follows.
+- **A bookmark** in the corner.
+
+Select a card anywhere else to open it and see everything recorded about that copy, its unchanged imported record, its history, and any audits that explicitly reference it.
+
+**Bookmarks.** The bookmark on a card, or on the copy's own page, marks a book, a puzzle, a film or anything else you want to find again. It marks the thing itself, not a place inside it.
+
+- **Finding them again.** Bookmarks are on the home screen, under the **Bookmarked** shelf above the books, and under **Show only**. In any other collection, **Bookmarked** appears above the cards while that collection has one, next to **Out on loan**.
+- **Whose they are.** A bookmark belongs to the reader the device is set to on **Profile**. A device with no reader keeps the family's own list, which every such device shares.
+- **They follow you.** Bookmarks are shared like everything else, so a reader finds theirs on every device set to their name. They are not listed in Latest activity.
+- **Naming a device later.** When a device that had no reader is given one, that reader starts with the family's bookmarks, unless they already have some of their own. The family's list stays as it was.
+- Removing a bookmark can be undone from the message that follows.
 
 **Adding and editing.**
 
@@ -267,7 +286,7 @@ How it behaves:
 - A problem with syncing is said once in a message, and stays on the status at the top of the page until it is solved.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
 - Edits made offline stay on the device and sync when the connection is back.
-- The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, collections and change history.
+- The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, bookmarks, collections and change history.
 - **Photos are shared too.** Each photo is a file in the private repository's `photos` folder. A photo added on one device, including a fetched cover, appears on the others after their next sync. When two devices replace the same picture, the shared one is kept on both. Up to twenty photos are sent or fetched per sync; the rest follow.
 - GitHub's file size limit bounds how much history can be shared. Keep downloading backups as usual.
 - Use the same version of the app on every device before syncing.
@@ -371,7 +390,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers and the shelf map. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, and what each copy's card says. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

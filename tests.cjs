@@ -906,6 +906,7 @@ var filled=migrateHandoff(begun);`);
   // the charts' numbers and the shelf map, on a fresh copy of the invented catalog.
   const live = withCatalog();
   live.load(
+    'cards.js',
     'reading.js',
     'notebook.js',
     'smart-shelves.js',
@@ -1429,6 +1430,136 @@ var filled=migrateHandoff(begun);`);
   );
   console.log(
     'PASS: filter counts, saved shelves, undo, signed history, the activity list, the home page for the family and for one reader, chart numbers and the shelf map.',
+  );
+
+  // ---- Bookmarks, and the card every copy is shown as ---------------------------------
+  // A bookmark belongs to the reader the device is set to: here, Ann.
+  assert.equal(now('bookmarkReader()'), 'ann');
+  assert.equal(now("toggleBookmark('source-row-9')"), true);
+  assert.equal(
+    now('JSON.stringify(state.bookmarks)'),
+    JSON.stringify([{ id: 'source-row-9|ann', copy: 'source-row-9', reader: 'ann' }]),
+  );
+  assert.equal(now("bookmarkedIds().has('source-row-9')"), true);
+  // Pressing again takes it away, and an empty list leaves nothing behind in the library.
+  assert.equal(now("toggleBookmark('source-row-9')"), false);
+  assert.equal(now('state.bookmarks'), undefined);
+  assert.equal(now("toggleBookmark('no-such-copy')"), null);
+  // A bookmark makes no entry in the history: it is nobody else's news.
+  now('var historyLength = state.history.length');
+  // The family's own list is separate from any reader's.
+  now("toggleBookmark('source-row-4', '')");
+  now("toggleBookmark('source-row-6')");
+  now("toggleBookmark('source-row-7')");
+  assert.equal(now('state.history.length === historyLength'), true);
+  assert.equal(now("JSON.stringify([...bookmarkedIds('')])"), '["source-row-4"]');
+  assert.equal(now('JSON.stringify([...bookmarkedIds()])'), '["source-row-6","source-row-7"]');
+  // The latest bookmark comes first.
+  assert.equal(
+    now('JSON.stringify(bookmarksOf(lendable()).map(r=>r.id))'),
+    '["source-row-7","source-row-6"]',
+  );
+  // "Bookmarked" narrows the collection, and is a shelf with a running total.
+  assert.equal(
+    now(
+      "JSON.stringify(active().filter(r=>recordPasses(r,q({quality:'bookmarked'}),queryContext())).map(r=>r.id))",
+    ),
+    '["source-row-6","source-row-7"]',
+  );
+  assert.equal(
+    now("shelfSummaries(active(),queryContext()).find(s=>s.shelf.id==='builtin-bookmarked').count"),
+    2,
+  );
+  assert.equal(now("recordPasses(active()[0],q({quality:'bookmarked'}),ctx)"), false);
+  // A backup with a malformed or repeated bookmark is refused.
+  now('var marked = (list) => validateBackup({ ...structuredClone(state), bookmarks: list })');
+  assert.equal(now('marked(state.bookmarks).bookmarks.length'), 3);
+  assert.throws(() => now("marked([{ id: 'x', copy: 'source-row-4', reader: '' }])"), /bookmark/);
+  assert.throws(() => now('marked([state.bookmarks[0], state.bookmarks[0]])'), /bookmark/);
+  assert.throws(() => now("marked('all of them')"), /bookmarks/);
+  // A device that had no reader is given one: that reader starts with the family's
+  // bookmarks, unless they already have their own.
+  now("deviceVault.prefs.reader = ''");
+  now("chooseReader('Cy')");
+  assert.equal(now("JSON.stringify([...bookmarkedIds('cy')])"), '["source-row-4"]');
+  now("deviceVault.prefs.reader = ''");
+  now("chooseReader('Ann')");
+  assert.equal(now('JSON.stringify([...bookmarkedIds()])'), '["source-row-6","source-row-7"]');
+  // Changing from one reader to another copies nothing.
+  now("chooseReader('Dee')");
+  assert.equal(now('bookmarkedIds().size'), 0);
+  now("chooseReader('Ann')");
+
+  // What is going on with a copy, for its card.
+  now(
+    "var info = { context: { today: '2026-03-10', added: new Map([['n', '2026-03-01']]) }, marks: new Set(['n']), reader: 'ann' }",
+  );
+  now(
+    `var onCard = (extra) => ({ id: 'n', deleted: false, data: { Title: 'A <b>bold</b> title', Author: 'Wren', 'Shelf Code': 'G01', 'Shelf Area': 'Main Shelves' }, ...extra })`,
+  );
+  now(
+    `var words = (r) => { const s = cardStatus(r, info); return [s.tags.join('').replace(/<[^>]+>/g, '|'), s.line.replace(/<[^>]+>/g, '|'), (s.action.match(/data-[a-z]+/) || [''])[0]].join(' ; '); }`,
+  );
+  assert.equal(now('words(onCard())'), '|New| ;  ; ');
+  assert.equal(
+    now("words(onCard({ readers: [{ name: 'Ann', status: 'Reading', note: '' }] }))"),
+    '|New||You’re reading| ;  ; data-finish',
+  );
+  assert.equal(
+    now(
+      "words(onCard({ readers: [{ name: 'Ann', status: 'Want to read', note: '' }, { name: 'Ben', status: 'Reading', note: '' }] }))",
+    ),
+    '|New||On your list||Ben is reading| ;  ; data-begin',
+  );
+  // A copy that is out comes back with one press, whatever its reader was about to do.
+  assert.equal(
+    now(
+      "words(onCard({ loan: { borrower: 'Sam', date: '2026-02-01', due: '2026-03-01' }, readers: [{ name: 'Ann', status: 'Reading', note: '' }] }))",
+    ),
+    '|New||You’re reading| ; |Overdue| Sam · ' +
+      now("loanTiming({ borrower: 'Sam', date: '2026-02-01', due: '2026-03-01' }, '2026-03-10')") +
+      ' ; data-return',
+  );
+  // The card itself: where the copy lives, a title that opens it, and its bookmark.
+  now('var drawn = bookCard(onCard(), info)');
+  assert.equal(now("drawn.includes('<b>bold</b>')"), false);
+  assert.match(now('drawn'), /^<article class="card book-card" data-id="n">/);
+  assert.match(now('drawn'), /<span class="location">G01 · Main Shelves<\/span>/);
+  assert.match(now('drawn'), /class="card-open" data-open="n">A &lt;b&gt;bold&lt;\/b&gt; title</);
+  assert.match(now('drawn'), /data-bookmark="n" aria-pressed="true"/);
+  assert.match(
+    now("bookCard(onCard({ id: 'm', loan: { borrower: 'Sam', date: '2026-02-01' } }), info)"),
+    /<span class="location">Out on loan<\/span>[\s\S]*data-bookmark="m" aria-pressed="false"/,
+  );
+  // Something from another collection is shown as the same card, under its own title.
+  now(`(() => {
+    const x = structuredClone(state);
+    const puzzles = templateSchema('puzzles');
+    x.collections = [puzzles];
+    x.records.push({ id: 'item-1', collectionId: puzzles.id, deleted: false, data: { Title: 'Winter Village', pieces: 1000, location: 'Cabinet 2' } });
+    commit(x);
+  })()`);
+  now("var puzzle = state.records.find(r => r.id === 'item-1')");
+  assert.equal(now('copyTitle(puzzle)'), 'Winter Village');
+  assert.match(
+    now('anyCard(puzzle, info)'),
+    /^<article class="card item-card" data-item="item-1">/,
+  );
+  assert.match(now('anyCard(puzzle, info)'), /<span class="location">Cabinet 2<\/span>/);
+  assert.match(
+    now('anyCard(puzzle, info, true)'),
+    /<span class="location">Puzzles · Cabinet 2<\/span>/,
+  );
+  assert.match(now('anyCard(puzzle, info)'), /<p><span>Piece count<\/span> 1000<\/p>/);
+  assert.match(now('coverTile(puzzle)'), /href="#icon-puzzle"[\s\S]*Winter Village/);
+  // A tile keeps its colour wherever the copy is shown.
+  assert.equal(now('coverTile(puzzle) === coverTile(puzzle)'), true);
+  assert.match(now('anyCard(active()[0], info)'), /^<article class="card book-card/);
+  // Anything can be bookmarked, and the home page's strip lists books and other things alike.
+  now("toggleBookmark('item-1')");
+  assert.equal(now('bookmarksOf(lendable())[0].id'), 'item-1');
+  console.log(
+    'PASS: bookmarks for a reader and for the family, and the card every copy is shown as.',
   );
 
   // ---- The page itself ---------------------------------------------------------

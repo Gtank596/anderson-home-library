@@ -34,28 +34,12 @@ function drawGlobalSearch(custom) {
     );
   $('#global-count').textContent =
     result.length + ' ' + (result.length === 1 ? 'copy' : 'copies') + ' across all collections';
+  const info = cardInfo();
   $('#global-cards').innerHTML =
     result
       .slice(0, globalLimit)
-      .map((r) => {
-        const s = schemas.get(r.collectionId);
-        return (
-          '<button class="set-card set-card-body" data-global="' +
-          esc(r.id) +
-          '"><span>' +
-          collectionGlyph(s?.icon || 'collection') +
-          ' ' +
-          esc(s?.name || 'Books') +
-          '</span><h3>' +
-          esc(r.data.Title) +
-          '</h3><p>' +
-          esc(homeShelf(r)) +
-          '</p><p>' +
-          esc(r.loan ? 'Lent to ' + r.loan.borrower : 'Available') +
-          '</p></button>'
-        );
-      })
-      .join('') || '<p>No matching copies.</p>';
+      .map((r) => anyCard(r, info, true))
+      .join('') || '<p class="empty">No matching copies.</p>';
   $('#global-more').hidden = result.length <= globalLimit;
 }
 $('#search-scope').onchange = () => {
@@ -66,10 +50,7 @@ $('#global-more').onclick = () => {
   globalLimit += 36;
   render();
 };
-$('#global-cards').onclick = (e) => {
-  const card = e.target.closest('[data-global]');
-  if (card) detail(card.dataset.global);
-};
+$('#global-cards').onclick = cardClick;
 
 function setupStack(kind, definitions, editingExisting) {
   const box = $('#' + kind + '-keep');

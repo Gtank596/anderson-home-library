@@ -321,7 +321,10 @@ function chooseReader(name) {
     next.history.push({ action: 'create reader', reader: name, at: new Date().toISOString() });
     if (!commit(next)) return false;
   }
+  const before = bookmarkReader();
   setDevicePref('reader', name);
+  // Bookmarks made before the device had a reader come along (see cards.js).
+  if (typeof adoptBookmarks === 'function') adoptBookmarks(before);
   $('#reader-name').value = name;
   updateReadingMenus();
   drawProfile();

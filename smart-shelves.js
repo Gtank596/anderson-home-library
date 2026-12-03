@@ -9,6 +9,7 @@
 // A query, and what passes one, are defined in app.js ("Narrowing the collection").
 
 const qualityLabels = {
+  bookmarked: 'Bookmarked',
   onloan: 'Out on loan',
   overdue: 'Overdue',
   longloan: 'Lent out over a month',
@@ -110,6 +111,7 @@ $('#active-filters').onclick = (e) => {
 const shelfQuery = (parts) => ({ search: '', quality: '', sort: 'source', fields: {}, ...parts });
 // Shelves every library has. They are shown only while they hold something.
 const builtInShelves = [
+  { id: 'builtin-bookmarked', name: 'Bookmarked', query: shelfQuery({ quality: 'bookmarked' }) },
   { id: 'builtin-onloan', name: 'Out on loan', query: shelfQuery({ quality: 'onloan' }) },
   { id: 'builtin-overdue', name: 'Overdue', query: shelfQuery({ quality: 'overdue' }) },
   { id: 'builtin-recent', name: 'Added this month', query: shelfQuery({ quality: 'recent' }) },

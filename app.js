@@ -152,6 +152,7 @@ function validateBackup(x) {
   }
   validateWishes(x.wishes);
   validateShelves(x.shelves);
+  validateBookmarks(x.bookmarks);
   validateCatalogs(x);
   const seen = new Set();
   for (const r of x.records) {
@@ -366,7 +367,14 @@ const qualityTests = {
   noisbn: (r) => !String(r.data.ISBN ?? '').trim(),
   nophoto: (r) =>
     typeof photoUrls !== 'undefined' && !photoTypes.some((t) => photoUrls.has(photoKey(r.id, t))),
+  bookmarked: (r, context) => !!context.bookmarks?.has(r.id),
 };
+/** Whose bookmarks this device shows: its reader's, or the family's when it has none. */
+const bookmarkReader = () => norm(devicePref('reader') || '').trim();
+/** The IDs of the copies a reader has bookmarked. '' stands for the family's own list. */
+function bookmarkedIds(reader = bookmarkReader()) {
+  return new Set((state.bookmarks || []).filter((b) => b.reader === reader).map((b) => b.copy));
+}
 /** Today as YYYY-MM-DD, in this device's own time zone. */
 function localDay(date = new Date()) {
   return [
@@ -399,7 +407,7 @@ function addedDates() {
 }
 /** What the "Show only" tests need to know besides the copy itself. */
 function queryContext() {
-  return { today: localDay(), added: addedDates() };
+  return { today: localDay(), added: addedDates(), bookmarks: bookmarkedIds() };
 }
 /** How the collection is being narrowed right now, read from the page. */
 function currentQuery() {
@@ -502,18 +510,21 @@ function render() {
   page = Math.min(page, Math.max(0, Math.ceil(result.length / 24) - 1));
   $('#count').textContent =
     `${result.length} physical ${result.length === 1 ? 'copy' : 'copies'}${view === 'pretty' ? ' on the Pretty Side' : ''}`;
+  // The cards are drawn by cards.js, which loads after this file.
+  const info = typeof cardInfo === 'function' ? cardInfo(context) : null;
+  const narrowed = query.search.trim() || query.quality || Object.keys(query.fields).length;
   $('#cards').innerHTML =
-    result
-      .slice(page * 24, page * 24 + 24)
-      .map((r) => {
-        const b = r.data;
-        return `<button class="card ${b['Shelf Area'] === 'Pretty Side' ? 'pretty' : ''}" data-id="${esc(r.id)}">${typeof copyThumbnail === 'function' ? copyThumbnail(r.id) : ''}<span class="location">${r.loan ? 'OUT ON LOAN' : esc(b['Shelf Code'] || 'SHELF UNKNOWN')} · ${esc(b['Shelf Area'] || 'Area unknown')}</span><h3>${esc(b.Title || 'Untitled')}</h3><p>${esc(b.Author || 'Author unspecified')}</p><span class="meta">${esc(binding(b))} · ${esc(b.Genre || 'Genre unspecified')}</span><span>${b['Shelf Look'] === 'Showpiece' ? '<span class="tag">Showpiece</span>' : ''}${/missing/i.test(b.Notes ?? '') ? '<span class="tag">Location note: missing</span>' : ''}${contained(b).length ? '<span class="tag">Contained works searchable</span>' : ''}</span></button>`;
-      })
-      .join('') ||
-    '<p class="empty">No matching copies. Try fewer filters or a different search.</p>';
-  $('#cards')
-    .querySelectorAll('[data-id]')
-    .forEach((b) => (b.onclick = () => detail(b.dataset.id)));
+    (info
+      ? result
+          .slice(page * 24, page * 24 + 24)
+          .map((r) => bookCard(r, info))
+          .join('')
+      : '') ||
+    '<div class="empty"><p>No matching copies. Try fewer filters or a different search.</p>' +
+      (narrowed
+        ? '<button type="button" class="row-action" data-clear>Clear the filters</button>'
+        : '') +
+      '</div>';
   $('#page').textContent = `Page ${page + 1} of ${Math.max(1, Math.ceil(result.length / 24))}`;
   $('#prev').disabled = page === 0;
   $('#next').disabled = (page + 1) * 24 >= result.length;
@@ -552,7 +563,7 @@ function detail(id) {
   const b = r.data;
   const src = original.find((x) => sourceId(x) === id);
   $('#detail-body').innerHTML =
-    `<p class="eyebrow">ONE PHYSICAL VOLUME · ${esc(id)}</p><h2>${esc(b.Title)}</h2>${r.historicalOnly ? '<p class="notice">Historical identity only; excluded from the physical-copy count. Which current copy it corresponds to is unresolved.</p>' : ''}${dl(b)}${contained(
+    `<p class="eyebrow">ONE PHYSICAL VOLUME · ${esc(id)}</p><h2>${esc(b.Title)}</h2>${typeof bookmarkButton === 'function' && !r.historicalOnly && !r.deleted ? '<div class="detail-mark">' + bookmarkButton(r, bookmarkedIds().has(id), true) + '</div>' : ''}${r.historicalOnly ? '<p class="notice">Historical identity only; excluded from the physical-copy count. Which current copy it corresponds to is unresolved.</p>' : ''}${dl(b)}${contained(
       b,
     )
       .map(
@@ -722,6 +733,8 @@ function mergedBackup() {
   next.wishes = mergeImportedWishes(next.wishes, pendingImport.wishes);
   if (next.shelves || pendingImport.shelves)
     next.shelves = mergeImportedWishes(next.shelves, pendingImport.shelves);
+  if (next.bookmarks || pendingImport.bookmarks)
+    next.bookmarks = mergeImportedWishes(next.bookmarks, pendingImport.bookmarks);
   for (const h of pendingImport.history) {
     if (!next.history.some((old) => JSON.stringify(old) === JSON.stringify(h)))
       next.history.push(h);
@@ -860,6 +873,28 @@ function validateShelves(items) {
       Object.values(q.fields).some((v) => typeof v !== 'string')
     )
       throw Error('Invalid saved shelf.');
+    ids.add(item.id);
+  }
+}
+/**
+ * Bookmarks: each says which copy, and whose bookmark it is. `reader` is a reader's name
+ * as readerKey() writes it, or '' for the family's own list. Nothing else is kept, so two
+ * devices that bookmark the same copy for the same reader agree to the letter.
+ */
+function validateBookmarks(items) {
+  if (items === undefined) return;
+  if (!Array.isArray(items)) throw Error('Invalid bookmarks.');
+  const ids = new Set();
+  for (const item of items) {
+    if (
+      !item ||
+      typeof item.copy !== 'string' ||
+      !item.copy ||
+      typeof item.reader !== 'string' ||
+      item.id !== item.copy + '|' + item.reader ||
+      ids.has(item.id)
+    )
+      throw Error('Invalid bookmark.');
     ids.add(item.id);
   }
 }

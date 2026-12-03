@@ -143,10 +143,16 @@ function importCollectionCSV(schema) {
         .slice(0, 5)
         .map(
           (d) =>
-            '<article class="set-card">' +
+            '<article class="card item-card">' +
             (schema
               ? customCard(schema, d)
-              : '<h3>' + esc(d.Title) + '</h3><p>' + esc(d.Author || '') + '</p>') +
+              : '<span class="card-cover">' +
+                coverTile({ id: '', data: d }, d.Title || 'Untitled') +
+                '</span><div class="card-text"><h3>' +
+                esc(d.Title) +
+                '</h3><p>' +
+                esc(d.Author || '') +
+                '</p></div>') +
             '</article>',
         )
         .join('');

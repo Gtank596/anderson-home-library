@@ -159,15 +159,17 @@ dialog {
     max-width: 78%;
   }
   .cards {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.7rem;
+    gap: 0.6rem;
   }
   .card {
-    min-height: 160px;
-    padding: 1rem 1.1rem;
+    gap: 0.85rem;
+    padding: 0.85rem 0.95rem;
   }
-  .card h3 {
-    font-size: 1.25rem;
+  .card-cover {
+    width: 4.25rem;
+  }
+  .collection-head {
+    padding-top: 1.4rem;
   }
   .pager {
     display: grid;

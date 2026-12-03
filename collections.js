@@ -15,42 +15,43 @@ const optionTag = (value, label, selected) =>
   '>' +
   esc(label) +
   '</option>';
+// Narrows another collection to its bookmarked copies, or to the ones out on loan.
+let customOnly = '';
 function chooseCollection(id) {
   selectedSet = id;
+  customOnly = '';
   setDevicePref('collection', id);
   $('#collection-menu').open = false;
   $('#custom-search').value = '';
   render();
 }
+/**
+ * How a card of this collection will look, for a copy that is not in the library yet:
+ * the preview while a collection is being designed, and while a CSV file is imported.
+ */
 function customCard(s, data, preview = false) {
   const visible = s.fields.filter((f) => !f.hidden),
     title = visible.find((f) => f.id === s.title);
-  const display = (f) => fieldDisplay(f, data[f.id]);
+  const name = (title && fieldDisplay(title, data[title.id])) || data.Title || 'Untitled';
   const image = s.cover && photoUrls.get(data[s.cover]);
   const picture = image
-    ? '<img class="set-cover" src="' + image + '" alt="">'
+    ? '<span class="tile"><img class="copy-thumbnail" src="' + image + '" alt=""></span>'
     : preview && s.cover
-      ? '<div class="cover-placeholder">' +
+      ? '<span class="tile tile-1"><span class="tile-title">' +
         collectionGlyph('photo') +
         ' ' +
         esc(visible.find((f) => f.id === s.cover)?.label || 'Photo') +
-        '</div>'
-      : '';
+        '</span></span>'
+      : coverTile({ id: '', data }, name, s.icon);
   return (
+    '<span class="card-cover">' +
     picture +
-    '<div class="set-card-body">' +
-    collectionGlyph(s.icon) +
-    '<h3>' +
-    esc((title && display(title)) || data.Title || 'Untitled') +
+    '</span><div class="card-text"><span class="location">' +
+    esc(s.name || 'Collection') +
+    '</span><h3>' +
+    esc(name) +
     '</h3>' +
-    s.details
-      .map((id) => visible.find((f) => f.id === id))
-      .filter(Boolean)
-      .map((f) => {
-        const value = display(f);
-        return value ? '<p><span>' + esc(f.label) + '</span> ' + esc(value) + '</p>' : '';
-      })
-      .join('') +
+    itemLines(s, data) +
     '</div>'
   );
 }
@@ -156,7 +157,11 @@ function renderCollections() {
     selectedSet === 'set-puzzles' ? 'puzzle' : selectedSet === 'set-movies' ? 'movie' : 'item';
   $('#custom-add').innerHTML = collectionGlyph('plus') + ' Add ' + noun;
   if (typeof drawGlobalSearch === 'function') drawGlobalSearch(true);
-  if ($('#search-scope').value === 'all') return;
+  if ($('#search-scope').value === 'all') {
+    // A search across everything is not narrowed by this collection's own chips.
+    $('#custom-chips').hidden = true;
+    return;
+  }
   const words = bookstoreWords($('#custom-search').value);
   const visible = schema.fields.filter((f) => !f.hidden && f.type !== 'photo');
   const rows = lendable()
@@ -172,31 +177,56 @@ function renderCollections() {
         { numeric: true },
       ),
     );
+  // Two ways to narrow the collection, each shown only while it would find something.
+  const info = cardInfo();
+  const chips = [
+    ['bookmarked', 'Bookmarked', rows.filter((r) => info.marks.has(r.id))],
+    ['onloan', 'Out on loan', rows.filter((r) => r.loan)],
+  ].filter(([key, , found]) => found.length || customOnly === key);
+  if (!chips.some(([key]) => key === customOnly)) customOnly = '';
+  $('#custom-chips').hidden = !chips.length;
+  $('#custom-chips').innerHTML = chips
+    .map(
+      ([key, label, found]) =>
+        '<button type="button" class="chip shelf-chip" data-only="' +
+        key +
+        '" aria-pressed="' +
+        (customOnly === key) +
+        '">' +
+        label +
+        ' <span class="chip-count">' +
+        found.length +
+        '</span></button>',
+    )
+    .join('');
+  const shown = customOnly ? chips.find(([key]) => key === customOnly)[2] : rows;
   $('#custom-count').textContent =
-    rows.length + ' physical ' + (rows.length === 1 ? 'copy' : 'copies');
+    shown.length + ' physical ' + (shown.length === 1 ? 'copy' : 'copies');
   const totals = new Map();
   for (const r of rows) totals.set(r.data.Title, (totals.get(r.data.Title) || 0) + 1);
   $('#custom-cards').innerHTML =
-    rows
-      .map(
-        (r) =>
-          '<button type="button" class="set-card" data-item="' +
-          esc(r.id) +
-          '">' +
-          customCard(schema, r.data) +
-          (totals.get(r.data.Title) > 1
-            ? '<small class="copy-code">Copy ' + esc(r.id.slice(-8)) + '</small>'
-            : '') +
-          (r.loan ? '<span class="tag">Out on loan</span>' : '') +
-          '</button>',
+    shown
+      .map((r) =>
+        itemCard(
+          schema,
+          r,
+          info,
+          totals.get(r.data.Title) > 1 ? [cardTag('Copy ' + r.id.slice(-8))] : [],
+        ),
       )
       .join('') ||
-    '<p>' +
-      ($('#custom-search').value
+    '<p class="empty">' +
+      ($('#custom-search').value || customOnly
         ? 'No matching copies.'
         : 'Add the first item to this collection.') +
       '</p>';
 }
+$('#custom-chips').onclick = (e) => {
+  const key = e.target.closest('[data-only]')?.dataset.only;
+  if (!key) return;
+  customOnly = customOnly === key ? '' : key;
+  renderCollections();
+};
 $('#collection-options').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -213,10 +243,7 @@ $('#collection-options').onclick = (e) => {
 };
 $('#custom-search').oninput = renderCollections;
 $('#custom-add').onclick = () => openItemEditor(catalogSchema(selectedSet));
-$('#custom-cards').onclick = (e) => {
-  const b = e.target.closest('[data-item]');
-  if (b) detail(b.dataset.item);
-};
+$('#custom-cards').onclick = cardClick;
 function openBuilder(schema) {
   originalSet = schema;
   draftSet = schema ? structuredClone(schema) : templateSchema('blank');
@@ -324,7 +351,7 @@ function drawLayout() {
           (f.id === 'location' ? 'Cabinet 2' : 'Sample ' + (f.label || 'text').toLowerCase());
     }
   $('#builder-preview').innerHTML =
-    '<div class="set-card">' + customCard(draftSet, data, true) + '</div>';
+    '<div class="card item-card">' + customCard(draftSet, data, true) + '</div>';
 }
 $('#builder-template').onchange = (e) => {
   const name = $('#builder-name').value.trim();
@@ -582,7 +609,9 @@ function showItemDetail(copy) {
         copy.data[schema.title],
       ) || copy.data.Title,
     ) +
-    '</h2><dl>' +
+    '</h2><div class="detail-mark">' +
+    bookmarkButton(copy, bookmarkedIds().has(copy.id), true) +
+    '</div><dl>' +
     visible.map(row).join('') +
     '</dl><div id="loan-controls"></div><button id="edit-item">' +
     collectionGlyph('edit') +
