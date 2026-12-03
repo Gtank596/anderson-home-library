@@ -195,7 +195,7 @@ dialog {
     top: 0;
     z-index: 1;
     margin-bottom: 0.7rem;
-    background: #30303f;
+    background: var(--raised);
   }
   dialog h2 {
     font-size: 1.6rem;

@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="mobile.css" />
     <link rel="stylesheet" href="handoff.css" />
     <link rel="stylesheet" href="dynamic.css" />
+    <link rel="stylesheet" href="more.css" />
     <!-- The app's scripts, in the order they run. boot.js loads the catalog saved on this
          device and then starts them; the offline worker saves the same list. -->
     <link rel="preload" as="script" href="handoff-ui.js" />
@@ -60,6 +61,12 @@
     <link rel="preload" as="script" href="today.js" />
     <link rel="preload" as="script" href="insights.js" />
     <link rel="preload" as="script" href="shelf-drag.js" />
+    <link rel="preload" as="script" href="lists.js" />
+    <link rel="preload" as="script" href="select.js" />
+    <link rel="preload" as="script" href="series.js" />
+    <link rel="preload" as="script" href="goals.js" />
+    <link rel="preload" as="script" href="look.js" />
+    <link rel="preload" as="script" href="review.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -131,6 +138,19 @@
           <path d="m12 3 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" />
         </symbol>
         <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+        <symbol id="icon-search" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4.5 4.5" />
+        </symbol>
+        <symbol id="icon-list" viewBox="0 0 24 24">
+          <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+        </symbol>
+        <symbol id="icon-series" viewBox="0 0 24 24">
+          <path d="M5 4v16M10 4v16M15 5l4 15" />
+        </symbol>
+        <symbol id="icon-calendar" viewBox="0 0 24 24">
+          <path d="M5 6h14v14H5zM5 10h14M9 3v4M15 3v4" />
+        </symbol>
         <symbol id="icon-bookmark" viewBox="0 0 24 24">
           <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z" />
         </symbol>
@@ -178,6 +198,18 @@
       >
       <!-- Whether this device's edits have reached the family's shared file. -->
       <a class="sync-chip" id="sync-chip" href="#/backup" hidden></a>
+      <!-- Opens the search that the home page has, from any page (today.js). -->
+      <button
+        type="button"
+        class="icon-link"
+        id="open-search"
+        aria-label="Search everything"
+        title="Search everything ( / )"
+      >
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-search"></use>
+        </svg>
+      </button>
       <a
         class="icon-link"
         id="open-settings"
@@ -253,7 +285,12 @@
         </div>
         <!-- Bookmarked, and out on loan: shown while they would find something. -->
         <div id="custom-chips" class="shelf-chips" hidden></div>
-        <p id="custom-count" role="status"></p>
+        <div class="resultbar">
+          <p id="custom-count" role="status"></p>
+          <button type="button" id="select-items" class="chip chip--plain" aria-pressed="false">
+            Select
+          </button>
+        </div>
         <div id="custom-cards" class="cards"></div>
       </section>
       <div class="tools" hidden>
@@ -312,6 +349,7 @@
                 >Show only<select id="quality">
                   <option value="">All copies</option>
                   <option value="bookmarked">Bookmarked</option>
+                  <option value="toprated">Rated four stars or more</option>
                   <option value="onloan">Out on loan</option>
                   <option value="overdue">Overdue</option>
                   <option value="longloan">Lent out over a month</option>
@@ -332,12 +370,17 @@
           <section>
             <div class="resultbar">
               <p id="count" role="status" aria-live="polite"></p>
+              <!-- Turns on picking several cards at once (select.js). -->
+              <button type="button" id="select-books" class="chip chip--plain" aria-pressed="false">
+                Select
+              </button>
               <label
                 >Sort<select id="sort">
                   <option value="source">Original shelf order</option>
                   <option value="title">Title A–Z</option>
                   <option value="author">Author A–Z</option>
                   <option value="shelf">Shelf code</option>
+                  <option value="rating">Highest rated</option>
                 </select></label
               >
             </div>
@@ -559,6 +602,31 @@
           picked for them, and the Reading room opens on their profile. Leave it empty for a home
           screen about the whole family. The choice is kept on this device only.
         </p>
+        <h2>Reading goal</h2>
+        <form id="goal-form">
+          <label
+            ><span id="goal-label">Books to finish this year</span
+            ><input id="goal-target" type="number" min="0" max="1000" step="1" inputmode="numeric"
+          /></label>
+          <button>Save goal</button>
+        </form>
+        <p id="goal-none" class="small">Say who uses this device, above, to set a reading goal.</p>
+        <div id="goal-now"></div>
+        <p class="small">
+          A book counts once it is marked Finished. The goal shows on the home page and in the
+          Reading room. Leave it empty to have none.
+        </p>
+        <h2>How it looks</h2>
+        <p id="look-whose" class="small"></p>
+        <div id="look-choices"></div>
+        <h2>The home page</h2>
+        <p class="small">
+          Untick a panel to leave it off the home page, and use the arrows to change the order. A
+          panel with nothing to say is left out either way.
+        </p>
+        <ul id="home-layout" class="home-layout"></ul>
+        <button type="button" id="look-reset" hidden>Back to the usual look</button>
+        <h2>This device</h2>
         <form id="device-form">
           <label
             >This device is called<input
@@ -577,9 +645,34 @@
       </section>
       <!-- Everything this device's reader has bookmarked, in every collection (cards.js). -->
       <section id="bookmarks" hidden>
+        <!-- The bookmarks, and each of the family's lists (lists.js). -->
+        <div id="bookmark-lists" class="shelf-chips"></div>
         <p id="bookmark-whose"></p>
         <p id="bookmark-count" role="status"></p>
         <div id="bookmark-cards" class="cards"></div>
+      </section>
+      <!-- Every series as a row of pictures in reading order (series.js). -->
+      <section id="series" hidden>
+        <label class="series-find"
+          >Find a series<input id="series-search" type="search" autocomplete="off"
+        /></label>
+        <div id="series-chips" class="shelf-chips"></div>
+        <p id="series-count" role="status"></p>
+        <div id="series-rows" class="series-rows"></div>
+        <button type="button" id="series-more" hidden>Show more</button>
+      </section>
+      <!-- What a reader, or the family, read in a year (review.js). -->
+      <section id="review" hidden>
+        <div class="archive-tools">
+          <label>Year<select id="review-year"></select></label>
+          <label>Whose year<select id="review-reader"></select></label>
+          <button type="button" id="review-save">Save as a picture</button>
+        </div>
+        <div id="review-panels" class="today"></div>
+        <p id="review-note" class="small" hidden>
+          A book counts in the year it was marked Finished here. Mark one from its card, or from the
+          home page, and it appears.
+        </p>
       </section>
       <section id="insights" hidden>
         <div id="insight-figures" class="stats"></div>
@@ -736,7 +829,15 @@
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-bookmark"></use></svg
             ><span class="row-link__text"
-              >Bookmarks<small>Everything you marked to find again</small></span
+              >Bookmarks<small>Your bookmarks and the family&rsquo;s lists</small></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
+          <a class="row-link" href="#/series"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-series"></use></svg
+            ><span class="row-link__text"
+              >Series<small>Every series in order, with what is missing</small></span
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-next"></use></svg
           ></a>
@@ -766,11 +867,98 @@
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-next"></use></svg
           ></a>
+          <a class="row-link" href="#/review"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-calendar"></use></svg
+            ><span class="row-link__text"
+              >Year in review<small>What you, or the family, read this year</small></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
         </div>
       </div>
     </nav>
+    <div id="select-bar" class="select-bar" role="region" aria-label="Selected copies" hidden>
+      <p id="select-count" role="status"></p>
+      <div class="select-actions">
+        <button type="button" data-do="all">Select all</button>
+        <button type="button" data-do="lend">Lend</button>
+        <button type="button" data-do="return">Returned</button>
+        <button type="button" data-do="move">Move</button>
+        <button type="button" data-do="bookmark">Bookmark</button>
+        <button type="button" data-do="lists">Lists</button>
+        <button type="button" data-do="done" class="select-done">Done</button>
+      </div>
+    </div>
     <!-- Short messages about what just happened (toasts.js). -->
     <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+    <dialog id="search-dialog" class="search-dialog" aria-label="Search everything">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <form id="quick-search" class="home-search" role="search">
+        <label class="visually-hidden" for="quick-query">Search everything you own</label>
+        <input
+          id="quick-query"
+          type="search"
+          placeholder="Search everything you own…"
+          enterkeyhint="search"
+          autocomplete="off"
+        />
+        <button>Search</button>
+      </form>
+      <ul id="quick-results" class="home-results" aria-label="Matches" hidden></ul>
+    </dialog>
+    <dialog id="list-pick" aria-labelledby="list-pick-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="list-pick-heading">Lists</h2>
+      <p id="list-pick-what" class="small"></p>
+      <div id="list-pick-lists" class="shelf-chips"></div>
+      <form id="list-new-form">
+        <label>New list<input name="name" maxlength="60" autocomplete="off" /></label>
+        <button>Make the list and add</button>
+      </form>
+      <p id="list-new-note" class="small" role="status"></p>
+    </dialog>
+    <dialog id="list-edit" aria-labelledby="list-edit-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="list-edit-heading">New list</h2>
+      <p class="small">
+        A list holds whatever you put on it, from any collection, and is shared with the family.
+      </p>
+      <form id="list-edit-form">
+        <label>List name<input name="name" maxlength="60" required autocomplete="off" /></label>
+        <button>Save list</button>
+        <button type="button" id="list-delete" hidden>Remove this list</button>
+      </form>
+      <p id="list-edit-note" class="small" role="status"></p>
+    </dialog>
+    <dialog id="bulk-lend" aria-labelledby="bulk-lend-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="bulk-lend-heading">Lend the selected copies</h2>
+      <p id="bulk-lend-what" class="small"></p>
+      <form id="bulk-lend-form">
+        <label>Borrower<input name="borrower" required maxlength="120" autocomplete="off" /></label>
+        <label>Date lent<input name="date" type="date" required /></label>
+        <label>Due back (optional)<input name="due" type="date" /></label>
+        <button>Lend them</button>
+      </form>
+      <p id="bulk-lend-note" class="small" role="status"></p>
+    </dialog>
     <dialog id="shelf-dialog" aria-labelledby="shelf-heading">
       <button class="close" aria-label="Close" title="Close" data-icon-button="only">
         <svg class="ui-icon" aria-hidden="true" focusable="false">

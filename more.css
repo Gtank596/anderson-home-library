@@ -1,0 +1,442 @@
+/* The newer parts of the library: ratings, lists, selecting several cards, the Series
+   page, reading goals, a reader's own look, the year in review, and searching from
+   every page. Colours come from the variables in style.css, so every theme applies. */
+
+/* ---- The header's search button, and its dialog ----------------------------------- */
+button.icon-link {
+  padding: 0;
+  background: none;
+}
+button.icon-link:hover {
+  background: none;
+}
+.sync-chip + .icon-link,
+#open-search + .icon-link {
+  margin-left: -1.25rem;
+}
+.search-dialog {
+  width: min(36rem, 94vw);
+  margin-top: 12vh;
+}
+.search-dialog .close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+}
+.search-dialog .home-search {
+  margin-top: 3rem;
+}
+
+/* ---- A copy's own page: bookmark, lists, where it is, and its rating --------------- */
+.detail-mark {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+.mark-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.3rem 0.95rem 0.3rem 0.75rem;
+  border-radius: 999px;
+}
+.detail-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.detail-rating:empty {
+  display: none;
+}
+.stars {
+  display: inline-flex;
+}
+.star {
+  min-width: 2.25rem;
+  min-height: 2.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--edge);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.star:hover {
+  background: none;
+  color: var(--gold);
+}
+.star[aria-pressed='true'] {
+  color: var(--gold);
+}
+.card-stars {
+  margin-top: 0.2rem;
+  color: var(--gold);
+  font-size: 0.8rem;
+}
+
+/* ---- Selecting several cards ---------------------------------------------------- */
+.chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  border-style: solid;
+  background: var(--hover);
+  color: var(--text);
+}
+main.selecting {
+  padding-bottom: 7rem;
+}
+main.selecting .card {
+  cursor: pointer;
+}
+.card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.card-check {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  color: var(--bg);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.card.selected .card-check {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.select-bar {
+  position: fixed;
+  z-index: 9;
+  right: 0;
+  bottom: calc(var(--tabbar) + env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem 1rem;
+  padding: 0.6rem 4%;
+  border-top: 1px solid var(--accent);
+  background: var(--panel);
+  box-shadow: 0 -8px 24px #0005;
+}
+.select-bar p {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+.select-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.select-actions button {
+  min-height: 38px;
+  padding: 0.25rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+}
+.select-actions .select-done {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+/* Messages sit above the bar while it is showing. */
+body:has(#select-bar:not([hidden])) .toasts {
+  bottom: calc(var(--tabbar) + 6.5rem + env(safe-area-inset-bottom));
+}
+#custom-library .resultbar {
+  margin: 1rem 0;
+}
+#list-new-form,
+#list-edit-form,
+#bulk-lend-form,
+#goal-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 24rem;
+  margin: 1rem 0;
+}
+#list-pick,
+#list-edit,
+#bulk-lend {
+  width: min(32rem, 94vw);
+}
+
+/* ---- The Series page -------------------------------------------------------------- */
+.series-find {
+  max-width: 28rem;
+  margin: 0.5rem 0 1rem;
+}
+.series-rows {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.series-row h3 {
+  margin: 0 0 0.7rem;
+  font:
+    1.35rem/1.25 Georgia,
+    serif;
+}
+.series-row h2 {
+  margin-bottom: 0.25rem;
+}
+.series-row > .small {
+  margin: 0.2rem 0 0;
+}
+/* A volume the family does not own: an empty place, and a way to wish for it. */
+.book-tile.ghost {
+  cursor: default;
+}
+.tile-ghost {
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--edge);
+  box-shadow: none;
+  color: var(--muted);
+}
+.tile-ghost .tile-title {
+  padding: 0.3rem;
+  text-align: center;
+}
+.book-tile.ghost .row-action {
+  align-self: flex-start;
+  margin-top: 0.3rem;
+  min-height: 32px;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.75rem;
+}
+#series-more {
+  margin-bottom: 2rem;
+}
+
+/* ---- Reading goals ------------------------------------------------------------------ */
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.2rem 0 0.6rem;
+}
+.goal p {
+  margin: 0;
+}
+.goal-line {
+  color: var(--text);
+  font-weight: 600;
+}
+.ring {
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+}
+.ring-track,
+.ring-mark {
+  fill: none;
+  stroke-width: 9;
+}
+.ring-track {
+  stroke: var(--line);
+}
+.ring-mark {
+  stroke: var(--chart);
+  stroke-linecap: round;
+}
+.ring-figure {
+  fill: var(--text);
+  font:
+    26px Georgia,
+    serif;
+}
+.ring-of {
+  fill: var(--muted);
+  font: 11px system-ui;
+}
+
+/* ---- Profile: the look, and the home page's panels -------------------------------- */
+#profile h2 {
+  margin: 2.2rem 0 0.6rem;
+  font-size: 1.3rem;
+}
+.look-group {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+.look-group legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.look-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.look-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.3rem 0.95rem;
+  border-radius: 999px;
+}
+.look-option[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--hover);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.swatch {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+}
+.swatch-violet {
+  background: #8f6fe8;
+}
+.swatch-blue {
+  background: #4f8fe0;
+}
+.swatch-teal {
+  background: #2aa79c;
+}
+.swatch-green {
+  background: #4fae63;
+}
+.swatch-amber {
+  background: #d39a2c;
+}
+.swatch-rose {
+  background: #d9608a;
+}
+.home-layout {
+  max-width: 28rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.home-layout li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.home-layout label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text);
+  font-size: 1rem;
+}
+.home-layout input {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.layout-moves {
+  display: flex;
+  gap: 0.3rem;
+}
+.layout-moves button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+
+/* ---- The year in review ------------------------------------------------------------- */
+#review {
+  padding-bottom: 3rem;
+}
+#review .archive-tools {
+  align-items: end;
+}
+#review-panels {
+  margin-top: 1.25rem;
+}
+.review-hero {
+  flex-direction: row;
+  align-items: center;
+  gap: 1.5rem;
+}
+.review-hero p {
+  margin: 0.2rem 0 0;
+}
+.review-figure {
+  flex: none;
+  min-width: 5rem;
+  margin: 0;
+  color: var(--accent);
+  font:
+    clamp(3.5rem, 12vw, 6rem) / 1 Georgia,
+    serif;
+  text-align: center;
+}
+.review-lead {
+  color: var(--text);
+  font:
+    1.35rem/1.3 Georgia,
+    serif;
+}
+.review-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.today-panel .review-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.review-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Shown on the shelf map --------------------------------------------------------- */
+.cubby.found {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+.placement-link.found {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+@media (max-width: 650px) {
+  .select-bar {
+    padding: 0.5rem 3%;
+  }
+  .select-actions button {
+    padding: 0.2rem 0.65rem;
+    font-size: 0.82rem;
+  }
+  .review-hero {
+    gap: 1rem;
+  }
+  .sync-chip + .icon-link,
+  #open-search + .icon-link {
+    margin-left: -0.5rem;
+  }
+}
+@media print {
+  .select-bar {
+    display: none;
+  }
+}

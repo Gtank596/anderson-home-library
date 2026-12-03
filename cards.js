@@ -138,6 +138,11 @@ function pressBookmark(button) {
 }
 
 // ---- Cards -----------------------------------------------------------------------------
+// Selecting several cards at once (see select.js): whether that is going on, the copies
+// picked so far, and every copy the current search and filters show.
+let selecting = false,
+  shownIds = [];
+const selection = new Set();
 /** What every card on a page needs to know, worked out once: see cardInfo(). */
 function cardInfo(context = queryContext()) {
   return { context, marks: context.bookmarks || bookmarkedIds(), reader: bookmarkReader() };
@@ -191,11 +196,26 @@ function cardStatus(r, info) {
 }
 /** The parts every card shares, around what is particular to its collection. */
 function cardShell(r, info, { kind, key, picture, where, title, body, tags }) {
-  const status = cardStatus(r, info);
-  const all = [...status.tags, ...tags];
+  const status = cardStatus(r, info),
+    all = [...status.tags, ...tags],
+    rating = copyRating(r),
+    picked = selecting && selection.has(r.id);
+  // While cards are being selected, a press picks the card and its own buttons are put away.
+  const actions = selecting
+    ? ''
+    : status.action +
+      (info.listId
+        ? cardAction(
+            'data-unlist',
+            r.id,
+            'Remove from list',
+            ' data-list="' + esc(info.listId) + '"',
+          )
+        : '');
   return (
     '<article class="card ' +
     kind +
+    (picked ? ' selected' : '') +
     '" ' +
     key +
     '="' +
@@ -204,17 +224,22 @@ function cardShell(r, info, { kind, key, picture, where, title, body, tags }) {
     picture +
     '</span><div class="card-text"><span class="location">' +
     esc(r.loan ? 'Out on loan' : where) +
-    '</span><h3><button type="button" class="card-open" data-open="' +
-    esc(r.id) +
-    '">' +
+    '</span><h3><button type="button" class="card-open" ' +
+    (selecting
+      ? 'data-pick="' + esc(r.id) + '" aria-pressed="' + picked + '"'
+      : 'data-open="' + esc(r.id) + '"') +
+    '>' +
     esc(title) +
     '</button></h3>' +
     body +
+    (rating.count ? '<span class="card-stars">' + esc(ratingWords(r, true)) + '</span>' : '') +
     (status.line ? '<p class="card-loan">' + status.line + '</p>' : '') +
     (all.length ? '<span class="card-tags">' + all.join('') + '</span>' : '') +
-    (status.action ? '<div class="card-actions">' + status.action + '</div>' : '') +
+    (actions ? '<div class="card-actions">' + actions + '</div>' : '') +
     '</div>' +
-    bookmarkButton(r, info.marks.has(r.id)) +
+    (selecting
+      ? '<span class="card-check" aria-hidden="true">' + (picked ? '✓' : '') + '</span>'
+      : bookmarkButton(r, info.marks.has(r.id))) +
     '</article>'
   );
 }
@@ -280,12 +305,31 @@ function anyCard(r, info, named = false) {
 }
 /** A press anywhere in a list of cards: open the copy, bookmark it, or its one button. */
 function cardClick(e) {
+  if (selecting) {
+    // Any part of a card picks it, or lets it go.
+    const card = e.target.closest('.card');
+    const id = card?.dataset.id || card?.dataset.item;
+    if (id) pickCard(id);
+    else if (e.target.closest('[data-clear]')) applyQuery({ sort: $('#sort').value });
+    return;
+  }
   const button = e.target.closest('button');
   if (!button) return;
   const d = button.dataset;
   if (d.open) detail(d.open);
   else if (d.bookmark) pressBookmark(button);
-  else if (d.return) {
+  else if (d.unlist) {
+    const list = d.list,
+      id = d.unlist;
+    if (!setListed(list, [id], false)) return;
+    render();
+    toast('Taken off the list.', {
+      action: 'Undo',
+      onAction: () => {
+        if (setListed(list, [id], true)) render();
+      },
+    });
+  } else if (d.return) {
     if (saveLoans([d.return], null)) render();
   } else if (d.finish) {
     if (setReaderStatus(d.finish, d.reader, 'Finished')) render();
@@ -295,27 +339,112 @@ function cardClick(e) {
 }
 $('#cards').onclick = cardClick;
 
-// ---- The Bookmarks page ------------------------------------------------------------
-/** Everything this device's reader has bookmarked, in every collection, the latest first. */
-function drawBookmarks() {
-  const reader = devicePref('reader') || '',
-    marked = bookmarksOf(lendable()),
-    info = cardInfo();
-  $('#bookmark-whose').innerHTML = reader
-    ? esc('These are ' + reader + '’s bookmarks, the latest first.')
-    : 'These are the family’s bookmarks, the latest first. ' +
-      '<a href="#/profile">Tell this device who you are</a> to keep a list of your own.';
-  $('#bookmark-count').textContent = marked.length
-    ? marked.length + (marked.length === 1 ? ' bookmark' : ' bookmarks')
-    : '';
-  $('#bookmark-cards').innerHTML =
-    marked.map((r) => anyCard(r, info, true)).join('') ||
-    '<div class="empty"><p>Nothing is bookmarked yet. Press the bookmark in the corner of ' +
-      'any card to keep it here.</p><a href="#/catalog">Open the collection</a></div>';
+// ---- A copy's own page: its bookmark, its lists, its rating --------------------------
+/** A copy's rating in words: "★ 4.5 from 2 readers", or for a card "★ 4.5 · 2 ratings". */
+function ratingWords(r, brief = false) {
+  const { count, average } = copyRating(r);
+  if (!count) return '';
+  const figure = '★ ' + Math.round(average * 10) / 10;
+  return brief
+    ? figure + (count > 1 ? ' · ' + count + ' ratings' : '')
+    : figure + ' from ' + count + (count === 1 ? ' reader' : ' readers');
 }
-$('#bookmark-cards').onclick = cardClick;
-// The copy's own page has a bookmark button too.
+/** Five stars to press, showing what one reader gave. Pressing their rating again clears it. */
+function starPicker(r, reader) {
+  const key = norm(reader).trim(),
+    mine = (r.readers || []).find((n) => norm(n.name).trim() === key)?.rating || 0;
+  return (
+    '<span class="stars" role="group" aria-label="' +
+    esc(reader + '’s rating') +
+    '">' +
+    [1, 2, 3, 4, 5]
+      .map(
+        (n) =>
+          '<button type="button" class="star" data-rate="' +
+          n +
+          '" aria-pressed="' +
+          (n <= mine) +
+          '" aria-label="' +
+          n +
+          (n === 1 ? ' star' : ' stars') +
+          '" title="' +
+          (n === mine ? 'Remove your rating' : n + (n === 1 ? ' star' : ' stars')) +
+          '">★</button>',
+      )
+      .join('') +
+    '</span>'
+  );
+}
+/** The rows under a copy's title: bookmark, lists, where it is, and its rating. */
+function detailMarksInner(r) {
+  const reader = devicePref('reader') || '',
+    lists = typeof listsHolding === 'function' ? listsHolding(r.id).size : 0,
+    glyph = (name) =>
+      '<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-' +
+      name +
+      '"></use></svg>',
+    onMap =
+      !r.collectionId &&
+      !r.loan &&
+      r.data['Shelf Area'] === 'Pretty Side' &&
+      /^P\d\d$/.test(r.data['Shelf Code'] || '');
+  return (
+    '<div class="detail-mark">' +
+    bookmarkButton(r, bookmarkedIds().has(r.id), true) +
+    '<button type="button" class="mark-button" data-lists>' +
+    glyph('list') +
+    '<span>Lists' +
+    (lists ? ' · ' + lists : '') +
+    '</span></button>' +
+    (onMap
+      ? '<button type="button" class="mark-button" data-map>' +
+        glyph('shelves') +
+        '<span>Show on the shelf map</span></button>'
+      : '') +
+    (!r.collectionId && r.data.Series
+      ? '<button type="button" class="mark-button" data-series-page="' +
+        esc(r.data.Series) +
+        '">' +
+        glyph('collection') +
+        '<span>The series</span></button>'
+      : '') +
+    '</div><div class="detail-rating">' +
+    (reader ? '<span>Your rating</span>' + starPicker(r, reader) : '') +
+    '<span class="rating-words">' +
+    esc(ratingWords(r)) +
+    '</span></div>'
+  );
+}
+function detailMarks(r) {
+  return '<div class="detail-marks" data-for="' + esc(r.id) + '">' + detailMarksInner(r) + '</div>';
+}
+/** Redraws those rows on the copy's page that is open, after something about them changed. */
+function refreshDetailMarks() {
+  const box = $('#detail-body').querySelector?.('.detail-marks');
+  const record = box && state.records.find((r) => r.id === box.dataset.for);
+  if (record) box.innerHTML = detailMarksInner(record);
+}
 $('#detail-body').onclick = (e) => {
-  const button = e.target.closest('button[data-bookmark]');
-  if (button) pressBookmark(button);
+  const button = e.target.closest('button'),
+    id = button?.closest('.detail-marks')?.dataset.for;
+  if (!id) return;
+  const d = button.dataset;
+  if (d.bookmark) pressBookmark(button);
+  else if (d.rate) {
+    const reader = devicePref('reader') || '',
+      record = state.records.find((r) => r.id === id),
+      mine =
+        (record.readers || []).find((n) => norm(n.name).trim() === norm(reader).trim())?.rating ||
+        0,
+      stars = Number(d.rate);
+    if (setReaderRating(id, reader, stars === mine ? 0 : stars)) {
+      refreshDetailMarks();
+      render();
+    }
+  } else if (button.hasAttribute('data-lists')) openListPicker([id]);
+  else if (button.hasAttribute('data-map')) showOnMap(id);
+  else if (d.seriesPage) {
+    $('#detail').close();
+    openSeries(d.seriesPage);
+  }
 };

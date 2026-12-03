@@ -1,8 +1,9 @@
 'use strict';
 
-function moveStack() {
+// `preset` are copies already chosen, when they were selected on the Collection page.
+function moveStack(preset = []) {
   const copies = lendable(),
-    chosen = new Set();
+    chosen = new Set(preset);
   const locations = new Map();
   for (const r of copies) {
     const name = homeShelf(r);

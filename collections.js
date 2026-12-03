@@ -200,6 +200,7 @@ function renderCollections() {
     )
     .join('');
   const shown = customOnly ? chips.find(([key]) => key === customOnly)[2] : rows;
+  shownIds = shown.map((r) => r.id);
   $('#custom-count').textContent =
     shown.length + ' physical ' + (shown.length === 1 ? 'copy' : 'copies');
   const totals = new Map();
@@ -609,9 +610,9 @@ function showItemDetail(copy) {
         copy.data[schema.title],
       ) || copy.data.Title,
     ) +
-    '</h2><div class="detail-mark">' +
-    bookmarkButton(copy, bookmarkedIds().has(copy.id), true) +
-    '</div><dl>' +
+    '</h2>' +
+    detailMarks(copy) +
+    '<dl>' +
     visible.map(row).join('') +
     '</dl><div id="loan-controls"></div><button id="edit-item">' +
     collectionGlyph('edit') +

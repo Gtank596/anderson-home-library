@@ -8,12 +8,15 @@
   const notice = (message) => {
     $('#sync-status').textContent = message;
   };
-  function snapshot(records, history, wishes = [], collections = [], shelves = [], bookmarks = []) {
+  // `parts` holds the other shared lists by name (see sharedParts in app.js); the
+  // library itself will do, since it carries each under the same name.
+  function snapshot(records, history, wishes = [], collections = [], parts = {}) {
     return {
       ...(collections.length ? { collections } : {}),
       ...(wishes.length ? { wishes } : {}),
-      ...(shelves.length ? { shelves } : {}),
-      ...(bookmarks.length ? { bookmarks } : {}),
+      ...Object.fromEntries(
+        sharedParts.filter((part) => parts[part]?.length).map((part) => [part, parts[part]]),
+      ),
       version: 1,
       catalogRevision: HANDOFF.revision,
       ...(catalogSha ? { catalogSha } : {}),
@@ -31,14 +34,7 @@
     followUp = 0;
   /** How many things this device holds that the shared file, as last seen, does not. */
   function waitingChanges() {
-    const mine = snapshot(
-      state.records,
-      state.history,
-      state.wishes,
-      state.collections,
-      state.shelves,
-      state.bookmarks,
-    );
+    const mine = snapshot(state.records, state.history, state.wishes, state.collections, state);
     const base = state.syncBase || empty();
     const byId = (list) => new Map((list || []).map((r) => [r.id, r]));
     const a = byId(mine.records),
@@ -47,8 +43,7 @@
     for (const id of new Set([...a.keys(), ...b.keys()])) if (!same(a.get(id), b.get(id))) count++;
     if (!same(mine.wishes, base.wishes)) count++;
     if (!same(mine.collections, base.collections)) count++;
-    if (!same(mine.shelves, base.shelves)) count++;
-    if (!same(mine.bookmarks, base.bookmarks)) count++;
+    for (const part of sharedParts) if (!same(mine[part], base[part])) count++;
     // A shelf check or an activity adds to the history without changing a copy.
     if (!count && mine.history.length !== base.history.length) count = 1;
     return count;
@@ -340,12 +335,20 @@
       const baseSets = byId(state.syncBase?.collections),
         mySets = byId(state.collections),
         theirSets = byId(remote.collections);
-      const baseShelves = byId(state.syncBase?.shelves),
-        myShelves = byId(state.shelves),
-        theirShelves = byId(remote.shelves);
-      const baseMarks = byId(state.syncBase?.bookmarks),
-        myMarks = byId(state.bookmarks),
-        theirMarks = byId(remote.bookmarks);
+      // Saved shelves, bookmarks, lists, goals and looks: each a list of things with an
+      // id, merged thing by thing.
+      const others = sharedParts.map((part) => ({
+        part,
+        base: byId(state.syncBase?.[part]),
+        mine: byId(state[part]),
+        theirs: byId(remote[part]),
+      }));
+      const partLabel = (part, item, id) =>
+        part === 'shelves'
+          ? 'Shelf ' + (item?.name || id)
+          : part === 'lists'
+            ? 'List ' + (item?.name || id)
+            : part + ' ' + id;
       // Merges this device's catalog with the shared one. `resolve` is asked about every
       // value that both sides changed since the last sync, always in the same order.
       const merge = (resolve) => {
@@ -382,31 +385,22 @@
             ),
           )
           .filter(Boolean);
-        const shelves = [...new Set([...myShelves.keys(), ...theirShelves.keys()])]
-          .map((id) =>
-            mergeValue(
-              baseShelves.get(id),
-              myShelves.get(id),
-              theirShelves.get(id),
-              'Shelf ' + (myShelves.get(id)?.name || theirShelves.get(id)?.name || id),
-              resolve,
-            ),
-          )
-          .filter(Boolean);
-        // A bookmark is the same to the letter on every device, so these never disagree:
-        // one added anywhere is kept, and one removed anywhere is gone.
-        const bookmarks = [...new Set([...myMarks.keys(), ...theirMarks.keys()])]
-          .map((id) =>
-            mergeValue(
-              baseMarks.get(id),
-              myMarks.get(id),
-              theirMarks.get(id),
-              'Bookmark ' + id,
-              resolve,
-            ),
-          )
-          .filter(Boolean);
-        return { records, wishes, collections, shelves, bookmarks };
+        // A bookmark or a list entry is the same to the letter on every device, so those
+        // never disagree: one added anywhere is kept, and one removed anywhere is gone.
+        const parts = {};
+        for (const { part, base, mine, theirs } of others)
+          parts[part] = [...new Set([...mine.keys(), ...theirs.keys()])]
+            .map((id) =>
+              mergeValue(
+                base.get(id),
+                mine.get(id),
+                theirs.get(id),
+                partLabel(part, mine.get(id) || theirs.get(id), id),
+                resolve,
+              ),
+            )
+            .filter(Boolean);
+        return { records, wishes, collections, parts };
       };
       // First pass: find what both sides changed, deciding nothing.
       const conflicts = [];
@@ -424,10 +418,8 @@
       }
       // Second pass: the same conflicts come up in the same order, now with an answer each.
       let answered = 0;
-      const { records, wishes, collections, shelves, bookmarks } = merge(
-        () => decisions[answered++],
-      );
-      const shared = snapshot(records, history, wishes, collections, shelves, bookmarks);
+      const { records, wishes, collections, parts } = merge(() => decisions[answered++]);
+      const shared = snapshot(records, history, wishes, collections, parts);
       validateCatalogs(shared);
       const content = encode(shared);
       if (content.length > 1320000)
@@ -439,8 +431,11 @@
         history,
         wishes,
         collections,
-        ...(shelves.length || state.shelves ? { shelves } : {}),
-        ...(bookmarks.length || state.bookmarks ? { bookmarks } : {}),
+        ...Object.fromEntries(
+          sharedParts
+            .filter((part) => parts[part].length || state[part])
+            .map((part) => [part, parts[part]]),
+        ),
         syncRepo: s.repo,
         syncBase: structuredClone(remote),
       };
@@ -455,11 +450,14 @@
         const news = state.syncBase
           ? remote.history.filter((h) => !known.has(JSON.stringify(h)))
           : [];
-        const others =
+        // Bookmarks, goals and looks are their reader's own business, not news.
+        const more =
           state.syncBase &&
           (!same(wishes, state.wishes || []) ||
             !same(collections, state.collections || []) ||
-            !same(shelves, state.shelves || []));
+            ['shelves', 'lists', 'listItems'].some(
+              (part) => !same(parts[part], state[part] || []),
+            ));
         // The merged state holds other devices' history, so it is not this device's to sign.
         if (!commit(next, undefined, undefined, true))
           throw Error('Browser storage could not save the merged catalog.');
@@ -473,7 +471,7 @@
           drawSeries();
           drawPicks();
         }
-        const count = Math.max(arrived.length, news.length, others ? 1 : 0);
+        const count = Math.max(arrived.length, news.length, more ? 1 : 0);
         if (count)
           toast(
             count + (count === 1 ? ' change' : ' changes') + ' arrived from another device.',

@@ -199,8 +199,11 @@ function page(globals = {}, saved = new Map(), realVault = false) {
         innerHTML: '',
         textContent: '',
         dataset: {},
-        classList: { toggle() {} },
+        classList: { toggle() {}, add() {}, remove() {} },
         querySelectorAll: () => [],
+        querySelector: () => null,
+        setAttribute() {},
+        getAttribute: () => null,
         showModal() {
           this.open = true;
         },
@@ -907,6 +910,8 @@ var filled=migrateHandoff(begun);`);
   const live = withCatalog();
   live.load(
     'cards.js',
+    'lists.js',
+    'select.js',
     'reading.js',
     'notebook.js',
     'smart-shelves.js',
@@ -915,6 +920,10 @@ var filled=migrateHandoff(begun);`);
     'today.js',
     'insights.js',
     'shelf-drag.js',
+    'series.js',
+    'goals.js',
+    'look.js',
+    'review.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -1562,6 +1571,249 @@ var filled=migrateHandoff(begun);`);
     'PASS: bookmarks for a reader and for the family, and the card every copy is shown as.',
   );
 
+  // ---- Ratings ---------------------------------------------------------------------------
+  // A reader rates a copy one to five stars; their status and their note are kept.
+  now("var rated = () => state.records.find(r => r.id === 'source-row-4')");
+  assert.equal(now("setReaderRating('source-row-4', 'Ann', 5)"), true);
+  assert.equal(now("setReaderRating('source-row-4', 'ann', 5)"), false);
+  assert.equal(now("setReaderRating('source-row-4', 'Ann', 6)"), false);
+  assert.equal(now("setReaderRating('no-such-copy', 'Ann', 3)"), false);
+  assert.equal(now("setReaderRating('source-row-4', 'Ben', 2)"), true);
+  assert.equal(now('JSON.stringify(copyRating(rated()))'), '{"count":2,"average":3.5}');
+  assert.equal(now('ratingWords(rated())'), '★ 3.5 from 2 readers');
+  assert.equal(now('ratingWords(rated(), true)'), '★ 3.5 · 2 ratings');
+  assert.equal(now("ratingWords({ readers: [{ name: 'Ann', status: 'Reading', note: '' }] })"), '');
+  now("setReaderStatus('source-row-4', 'Ann', 'Reading')");
+  assert.equal(
+    now("JSON.stringify(rated().readers.find(n => n.name === 'Ann'))"),
+    '{"name":"Ann","status":"Reading","note":"","rating":5}',
+  );
+  // Taking the rating away leaves a reader with nothing else to say out of the copy.
+  assert.equal(now("setReaderRating('source-row-4', 'Ben', 0)"), true);
+  assert.equal(now("rated().readers.some(n => n.name === 'Ben')"), false);
+  assert.equal(now("recordPasses(rated(), q({ quality: 'toprated' }), ctx)"), true);
+  assert.equal(now("recordPasses(active()[0], q({ quality: 'toprated' }), ctx)"), false);
+  assert.equal(
+    now(
+      'activityFeed(state.history, state.records).some(row => /Ann rated .* 5 stars/.test(row.text))',
+    ),
+    true,
+  );
+  assert.match(now("starPicker(rated(), 'Ann')"), /data-rate="5" aria-pressed="true"/);
+  assert.match(now('bookCard(rated(), info)'), /<span class="card-stars">★ 5<\/span>/);
+  assert.throws(
+    () =>
+      now(
+        "validateBackup({ ...structuredClone(state), records: [{ ...structuredClone(rated()), readers: [{ name: 'Ann', status: '', note: '', rating: 6 }] }] })",
+      ),
+    /reader notes/,
+  );
+
+  // ---- Named lists -----------------------------------------------------------------------
+  assert.equal(now("saveList(null, '   ')"), '');
+  now("var summer = saveList(null, ' Summer reads ')");
+  assert.match(now('summer'), /^list-/);
+  assert.equal(now("saveList(null, 'summer READS')"), '');
+  assert.equal(now("setListed(summer, ['source-row-6', 'source-row-7', 'no-such-copy'], true)"), 2);
+  assert.equal(now("setListed(summer, ['source-row-6'], true)"), 0);
+  assert.equal(now("setListed('no-such-list', ['source-row-6'], true)"), 0);
+  assert.equal(
+    now('JSON.stringify(listCopies(summer, lendable()).map(r => r.id))'),
+    '["source-row-7","source-row-6"]',
+  );
+  assert.equal(now("listsHolding('source-row-6').has(summer)"), true);
+  assert.equal(
+    now('JSON.stringify(state.listItems[0])'),
+    JSON.stringify({
+      id: now('summer') + '|source-row-6',
+      list: now('summer'),
+      copy: 'source-row-6',
+    }),
+  );
+  // In a list's own view a card can take itself off the list.
+  assert.match(
+    now("anyCard(state.records.find(r => r.id === 'source-row-6'), { ...info, listId: summer })"),
+    /data-unlist="source-row-6" data-list="list-/,
+  );
+  assert.equal(now("setListed(summer, ['source-row-6'], false)"), 1);
+  assert.equal(now("saveList(summer, 'Beach reads')"), now('summer'));
+  assert.equal(now('state.lists[0].name'), 'Beach reads');
+  // Removing a list removes what was on it, and both come back together.
+  now('var removed = removeList(summer)');
+  assert.equal(now('state.lists === undefined && state.listItems === undefined'), true);
+  assert.equal(now('removed.items.length'), 1);
+  assert.equal(now('restoreList(removed)'), true);
+  assert.equal(now('listCopies(summer, lendable()).length'), 1);
+  assert.throws(
+    () =>
+      now(
+        "validateBackup({ ...structuredClone(state), listItems: [{ id: 'x', list: summer, copy: 'source-row-6' }] })",
+      ),
+    /list entry/,
+  );
+
+  // ---- Selecting several cards -------------------------------------------------------------
+  now("selection.add('source-row-4'); selection.add('source-row-9'); selection.add('gone')");
+  assert.equal(now('pickedCopies().length'), 2);
+  now("var picks = selectionSummary(pickedCopies(), new Set(['source-row-9']))");
+  assert.equal(now('picks.count + picks.lendable.length + picks.out.length'), 4);
+  assert.equal(now('JSON.stringify(picks.unmarked)'), '["source-row-4"]');
+  // While selecting, a card is pressed to pick it: it has no bookmark and no button of its own.
+  now('selecting = true');
+  now("selection.add('n')");
+  now("var picked = bookCard(onCard({ loan: { borrower: 'Sam', date: '2026-02-01' } }), info)");
+  assert.match(now('picked'), /^<article class="card book-card selected" data-id="n">/);
+  assert.match(now('picked'), /class="card-open" data-pick="n" aria-pressed="true"/);
+  assert.equal(now('/data-bookmark|data-return/.test(picked)'), false);
+  now('selecting = false; selection.clear()');
+  // Several copies bookmarked in one change.
+  now('var marksBefore = bookmarkedIds().size');
+  assert.equal(
+    now("bookmarkMany(['source-row-4', 'source-row-9', 'source-row-9', 'no-such-copy'])"),
+    2,
+  );
+  assert.equal(now('bookmarkedIds().size - marksBefore'), 2);
+  assert.equal(now("bookmarkMany(['source-row-4'])"), 0);
+
+  // ---- The Series page -----------------------------------------------------------------------
+  now('var shelf = seriesShelf(runs)');
+  assert.equal(now('shelf.map(s => s.series).join()'), 'Embers,Solo,Tides');
+  assert.equal(now('seriesWords(shelf[2])'), '3 of 4 volumes · missing 3');
+  assert.equal(now('seriesWords(shelf[1])'), '1 of 3 volumes · missing 1 and 2');
+  assert.equal(now('JSON.stringify(shelf[0].missing)'), '["4","6","8"]');
+  assert.equal(now("listWords(['1', '2', '3'])"), '1, 2 and 3');
+  assert.equal(
+    now('seriesWords({ volumes: [{}, {}], other: [{}], owned: 2, missing: [] })'),
+    'All 2 volumes · 1 with no number recorded',
+  );
+
+  // ---- Reading goals -------------------------------------------------------------------------
+  // A book counts in the year it was marked Finished, while it still is.
+  now(`var gr = [
+    { id: 'a', data: { Title: 'A', Author: 'X', Genre: 'Fantasy' }, readers: [{ name: 'Ann', status: 'Finished', note: '', rating: 5 }] },
+    { id: 'b', data: { Title: 'B', Author: 'X', Genre: 'Mystery / Fantasy' }, readers: [{ name: 'Ann', status: 'Reading', note: '' }] },
+    { id: 'c', data: { Title: 'C', Author: 'Y', Genre: 'Mystery' }, readers: [{ name: 'Ben', status: 'Finished', note: '' }] },
+  ]`);
+  now(`var gh = [
+    { id: 'a', action: 'reader note', at: '2026-02-10T12:00:00.000Z', before: [], after: [{ name: 'Ann', status: 'Finished', note: '' }] },
+    { id: 'b', action: 'reader note', at: '2026-03-10T12:00:00.000Z', before: [], after: [{ name: 'Ann', status: 'Finished', note: '' }] },
+    { id: 'c', action: 'reader note', at: '2025-12-30T12:00:00.000Z', before: [], after: [{ name: 'Ben', status: 'Finished', note: '' }] },
+    { id: 'a', action: 'reader note', at: '2026-02-11T12:00:00.000Z', before: [{ name: 'Ann', status: 'Finished', note: '' }], after: [{ name: 'Ann', status: 'Finished', note: '', rating: 5 }] },
+    { id: 'a', action: 'lend', at: '2026-04-01T12:00:00.000Z', after: { borrower: 'Sam', date: '2026-04-01' } },
+    { id: 'a', action: 'return', at: '2026-04-11T12:00:00.000Z' },
+    { id: 'c', action: 'lend', at: '2026-05-01T12:00:00.000Z', after: { borrower: 'Kit', date: '2026-05-01' } },
+    { id: 'a', action: 'lend', at: '2026-06-01T12:00:00.000Z', after: { borrower: 'Sam', date: '2026-06-01' } },
+  ]`);
+  assert.equal(
+    now("JSON.stringify(finishes(gh, gr).map(f => f.record.id + ':' + f.reader + ':' + f.day))"),
+    '["c:Ben:2025-12-30","a:Ann:2026-02-10"]',
+  );
+  assert.equal(now("finishedIn(gh, gr, 2026, 'ann').length"), 1);
+  assert.equal(now("finishedIn(gh, gr, 2026, 'Ben').length"), 0);
+  assert.equal(now('finishedIn(gh, gr, 2025).length'), 1);
+  assert.equal(now("setGoal('Ann', 2026, 12)"), true);
+  assert.equal(now("goalOf('ann', 2026)"), 12);
+  assert.equal(now("goalOf('Ann', 2027) + goalOf('Ben', 2026)"), 0);
+  assert.equal(
+    now("setGoal('Ann', 2026, 12) || setGoal('', 2026, 5) || setGoal('Ann', 2026, 1.5)"),
+    false,
+  );
+  assert.equal(now("goalProgress(3, 12, '2026-07-02').words"), '3 behind an even pace. 9 to go.');
+  assert.equal(now("goalProgress(7, 12, '2026-07-02').words"), 'On pace. 5 to go.');
+  assert.equal(now("goalProgress(12, 12, '2026-07-02').words"), 'Goal reached.');
+  assert.equal(now("goalProgress(14, 12, '2026-07-02').words"), 'Goal reached, with 2 to spare.');
+  assert.match(
+    now('goalRing(3, 12)'),
+    /aria-label="3 of 12 books"[\s\S]*stroke-dasharray="25.00 100"/,
+  );
+  assert.equal(now("goalRing(0, 12).includes('ring-mark')"), false);
+
+  // ---- A reader's own look, and their home page ----------------------------------------------
+  assert.equal(
+    now('JSON.stringify(lookFor())'),
+    '{"theme":"dark","accent":"violet","size":"normal"}',
+  );
+  assert.equal(now("saveProfile({ theme: 'light', accent: 'teal' })"), true);
+  assert.equal(
+    now('JSON.stringify(lookFor())'),
+    '{"theme":"light","accent":"teal","size":"normal"}',
+  );
+  assert.equal(
+    now("JSON.stringify(lookFor('ben'))"),
+    '{"theme":"dark","accent":"violet","size":"normal"}',
+  );
+  assert.equal(
+    now('JSON.stringify(state.profiles)'),
+    '[{"theme":"light","accent":"teal","id":"reader:ann","reader":"ann"}]',
+  );
+  assert.equal(now("saveProfile({ theme: 'light' })"), false);
+  // The panels of the home page, in the reader's order, with the ones they turned off.
+  assert.equal(
+    now('homeLayout().map(p => p.name).join()'),
+    now('Object.keys(homePanelNames).join()'),
+  );
+  now("saveProfile({ hide: ['pick'], order: ['series', 'pick', 'no-such-panel'] })");
+  assert.equal(
+    now("homeLayout().map(p => p.name + (p.shown ? '' : '-off')).join()"),
+    'series,pick-off,goal,due,reading,list,picked,shelves,strip',
+  );
+  assert.throws(
+    () =>
+      now(
+        "validateBackup({ ...structuredClone(state), profiles: [{ id: 'reader:ann', reader: 'ann', accent: 'neon' }] })",
+      ),
+    /profile/,
+  );
+
+  // Everything above is saved with the library, and a device that holds it opens again.
+  const reopened = withCatalog(new Map([[KEY, live.saved.get(KEY)]]));
+  assert.equal(reopened.run('storageError'), false);
+  assert.equal(
+    reopened.run(
+      "['bookmarks', 'lists', 'listItems', 'goals', 'profiles'].every(part => state[part].length > 0)",
+    ),
+    true,
+  );
+  // A profile with nothing chosen is not kept.
+  now("saveProfile({ theme: 'dark', accent: 'violet', hide: [], order: [] })");
+  assert.equal(now('state.profiles'), undefined);
+  now("setGoal('Ann', 2026, 0)");
+  assert.equal(now('state.goals'), undefined);
+
+  // ---- The year in review ----------------------------------------------------------------------
+  now(
+    "var year = yearReview(gh, gr, 2026, 'Ann', '2026-07-02', new Map([['a', '2026-01-05'], ['z', '2025-01-01']]))",
+  );
+  assert.equal(now('year.finished.length'), 1);
+  assert.equal(
+    now('JSON.stringify([year.genres, year.authors, year.busiest])'),
+    '[[["Fantasy",1]],[["X",1]],"2026-02"]',
+  );
+  assert.equal(now('year.favourites.map(r => r.id).join()'), 'a');
+  // Lending and additions are the whole library's: three loans, one book lent twice, one still out.
+  assert.equal(now('year.lent + year.added'), 4);
+  assert.equal(now("year.mostLent.record.id + ':' + year.mostLent.count"), 'a:2');
+  assert.equal(
+    now("year.longest.record.id + ':' + year.longest.days + ':' + year.longest.borrower"),
+    'c:62:Kit',
+  );
+  assert.equal(now('reviewLines(year)[0]'), 'Ann finished 1 book in 2026.');
+  assert.equal(
+    now("reviewLines(yearReview(gh, gr, 2026, 'Ben', '2026-07-02'))[0]"),
+    'Ben has not marked a book finished in 2026 yet.',
+  );
+  assert.equal(now("yearReview(gh, gr, 2025, '', '2026-07-02').finished[0].reader"), 'Ben');
+  assert.equal(now("JSON.stringify(reviewYears(gh, '2026-07-02'))"), '[2026,2025]');
+  assert.equal(
+    now(
+      "JSON.stringify(loanSpans(gh, '2026-07-02').map(s => s.id + ':' + s.days + ':' + (s.to ? 'back' : 'out')))",
+    ),
+    '["a:10:back","c:62:out","a:31:out"]',
+  );
+  console.log(
+    'PASS: ratings, named lists, selecting several cards, series rows, reading goals, a reader’s look and home page, and the year in review.',
+  );
+
   // ---- The page itself ---------------------------------------------------------
   // The offline worker saves the scripts index.html lists; each must exist, and none may be inline.
   const html = script('index.html');
@@ -1611,6 +1863,8 @@ var filled=migrateHandoff(begun);`);
     'activity',
     'insights',
     'bookmarks',
+    'series',
+    'review',
     'settings',
     'profile',
     'history',

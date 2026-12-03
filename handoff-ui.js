@@ -180,3 +180,24 @@ function renderHandoff() {
       state.handoffConflicts.map((r) => dl(r)).join('')
     : '';
 }
+
+/** Opens the Pretty Side with a copy's cubby open and pointed out. */
+function showOnMap(id) {
+  const copy = state.records.find((r) => r.id === id),
+    code = copy?.data['Shelf Code'];
+  if (!copy || !code) return;
+  if ($('#detail').open) $('#detail').close();
+  navigate('pretty');
+  // With nothing narrowing the page, the cubby lists everything in it.
+  applyQuery({ sort: $('#sort').value });
+  const cubby = [...$('#shelf-map-grid').querySelectorAll('.cubby')].find(
+    (c) => c.dataset.shelf === code,
+  );
+  if (!cubby) return;
+  cubby.open = true;
+  cubby.classList.add('found');
+  for (const link of cubby.querySelectorAll('[data-copy]'))
+    if (link.dataset.copy === id) link.classList.add('found');
+  cubby.scrollIntoView({ block: 'center' });
+  toast((copy.data.Title || 'This copy') + ' is in ' + code + '.');
+}

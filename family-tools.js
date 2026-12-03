@@ -35,6 +35,7 @@ function drawGlobalSearch(custom) {
   $('#global-count').textContent =
     result.length + ' ' + (result.length === 1 ? 'copy' : 'copies') + ' across all collections';
   const info = cardInfo();
+  shownIds = result.map((r) => r.id);
   $('#global-cards').innerHTML =
     result
       .slice(0, globalLimit)

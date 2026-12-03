@@ -202,6 +202,7 @@ function readerForm(id) {
       (n) => readerKey(n.name) === readerKey(form.elements.reader.value),
     );
     form.elements.status.value = entry?.status || '';
+    form.elements.rating.value = entry?.rating || '';
     form.elements.note.value = entry?.note || '';
   }
   loadEntry();
@@ -215,8 +216,10 @@ function readerForm(id) {
     const before = copy.readers || [];
     copy.readers = before.filter((n) => readerKey(n.name) !== readerKey(name));
     const status = form.elements.status.value,
+      rating = Number(form.elements.rating.value),
       note = form.elements.note.value.trim();
-    if (status || note) copy.readers.push({ name, status, note });
+    if (status || note || rating)
+      copy.readers.push({ name, status, note, ...(rating ? { rating } : {}) });
     next.history.push({
       id,
       action: 'reader note',
@@ -279,7 +282,10 @@ function drawProfile() {
   panel.innerHTML =
     '<h3>' +
     esc(name) +
-    '</h3><div class="profile-shelves">' +
+    '</h3>' +
+    // This year's reading goal, when the reader has set one (goals.js).
+    (typeof goalBlock === 'function' ? goalBlock(name, localDay()) : '') +
+    '<div class="profile-shelves">' +
     [...lists]
       .map(
         ([label, list]) =>
@@ -325,6 +331,8 @@ function chooseReader(name) {
   setDevicePref('reader', name);
   // Bookmarks made before the device had a reader come along (see cards.js).
   if (typeof adoptBookmarks === 'function') adoptBookmarks(before);
+  // The look is each reader's own (look.js).
+  if (typeof applyLook === 'function') applyLook();
   $('#reader-name').value = name;
   updateReadingMenus();
   drawProfile();
@@ -345,7 +353,7 @@ function setReaderStatus(id, name, status) {
   const who = old?.name || name.trim();
   copy.readers = [
     ...before.filter((n) => readerKey(n.name) !== readerKey(name)),
-    { name: who, status, note: old?.note || '' },
+    { name: who, status, note: old?.note || '', ...(old?.rating ? { rating: old.rating } : {}) },
   ];
   next.history.push({
     id,
@@ -359,6 +367,45 @@ function setReaderStatus(id, name, status) {
     next,
     'reading status of ' + title,
     who + ' \u00b7 ' + title + ' marked as ' + status.toLowerCase() + '.',
+  );
+}
+/**
+ * Saves one reader's rating of one copy, one to five stars; 0 takes it away. Their
+ * status and note are kept. Returns whether anything changed.
+ */
+function setReaderRating(id, name, rating) {
+  const next = structuredClone(state),
+    copy = next.records.find((r) => r.id === id);
+  if (!copy || !String(name || '').trim() || ![0, 1, 2, 3, 4, 5].includes(rating)) return false;
+  const before = copy.readers || [];
+  const old = before.find((n) => readerKey(n.name) === readerKey(name));
+  if ((old?.rating || 0) === rating) return false;
+  const who = old?.name || name.trim();
+  const entry = {
+    name: who,
+    status: old?.status || '',
+    note: old?.note || '',
+    ...(rating ? { rating } : {}),
+  };
+  copy.readers = [
+    ...before.filter((n) => readerKey(n.name) !== readerKey(name)),
+    // A reader with no status, no note and no rating has nothing left to say.
+    ...(entry.status || entry.note || rating ? [entry] : []),
+  ];
+  next.history.push({
+    id,
+    action: 'reader note',
+    at: new Date().toISOString(),
+    before,
+    after: copy.readers,
+  });
+  const title = (typeof copyTitle === 'function' && copyTitle(copy)) || copy.data.Title;
+  return commit(
+    next,
+    'rating of ' + title,
+    rating
+      ? who + ' \u00b7 ' + title + ' rated ' + rating + (rating === 1 ? ' star.' : ' stars.')
+      : who + ' \u00b7 rating of ' + title + ' removed.',
   );
 }
 $('#profile-form').onsubmit = (e) => {

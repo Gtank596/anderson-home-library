@@ -4,7 +4,6 @@
 :root {
   /* Chart marks. Deeper than the accent, which is too pale to read as a bar. */
   --chart: #9b7df0;
-  --good: #7fd1a0;
 }
 
 /* ---- Motion ------------------------------------------------------------------
@@ -142,16 +141,16 @@
   align-items: center;
   gap: 0.75rem;
   padding: 0.6rem 0.6rem 0.6rem 1rem;
-  border: 1px solid #645971;
+  border: 1px solid var(--edge);
   border-left: 4px solid var(--accent);
   border-radius: 10px;
-  background: #2a2c38;
+  background: var(--hover-soft);
   color: var(--text);
   box-shadow: 0 10px 30px #000a;
   pointer-events: auto;
 }
 .toast[data-kind='problem'] {
-  border-left-color: #f09a9a;
+  border-left-color: var(--bad);
 }
 .toast > span {
   flex: 1;
@@ -198,7 +197,7 @@
   min-width: 1.6rem;
   padding: 0 0.4rem;
   border-radius: 999px;
-  background: #3b354d;
+  background: var(--hover);
   color: var(--text);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
@@ -206,7 +205,7 @@
 }
 .shelf-chip[aria-pressed='true'] {
   border-color: var(--accent);
-  background: #3b354d;
+  background: var(--hover);
 }
 .shelf-chip[aria-pressed='true'] .chip-count {
   background: var(--accent);
@@ -299,10 +298,10 @@
 .today-banner {
   display: block;
   padding: 0.8rem 1.1rem;
-  border: 1px solid #3f7a59;
+  border: 1px solid var(--good-line);
   border-radius: 12px;
-  background: #1f3a2c;
-  color: #e6f7ec;
+  background: var(--good-wash);
+  color: var(--good-text);
   text-decoration: none;
 }
 .today-banner strong {
@@ -340,7 +339,7 @@
   text-align: left;
 }
 .home-results button:hover {
-  background: #2a2c38;
+  background: var(--hover-soft);
 }
 .home-results small {
   display: block;
@@ -543,10 +542,10 @@
 .new-tag {
   display: inline-block;
   padding: 0.05rem 0.45rem;
-  border: 1px solid #3f7a59;
+  border: 1px solid var(--good-line);
   border-radius: 4px;
-  background: #1f3a2c;
-  color: #c9f2d9;
+  background: var(--good-wash);
+  color: var(--good-text);
   font-size: 0.72rem;
 }
 #activity-more {
@@ -600,7 +599,7 @@
   opacity: 1;
 }
 .bar-row:not(:disabled):hover {
-  background: #2a2c38;
+  background: var(--hover-soft);
 }
 .bar-row:not(:disabled):hover .bar {
   filter: brightness(1.2);
@@ -706,7 +705,7 @@
   padding: 0.5rem 0.8rem;
   border: 1px solid var(--accent);
   border-radius: 8px;
-  background: #3b354d;
+  background: var(--hover);
   color: var(--text);
   box-shadow: 0 10px 30px #000a;
   font-size: 0.9rem;
@@ -726,8 +725,8 @@
 }
 .cubby.drop-target {
   border: 1px solid var(--accent);
-  background: #3b354d;
-  box-shadow: 0 0 0 3px #c6b3f455;
+  background: var(--hover);
+  box-shadow: 0 0 0 3px var(--accent-ring);
 }
 /* On the Pretty Side a long press picks a book up, so it must not select its text
    or open the browser's own menu. */
@@ -768,7 +767,7 @@
   font-weight: 600;
   text-align: left;
   text-decoration: underline;
-  text-decoration-color: #645971;
+  text-decoration-color: var(--edge);
   text-underline-offset: 3px;
 }
 .today-panel .copy-link:hover,

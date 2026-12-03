@@ -290,12 +290,18 @@ function drawToday() {
     '>' +
     esc(label) +
     '</button>';
-  const panels = [];
+  // Each panel is kept under its name, so the reader's own order can be applied at the
+  // end (see homeLayout in look.js). What other devices changed always comes first.
+  const sections = {};
+  const put = (name, html) => {
+    sections[name] = (sections[name] || '') + html;
+  };
 
   // What other devices changed since this one last looked.
   const news = arrivalSummary(state.history, state.records, arrivedKeys());
   if (news.total)
-    panels.push(
+    put(
+      'news',
       '<a class="today-banner today-wide" href="#/activity"><strong>Since you were last here</strong> ' +
         esc(
           news.total +
@@ -312,7 +318,8 @@ function drawToday() {
   const pick = todaysPick(books, today, reader, pickSkip.count);
   if (pick) {
     const notes = (pick.readers || []).filter((n) => n.note && readerKey(n.name) !== mine);
-    panels.push(
+    put(
+      'pick',
       '<section class="today-panel today-wide"><h2>' +
         (reader ? 'Today’s pick for you' : 'Today’s pick') +
         '</h2><div class="feature"><button type="button" class="feature-cover" data-copy="' +
@@ -343,7 +350,8 @@ function drawToday() {
 
   const due = loansDue(everything, today);
   if (due.length)
-    panels.push(
+    put(
+      'due',
       panel(
         'Due back',
         list(
@@ -371,7 +379,8 @@ function drawToday() {
   const yours = reading.filter((x) => mine && readerKey(x.name) === mine);
   const others = reading.filter((x) => !mine || readerKey(x.name) !== mine);
   if (yours.length)
-    panels.push(
+    put(
+      'reading',
       panel(
         'You’re reading',
         list(yours.slice(0, 5).map((x) => row(copy(x.record, x.record.data.Title), finish(x)))),
@@ -379,7 +388,8 @@ function drawToday() {
       ),
     );
   if (others.length)
-    panels.push(
+    put(
+      'reading',
       panel(
         reader ? 'The family is reading' : 'Reading now',
         list(
@@ -399,7 +409,8 @@ function drawToday() {
   if (reader) {
     const wanted = wantToRead(everything, reader);
     if (wanted.length)
-      panels.push(
+      put(
+        'list',
         panel(
           'Your reading list',
           list(
@@ -420,7 +431,8 @@ function drawToday() {
       );
     const picked = picksFor(state.history, everything, reader);
     if (picked.length)
-      panels.push(
+      put(
+        'picked',
         panel(
           'Picked for you',
           list(
@@ -443,7 +455,8 @@ function drawToday() {
   const wishes = new Set((state.wishes || []).filter((w) => !w.found).map((w) => norm(w.title)));
   const nudges = seriesNudges(books);
   if (nudges.length)
-    panels.push(
+    put(
+      'series',
       panel(
         'Nearly complete',
         list(
@@ -474,14 +487,15 @@ function drawToday() {
             );
           }),
         ),
-        ['#/reading', 'Series order in the Reading room'],
+        ['#/series', 'Every series'],
       ),
     );
 
   // Only the shelves someone saved: the built-in ones repeat what other panels say.
   const shelves = shelfSummaries(books, context).filter((s) => !s.builtIn);
   if (shelves.length)
-    panels.push(
+    put(
+      'shelves',
       panel(
         'Your shelves',
         '<div class="today-shelves">' +
@@ -514,10 +528,25 @@ function drawToday() {
         note: (how === 'returned' ? 'Returned' : 'Moved') + ' · ' + homeShelf(record),
       }));
   if (strip.length)
-    panels.push(stripPanel(added.length ? 'New on the shelves' : 'Back on the shelf', strip));
+    put('strip', stripPanel(added.length ? 'New on the shelves' : 'Back on the shelf', strip));
 
-  $('#today').innerHTML = panels.join('');
-  $('#today').hidden = !panels.length;
+  // This reader's goal for the year, once they have set one on Profile (goals.js).
+  const goal = reader && typeof goalBlock === 'function' ? goalBlock(reader, today) : '';
+  if (goal)
+    put(
+      'goal',
+      panel('Your ' + today.slice(0, 4) + ' goal', goal, ['#/review', 'Your year so far']),
+    );
+
+  const order =
+    typeof homeLayout === 'function'
+      ? homeLayout()
+          .filter((p) => p.shown)
+          .map((p) => p.name)
+      : Object.keys(homePanelNames);
+  const html = (sections.news || '') + order.map((name) => sections[name] || '').join('');
+  $('#today').innerHTML = html;
+  $('#today').hidden = !html;
 }
 
 // ---- Doing things from the page -----------------------------------------------------------
@@ -564,10 +593,7 @@ $('#today').onclick = (e) => {
   } else if (data.wish) {
     if (wishForVolume(data.wish, data.volume)) render();
   } else if (data.series) {
-    navigate('reading');
-    $('#series-name').value = data.series;
-    drawSeries();
-    $('#series-name').scrollIntoView({ block: 'center' });
+    openSeries(data.series);
   }
 };
 
@@ -582,10 +608,9 @@ function searchEverything(text) {
   $('#search-scope').value = elsewhere ? 'all' : 'one';
   applyQuery({ search: typed, sort: $('#sort').value });
 }
-function drawHomeMatches() {
-  const text = $('#home-query').value,
-    all = homeMatches(lendable(), text, Infinity),
-    box = $('#home-results');
+function drawHomeMatches(input = $('#home-query'), box = $('#home-results')) {
+  const text = input.value,
+    all = homeMatches(lendable(), text, Infinity);
   box.hidden = text.trim().length < 2;
   if (box.hidden) return;
   box.innerHTML =
@@ -615,7 +640,7 @@ function drawHomeMatches() {
         ? ''
         : '<li class="home-none">Nothing you own matches that.</li>');
 }
-$('#home-query').oninput = drawHomeMatches;
+$('#home-query').oninput = () => drawHomeMatches();
 $('#home-search').onsubmit = (e) => {
   e.preventDefault();
   searchEverything($('#home-query').value);
@@ -639,3 +664,39 @@ $('#whoami-form').onsubmit = (e) => {
       : 'The home screen is about the whole family again.',
   );
 };
+
+// ---- Search from every page ----------------------------------------------------------
+// The button in the header, or the / key, opens the same search the home page has.
+function openQuickSearch() {
+  const dialog = $('#search-dialog');
+  if (appLocked || dialog.open || document.querySelector('dialog[open]')) return;
+  $('#quick-query').value = '';
+  $('#quick-results').hidden = true;
+  dialog.showModal();
+  $('#quick-query').focus();
+}
+$('#open-search').onclick = openQuickSearch;
+$('#quick-query').oninput = () => drawHomeMatches($('#quick-query'), $('#quick-results'));
+$('#quick-search').onsubmit = (e) => {
+  e.preventDefault();
+  const text = $('#quick-query').value;
+  if (!text.trim()) return;
+  $('#search-dialog').close();
+  searchEverything(text);
+};
+$('#quick-results').onclick = (e) => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  const text = $('#quick-query').value;
+  $('#search-dialog').close();
+  if (button.dataset.copy) detail(button.dataset.copy);
+  else if (button.hasAttribute('data-all')) searchEverything(text);
+};
+document.addEventListener('keydown', (e) => {
+  // Not while something is being typed, and not with a modifier held.
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))
+    return;
+  e.preventDefault();
+  openQuickSearch();
+});

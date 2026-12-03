@@ -65,9 +65,11 @@ It is the same library either way, with the same saved copies and the same sign-
 
 ## Finding your way around
 
-**The bar at the bottom of the screen** stays in place on every page and holds the main ones: **Home**, **Collection**, **Bookstore**, **Loans** and **More**. More opens Bookmarks, Pretty Side, the Reading room and Insights. The page you are on is highlighted, and the Loans tab carries a count while anything is overdue.
+**The bar at the bottom of the screen** stays in place on every page and holds the main ones: **Home**, **Collection**, **Bookstore**, **Loans** and **More**. More opens Bookmarks, Series, Pretty Side, the Reading room, Insights and the Year in review. The page you are on is highlighted, and the Loans tab carries a count while anything is overdue.
 
 **The settings button**, at the top right beside the sync status, opens Settings: **Profile**, **Latest activity**, **Backups & sharing** and **Corrections & archives**. Each of those has a link back to Settings at the top. The button carries a dot while changes from another device are waiting to be looked at.
+
+**The search button**, beside the sync status, opens a search of everything you own from any page; so does the `/` key. It lists matches as you type, and Enter opens the Collection with the search applied.
 
 Every page has its own address, so the browser's back button and bookmarks work.
 
@@ -82,12 +84,13 @@ Every page has its own address, so the browser's back button and bookmarks work.
 - **Your shelves.** The shelves you saved, with their running totals (see [The collection](#the-collection)). The built-in shelves are left to the Collection page, since other panels here already cover them.
 - **New on the shelves.** A strip of everything added in the last thirty days, to swipe sideways, in a fresh order on each visit. When nothing is new it becomes **Back on the shelf**: copies returned or moved in the last two weeks.
 
-Every one-tap button can be undone from the message that follows.
+Every one-tap button can be undone from the message that follows. On **Profile** you can leave any of these panels off the home screen and change their order.
 
 **A home screen of your own.** On **Profile**, under Settings, say who usually uses the device. The home screen then greets that reader and adds:
 
 - **You're reading** and **Your reading list**, from the statuses saved for that reader, with **Finished** and **Start** buttons.
 - **Picked for you**: books other readers recommended to them, until they have finished them.
+- **Your goal** for the year, as a ring that fills, once they have set one on Profile (see [Reading room](#reading-room)).
 - A **Today's pick** chosen for them: it leaves out what they have started or finished, and **I'm reading this** marks it in one tap. Without a reader, that button opens the book's page, where you say who is reading.
 
 Everyone else's reading moves to **The family is reading**. The reader is the same one the Reading room opens on, and the choice is kept on that device only. Leave it empty for a home screen about the whole family; the day's pick is then the same on every such device.
@@ -101,9 +104,11 @@ Everyone else's reading moves to **The family is reading**. The reader is the sa
 | Reading room           | `#/reading`  | Reader profiles, tonight's picks and series order                 |
 | Out on loan            | `#/loans`    | Lend copies and see who has what                                  |
 | Insights               | `#/insights` | The collection, the reading and the lending in charts             |
-| Bookmarks              | `#/bookmarks` | Everything you bookmarked, in every collection                   |
+| Bookmarks              | `#/bookmarks` | Your bookmarks and the family's named lists                      |
+| Series                 | `#/series`   | Every series in reading order, with what is missing               |
+| Year in review         | `#/review`   | What a reader, or the family, read in a year                      |
 | Settings               | `#/settings` | The way to the four pages below                                   |
-| Profile                | `#/profile`  | Who the device belongs to, and the device's name                  |
+| Profile                | `#/profile`  | Whose device it is, a reading goal, the look, the home panels     |
 | Latest activity        | `#/activity` | Who added, moved, lent or finished what, newest first             |
 | Corrections & archives | `#/history`  | Catalog history, matches to review and the original files         |
 | Backups & sharing      | `#/backup`   | Download or restore a backup, export a CSV, sync family devices   |
@@ -120,7 +125,7 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 
 **Searching.** Search covers title, author, series, genre, ISBN, notes, edition, shelf and contained works. It ignores case and accents, and tolerates one inserted, deleted or substituted character in words of five letters or more. Omnibus contents and the stories inside anthology volumes are searchable but do not count as extra physical copies.
 
-**Filtering and sorting.** Filter by binding, owner, read status, genre, series, shelf area, shelf code or shelf look. **Show only** narrows to copies that are bookmarked, out on loan, overdue, lent out over a month, added in the last thirty days, without an ISBN or a photo, or flagged in their notes. Sort by original shelf order, title, author or shelf code.
+**Filtering and sorting.** Filter by binding, owner, read status, genre, series, shelf area, shelf code or shelf look. **Show only** narrows to copies that are bookmarked, rated four stars or more, out on loan, overdue, lent out over a month, added in the last thirty days, without an ISBN or a photo, or flagged in their notes. Sort by original shelf order, title, author, shelf code or rating.
 
 - **Every choice says how many copies it would show**, given the search and the other filters already in use. A choice that would show nothing cannot be picked.
 - **The filters in use are listed above the results**, each with a way to drop it.
@@ -141,6 +146,24 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 
 Select a card anywhere else to open it and see everything recorded about that copy, its unchanged imported record, its history, and any audits that explicitly reference it.
 
+**On a copy's own page**, under its title:
+
+- **Bookmark** and **Lists** (see below).
+- **Show on the shelf map**, for a book on the Pretty Side: opens the map with its cubby open and the book pointed out.
+- **The series**, for a book in one: opens the Series page on it.
+- **Your rating**: one to five stars, on a device set to a reader. Press your rating again to take it away. A device with no reader rates through the reader note below, which has a Rating of its own.
+
+**Ratings.** Each reader rates for themselves. A card shows the average and how many rated it. Ratings feed **Show only**, the sort order and the Year in review, and are listed in Latest activity.
+
+**Selecting several at once.** **Select**, beside the count of results, turns pressing a card into picking it. A bar above the bottom bar then offers:
+
+- **Select all** of what the search and filters show, on every page of results.
+- **Lend** the ones that are in, to one borrower with one date, and **Returned** for the ones that are out.
+- **Move**, which opens Move a stack with them already chosen.
+- **Bookmark**, and **Lists** to put them on a list.
+
+Picks are kept while you change the search, the filters or the page, so copies can be gathered from several places. Each action is one change with one Undo. It works in every collection and on the Pretty Side.
+
 **Bookmarks.** The bookmark on a card, or on the copy's own page, marks a book, a puzzle, a film or anything else you want to find again. It marks the thing itself, not a place inside it.
 
 - **Finding them again.** **Bookmarks**, under More in the bottom bar, lists everything you bookmarked in every collection, the latest first, each as its full card. Among the books they are also under the **Bookmarked** shelf and under **Show only**. In any other collection, **Bookmarked** appears above the cards while that collection has one, next to **Out on loan**.
@@ -148,6 +171,13 @@ Select a card anywhere else to open it and see everything recorded about that co
 - **They follow you.** Bookmarks are shared like everything else, so a reader finds theirs on every device set to their name. They are not listed in Latest activity.
 - **Naming a device later.** When a device that had no reader is given one, that reader starts with the family's bookmarks, unless they already have some of their own. The family's list stays as it was.
 - Removing a bookmark can be undone from the message that follows.
+
+**Named lists.** A list holds whatever you put on it, from any collection: "Summer reads", "To donate". Unlike a saved shelf it does not fill itself.
+
+- **Making one.** **New list** on the Bookmarks page, or the **Lists** button on any copy's page, which also makes a list as it adds to it.
+- **Adding and removing.** **Lists** on a copy's page shows every list; press one to put the copy on it, and again to take it off. With **Select**, the same button does it for many copies. On the Bookmarks page a list's cards each have **Remove from list**.
+- **Whose they are.** Lists belong to the whole family and are shared between devices. Bookmarks stay each reader's own.
+- Removing a list does not touch its books, and can be undone from the message that follows.
 
 **Adding and editing.**
 
@@ -197,6 +227,12 @@ Things to know:
 
 **What should we do tonight?** Picks up to three titles for a reader and genre. Books nobody has touched have no recorded status; the picker labels them and lets you leave them out. It can also pick from any other collection: number fields give maximums (movie runtime is in minutes), and choice or checkbox fields narrow the suggestions. Record **Unwatched** explicitly to use the watch-status filter. Only items that are not on loan qualify.
 
+**The Series page**, under More, shows every series as a row of pictures in reading order. A volume you own is its cover or tile, and opens the copy. A volume you do not own is an empty place with **Wish for it**, which adds it to the wish list. Find a series by name, or show only the ones with a gap or the complete ones. Unnumbered copies come at the end of their row.
+
+**Reading goals.** On **Profile**, a device set to a reader can say how many books that reader means to finish this year. A ring on the home screen and on their profile here fills as they go, and says whether they are on an even pace. A book counts in the year it was marked Finished in the app; one that is unmarked again stops counting.
+
+**The Year in review**, under More, sums up a year for one reader or for the family: how many books were finished and which, month by month, the genres and authors read most, the books rated four stars or more, and what the library lent and gained. **Save as a picture** downloads a summary card in the colours you are using. It is worked out from the library's history, so it covers what happened since the family began using the app.
+
 **Series reading order.** Lists a series by number, showing which volumes you own. It uses catalog numbering and confirmed omnibus ranges. A catalog can also record a series' publisher-confirmed last volume.
 
 **Family activity timeline.** Shows logged activities, such as a movie watched or a puzzle finished. Log one from an item's page.
@@ -216,6 +252,7 @@ The change history every device already keeps and shares, in plain words and new
 
 - **Show** narrows the list to shelving, loans, reading, additions and edits, or checks.
 - Copies changed in one step, such as five books lent together, make one line that opens to list them.
+- **How it looks** on Profile sets a light or dark theme, an accent colour and the text size, and **The home page** chooses its panels and their order. These belong to the reader the device is set to, and follow that reader to every device set to their name; devices with no reader share one set. **Back to the usual look** undoes them.
 - **Profile**, under Settings, gives the device a name, for example "Kitchen tablet" (separately from saying whose device it is). A named device signs the changes made on it, and the name is shown under each of them on every device. The app has no accounts, so this says where a change was made, not who made it. Changes made before a device had a name stay unsigned.
 - Changes that arrived from another device are marked **New** until you have looked at the page. Meanwhile the settings button carries a dot, and Settings says how many there are.
 - A catalog update, which touches hundreds of copies at once, is listed under Corrections & archives instead.
@@ -286,7 +323,7 @@ How it behaves:
 - A problem with syncing is said once in a message, and stays on the status at the top of the page until it is solved.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
 - Edits made offline stay on the device and sync when the connection is back.
-- The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, bookmarks, collections and change history.
+- The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, bookmarks, named lists, ratings, reading goals, each reader's look, collections and change history.
 - **Photos are shared too.** Each photo is a file in the private repository's `photos` folder. A photo added on one device, including a fetched cover, appears on the others after their next sync. When two devices replace the same picture, the shared one is kept on both. Up to twenty photos are sent or fetched per sync; the rest follow.
 - GitHub's file size limit bounds how much history can be shared. Keep downloading backups as usual.
 - Use the same version of the app on every device before syncing.
@@ -390,7 +427,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, and what each copy's card says. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, and the year in review. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

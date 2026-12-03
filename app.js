@@ -35,6 +35,30 @@ const fields = [
   ...new Set([...bookFields, ...HANDOFF.records.flatMap((r) => Object.keys(r.data))]),
 ].filter((k) => k !== '_source_row');
 const KEY = 'anderson-library-v1';
+// These are needed as soon as this file runs, to check the library saved on the device.
+/**
+ * The parts of the library that are lists of things with an `id`, besides the copies,
+ * the wishes and the collections. Each is shared between devices thing by thing, and a
+ * backup's are merged in the same way.
+ */
+const sharedParts = ['shelves', 'bookmarks', 'lists', 'listItems', 'goals', 'profiles'];
+// How the library can be made to look, and the panels of the home page by name.
+const lookChoices = {
+  theme: ['dark', 'light'],
+  accent: ['violet', 'blue', 'teal', 'green', 'amber', 'rose'],
+  size: ['small', 'normal', 'large', 'larger'],
+};
+const homePanelNames = {
+  pick: 'Today’s pick',
+  goal: 'Reading goal',
+  due: 'Due back',
+  reading: 'Reading now',
+  list: 'Your reading list',
+  picked: 'Picked for you',
+  series: 'Nearly complete',
+  shelves: 'Your shelves',
+  strip: 'New on the shelves',
+};
 const norm = (s) =>
   String(s ?? '')
     .normalize('NFD')
@@ -153,6 +177,9 @@ function validateBackup(x) {
   validateWishes(x.wishes);
   validateShelves(x.shelves);
   validateBookmarks(x.bookmarks);
+  validateLists(x.lists, x.listItems);
+  validateGoals(x.goals);
+  validateProfiles(x.profiles);
   validateCatalogs(x);
   const seen = new Set();
   for (const r of x.records) {
@@ -174,7 +201,10 @@ function validateBackup(x) {
             !n ||
             typeof n.name !== 'string' ||
             typeof n.note !== 'string' ||
-            !['', 'Unread', 'Want to read', 'Reading', 'Finished'].includes(n.status),
+            !['', 'Unread', 'Want to read', 'Reading', 'Finished'].includes(n.status) ||
+            // A reader may also rate a copy, one to five stars.
+            (n.rating !== undefined &&
+              (!Number.isInteger(n.rating) || n.rating < 1 || n.rating > 5)),
         ))
     )
       throw Error('Invalid reader notes.');
@@ -368,6 +398,7 @@ const qualityTests = {
   nophoto: (r) =>
     typeof photoUrls !== 'undefined' && !photoTypes.some((t) => photoUrls.has(photoKey(r.id, t))),
   bookmarked: (r, context) => !!context.bookmarks?.has(r.id),
+  toprated: (r) => copyRating(r).average >= 4,
 };
 /** Whose bookmarks this device shows: its reader's, or the family's when it has none. */
 const bookmarkReader = () => norm(devicePref('reader') || '').trim();
@@ -473,6 +504,13 @@ function options() {
   });
 }
 function render() {
+  // The look is this device's reader's own (look.js); it may have changed with the reader.
+  if (typeof applyLook === 'function') applyLook();
+  // Cards are only being selected on the pages that have them (select.js).
+  if (typeof selecting !== 'undefined' && selecting && view !== 'catalog' && view !== 'pretty') {
+    selecting = false;
+    selection.clear();
+  }
   if (typeof renderCollections === 'function') renderCollections();
   if (view === 'loans') drawLoans();
   if (view === 'store') drawWishes();
@@ -501,7 +539,13 @@ function render() {
   if (typeof drawFilterCounts === 'function') drawFilterCounts(pool, query, context);
   if (typeof drawShelfChips === 'function') drawShelfChips(pool, query, context);
   const sort = query.sort;
-  if (sort !== 'source') {
+  if (sort === 'rating')
+    // The best rated first; a copy nobody has rated comes after every one that has been.
+    result.sort(
+      (a, b) =>
+        copyRating(b).average - copyRating(a).average || copyRating(b).count - copyRating(a).count,
+    );
+  else if (sort !== 'source') {
     const f = { title: 'Title', author: 'Author', shelf: 'Shelf Code' }[sort];
     result.sort((a, b) =>
       String(a.data[f] ?? '').localeCompare(String(b.data[f] ?? ''), undefined, { numeric: true }),
@@ -512,6 +556,8 @@ function render() {
     `${result.length} physical ${result.length === 1 ? 'copy' : 'copies'}${view === 'pretty' ? ' on the Pretty Side' : ''}`;
   // The cards are drawn by cards.js, which loads after this file.
   const info = typeof cardInfo === 'function' ? cardInfo(context) : null;
+  // Every copy the books' search and filters show, for "Select all".
+  if (info && !$('#catalog').hidden) shownIds = result.map((r) => r.id);
   const narrowed = query.search.trim() || query.quality || Object.keys(query.fields).length;
   $('#cards').innerHTML =
     (info
@@ -532,6 +578,13 @@ function render() {
   if (view === 'activity' && typeof drawActivity === 'function') drawActivity();
   if (view === 'insights' && typeof drawInsights === 'function') drawInsights();
   if (view === 'bookmarks' && typeof drawBookmarks === 'function') drawBookmarks();
+  if (view === 'series' && typeof drawSeriesPage === 'function') drawSeriesPage();
+  if (view === 'review' && typeof drawReview === 'function') drawReview();
+  if (view === 'profile' && typeof drawLook === 'function') {
+    drawGoalForm();
+    drawLook();
+  }
+  if (typeof drawSelection === 'function') drawSelection();
   // Copies another device has just changed are pointed out wherever they are shown.
   if (typeof flashChanged === 'function') flashChanged();
 }
@@ -564,7 +617,7 @@ function detail(id) {
   const b = r.data;
   const src = original.find((x) => sourceId(x) === id);
   $('#detail-body').innerHTML =
-    `<p class="eyebrow">ONE PHYSICAL VOLUME · ${esc(id)}</p><h2>${esc(b.Title)}</h2>${typeof bookmarkButton === 'function' && !r.historicalOnly && !r.deleted ? '<div class="detail-mark">' + bookmarkButton(r, bookmarkedIds().has(id), true) + '</div>' : ''}${r.historicalOnly ? '<p class="notice">Historical identity only; excluded from the physical-copy count. Which current copy it corresponds to is unresolved.</p>' : ''}${dl(b)}${contained(
+    `<p class="eyebrow">ONE PHYSICAL VOLUME · ${esc(id)}</p><h2>${esc(b.Title)}</h2>${typeof detailMarks === 'function' && !r.historicalOnly && !r.deleted ? detailMarks(r) : ''}${r.historicalOnly ? '<p class="notice">Historical identity only; excluded from the physical-copy count. Which current copy it corresponds to is unresolved.</p>' : ''}${dl(b)}${contained(
       b,
     )
       .map(
@@ -572,7 +625,7 @@ function detail(id) {
       )
       .join(
         '',
-      )}<div id="copy-discovery"></div><div id="loan-controls"></div><h3>Reader notes</h3>${(r.readers || []).map((n) => '<p>' + esc(n.name) + ' · ' + esc(n.status || 'Status unrecorded') + ' ' + esc(n.note) + '</p>').join('')}<form id="reader-form"><label>Reader<input name="reader" list="reader-names" maxlength="80" required></label><label>Reading status<select name="status"><option value="">Unrecorded</option><option>Want to read</option><option>Unread</option><option>Reading</option><option>Finished</option></select></label><label>Family recommendation<input name="note" maxlength="280"></label><button>Save reader note</button></form><button id="edit-copy">Edit this copy</button> <button id="remove-copy">Archive this copy locally</button>${src ? `<details class="history-row"><summary>Unchanged imported record</summary>${dl(src)}</details>` : ''}${HANDOFF.identityGroups
+      )}<div id="copy-discovery"></div><div id="loan-controls"></div><h3>Reader notes</h3>${(r.readers || []).map((n) => '<p>' + esc(n.name) + ' · ' + esc(n.status || 'Status unrecorded') + (n.rating ? ' · ' + '★'.repeat(n.rating) : '') + ' ' + esc(n.note) + '</p>').join('')}<form id="reader-form"><label>Reader<input name="reader" list="reader-names" maxlength="80" required></label><label>Reading status<select name="status"><option value="">Unrecorded</option><option>Want to read</option><option>Unread</option><option>Reading</option><option>Finished</option></select></label><label>Rating<select name="rating"><option value="">Not rated</option><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select></label><label>Family recommendation<input name="note" maxlength="280"></label><button>Save reader note</button></form><button id="edit-copy">Edit this copy</button> <button id="remove-copy">Archive this copy locally</button>${src ? `<details class="history-row"><summary>Unchanged imported record</summary>${dl(src)}</details>` : ''}${HANDOFF.identityGroups
       .filter((g) => g.currentIds.includes(id) || g.historicalIds.includes(id))
       .map(
         (g) =>
@@ -732,10 +785,9 @@ function mergedBackup() {
   }
   next.collections = mergeImportedWishes(next.collections, pendingImport.collections);
   next.wishes = mergeImportedWishes(next.wishes, pendingImport.wishes);
-  if (next.shelves || pendingImport.shelves)
-    next.shelves = mergeImportedWishes(next.shelves, pendingImport.shelves);
-  if (next.bookmarks || pendingImport.bookmarks)
-    next.bookmarks = mergeImportedWishes(next.bookmarks, pendingImport.bookmarks);
+  for (const part of sharedParts)
+    if (next[part] || pendingImport[part])
+      next[part] = mergeImportedWishes(next[part], pendingImport[part]);
   for (const h of pendingImport.history) {
     if (!next.history.some((old) => JSON.stringify(old) === JSON.stringify(h)))
       next.history.push(h);
@@ -898,6 +950,83 @@ function validateBookmarks(items) {
       throw Error('Invalid bookmark.');
     ids.add(item.id);
   }
+}
+function uniqueIds(items, what, valid) {
+  if (!Array.isArray(items)) throw Error('Invalid ' + what + 's.');
+  const ids = new Set();
+  for (const item of items) {
+    if (!item || typeof item.id !== 'string' || !item.id || ids.has(item.id) || !valid(item))
+      throw Error('Invalid ' + what + '.');
+    ids.add(item.id);
+  }
+  return ids;
+}
+/**
+ * Named lists, which the whole family shares: `lists` holds each list's name, and
+ * `listItems` says which copies are on which list, one entry per copy and list.
+ */
+function validateLists(lists, items) {
+  const known =
+    lists === undefined
+      ? new Set()
+      : uniqueIds(lists, 'list', (l) => typeof l.name === 'string' && !!l.name.trim());
+  if (items !== undefined)
+    uniqueIds(
+      items,
+      'list entry',
+      (i) =>
+        typeof i.copy === 'string' &&
+        !!i.copy &&
+        typeof i.list === 'string' &&
+        i.id === i.list + '|' + i.copy,
+    );
+  return known;
+}
+/** Reading goals: how many books one reader means to finish in one year. */
+function validateGoals(items) {
+  if (items !== undefined)
+    uniqueIds(
+      items,
+      'reading goal',
+      (g) =>
+        typeof g.reader === 'string' &&
+        !!g.reader &&
+        Number.isInteger(g.year) &&
+        g.id === g.reader + '|' + g.year &&
+        Number.isInteger(g.target) &&
+        g.target >= 1 &&
+        g.target <= 1000,
+    );
+}
+/**
+ * How one reader likes the library to look, and which panels their home page shows:
+ * { id: 'reader:' + reader, reader, theme, accent, size, hide, order }. `reader` is ''
+ * for the devices that belong to nobody in particular.
+ */
+function validateProfiles(items) {
+  const names = (list) =>
+    list === undefined || (Array.isArray(list) && list.every((n) => typeof n === 'string'));
+  if (items !== undefined)
+    uniqueIds(
+      items,
+      'profile',
+      (p) =>
+        typeof p.reader === 'string' &&
+        p.id === 'reader:' + p.reader &&
+        Object.entries(lookChoices).every(
+          ([key, choices]) => p[key] === undefined || choices.includes(p[key]),
+        ) &&
+        names(p.hide) &&
+        names(p.order),
+    );
+}
+/** A copy's rating: the average of its readers' stars, and how many rated it. */
+function copyRating(r) {
+  const stars = (r.readers || []).map((n) => n.rating).filter((n) => Number.isInteger(n));
+  return {
+    count: stars.length,
+    average: stars.length ? stars.reduce((sum, n) => sum + n, 0) / stars.length : 0,
+  };
 }
 function mergeImportedWishes(current = [], incoming = []) {
   return [...new Map([...current, ...incoming].map((item) => [item.id, item])).values()];

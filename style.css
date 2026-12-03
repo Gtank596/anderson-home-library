@@ -6,6 +6,99 @@
   --text: #f2f0f7;
   --muted: #b9b6c8;
   --accent: #c6b3f4;
+  /* Surfaces a step above the panel, and what they turn into under the pointer. */
+  --raised: #252732;
+  --hover: #3b354d;
+  --hover-soft: #2a2c38;
+  --edge: #645971;
+  --notice: #352f43;
+  --dim: #8f8ca0;
+  --bar: #14151bf2;
+  --accent-ring: color-mix(in srgb, var(--accent) 35%, transparent);
+  /* The Pretty Side's gold, and the colours of good news and of trouble. */
+  --gold: #d2b27a;
+  --gold-line: #6b5a3a;
+  --gold-wash: #2a2731;
+  --good: #7fd1a0;
+  --good-line: #3f7a59;
+  --good-wash: #1f3a2c;
+  --good-text: #e6f7ec;
+  --bad: #f09a9a;
+  --bad-line: #a25563;
+  --bad-wash: #4a2530;
+  --bad-text: #ffd9de;
+  --bad-ink: #2a0d12;
+}
+/* ---- A reader's own look (look.js) ---------------------------------------------
+   The <html> element carries the reader's theme, accent colour and text size. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f4fa;
+  --panel: #ffffff;
+  --line: #d9d5e3;
+  --text: #1f1d2b;
+  --muted: #5d5a6e;
+  --accent: #5b3fc4;
+  --raised: #efecf6;
+  --hover: #e2dcf2;
+  --hover-soft: #f0edf7;
+  --edge: #b9b2cc;
+  --notice: #ece7f8;
+  --dim: #6f6b82;
+  --bar: #fffffff2;
+  --gold: #8a6420;
+  --gold-line: #d9c7a0;
+  --gold-wash: #fbf5e6;
+  --good: #1f8a4f;
+  --good-line: #9fd3b4;
+  --good-wash: #e6f6ec;
+  --good-text: #14532d;
+  --bad: #c2414f;
+  --bad-line: #e2a3ab;
+  --bad-wash: #fde8ea;
+  --bad-text: #7a1c27;
+  --bad-ink: #ffffff;
+  --chart: #6d4fd6;
+}
+:root[data-accent='blue'] {
+  --accent: #9cc2f5;
+}
+:root[data-accent='teal'] {
+  --accent: #7fd6cf;
+}
+:root[data-accent='green'] {
+  --accent: #9bd8a5;
+}
+:root[data-accent='amber'] {
+  --accent: #ecc87e;
+}
+:root[data-accent='rose'] {
+  --accent: #f2a9c0;
+}
+:root[data-theme='light'][data-accent='blue'] {
+  --accent: #1f5fbf;
+}
+:root[data-theme='light'][data-accent='teal'] {
+  --accent: #0f766e;
+}
+:root[data-theme='light'][data-accent='green'] {
+  --accent: #25743a;
+}
+:root[data-theme='light'][data-accent='amber'] {
+  --accent: #8a5a00;
+}
+:root[data-theme='light'][data-accent='rose'] {
+  --accent: #b0325e;
+}
+/* Sizes all over are in rem, so the whole page follows the text size. */
+:root[data-size='small'] {
+  font-size: 93.75%;
+}
+:root[data-size='large'] {
+  font-size: 112.5%;
+}
+:root[data-size='larger'] {
+  font-size: 125%;
 }
 * {
   box-sizing: border-box;
@@ -15,7 +108,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    16px/1.55 system-ui,
+    1rem/1.55 system-ui,
     sans-serif;
 }
 button,
@@ -27,14 +120,14 @@ textarea {
 button,
 .import-button {
   border: 1px solid var(--line);
-  background: #252732;
+  background: var(--raised);
   color: var(--text);
   padding: 0.65rem 1rem;
   border-radius: 7px;
   cursor: pointer;
 }
 button:hover {
-  background: #3b354d;
+  background: var(--hover);
   border-color: var(--accent);
 }
 button:disabled {
@@ -139,7 +232,7 @@ textarea {
   padding: 0.75rem;
   margin-top: 0.4rem;
   border: 1px solid var(--line);
-  background: #1d1f28;
+  background: var(--panel);
   color: var(--text);
   border-radius: 6px;
 }
@@ -149,6 +242,9 @@ select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18'%3E%3Cpath d='m5 7 4 4 4-4' fill='none' stroke='%23c6b3f4' stroke-width='2'/%3E%3C/svg%3E");
   background-position: right 0.5rem center;
   background-repeat: no-repeat;
+}
+:root[data-theme='light'] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18'%3E%3Cpath d='m5 7 4 4 4-4' fill='none' stroke='%235d5a6e' stroke-width='2'/%3E%3C/svg%3E");
 }
 .search {
   flex: 1;
@@ -226,11 +322,11 @@ aside label {
 }
 .card:hover,
 .card:focus-within {
-  border-color: #6b608b;
+  border-color: var(--edge);
 }
 .card.pretty {
-  border-color: #6b5a3a;
-  background: linear-gradient(135deg, #2a2731, #1d1f28 65%);
+  border-color: var(--gold-line);
+  background: linear-gradient(135deg, var(--gold-wash), var(--panel) 65%);
 }
 .card-cover {
   flex: none;
@@ -252,7 +348,7 @@ aside label {
   text-transform: uppercase;
 }
 .card.pretty .location {
-  color: #d2b27a;
+  color: var(--gold);
 }
 .card h3 {
   margin: 0.3rem 0 0.25rem;
@@ -317,14 +413,14 @@ aside label {
 .card .tag {
   display: inline-block;
   padding: 0.08rem 0.5rem;
-  border: 1px solid #5e526f;
+  border: 1px solid var(--edge);
   border-radius: 999px;
   font-size: 0.72rem;
 }
 .card .tag--new {
-  border-color: #3f7a59;
-  background: #1f3a2c;
-  color: #e6f7ec;
+  border-color: var(--good-line);
+  background: var(--good-wash);
+  color: var(--good-text);
 }
 .card .tag--you {
   border-color: var(--accent);
@@ -332,6 +428,7 @@ aside label {
 }
 .card-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: auto;
   padding-top: 0.65rem;
@@ -360,7 +457,7 @@ aside label {
   right: 0.3rem;
 }
 .bookmark:hover {
-  background: #3b354d;
+  background: var(--hover);
   color: var(--text);
 }
 .bookmark[aria-pressed='true'] {
@@ -378,7 +475,7 @@ aside label {
   min-height: 40px;
   padding: 0.3rem 0.95rem 0.3rem 0.75rem;
   border: 1px solid var(--line);
-  background: #252732;
+  background: var(--raised);
   color: var(--text);
 }
 .bookmark--words[aria-pressed='true'] {
@@ -411,7 +508,7 @@ aside label {
 dialog {
   color: var(--text);
   background: var(--panel);
-  border: 1px solid #645971;
+  border: 1px solid var(--edge);
   border-radius: 12px;
   max-width: 800px;
   width: 92vw;
@@ -486,7 +583,7 @@ pre {
 }
 .notice {
   padding: 1rem;
-  background: #352f43;
+  background: var(--notice);
   border-radius: 6px;
 }
 .empty {
@@ -1165,7 +1262,7 @@ h1:focus {
   text-decoration: none;
 }
 .row-link:hover {
-  background: #3b354d;
+  background: var(--hover);
   border-color: var(--accent);
 }
 .row-link__text {
@@ -1202,7 +1299,7 @@ h1:focus {
   padding: 1rem;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #252732;
+  background: var(--raised);
 }
 .conflict-sides h3 {
   margin: 0;
@@ -1338,14 +1435,14 @@ h1:focus {
   background: var(--muted);
 }
 .sync-chip[data-state='synced']::before {
-  background: #7fd1a0;
+  background: var(--good);
 }
 .sync-chip[data-state='waiting']::before,
 .sync-chip[data-state='syncing']::before {
   background: #e8c27a;
 }
 .sync-chip[data-state='problem']::before {
-  background: #f09a9a;
+  background: var(--bad);
 }
 .sync-chip:hover {
   border-color: var(--accent);
@@ -1355,10 +1452,10 @@ h1:focus {
 .tag.overdue {
   display: inline-block;
   padding: 0.1rem 0.45rem;
-  border: 1px solid #a25563;
+  border: 1px solid var(--bad-line);
   border-radius: 4px;
-  background: #4a2530;
-  color: #ffd9de;
+  background: var(--bad-wash);
+  color: var(--bad-text);
   font-size: 0.75rem;
 }
 .loan-timing {
@@ -1401,7 +1498,7 @@ body.signing-in {
   left: 0;
   padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--line);
-  background: #14151bf2;
+  background: var(--bar);
   backdrop-filter: blur(12px);
 }
 .tabbar-inner {
@@ -1426,7 +1523,7 @@ body.signing-in {
   border-radius: 10px;
   background: none;
   /* Dimmer than other muted text, so the page you are on stands out. */
-  color: #8f8ca0;
+  color: var(--dim);
   font-size: 0.74rem;
   font-weight: 600;
   text-decoration: none;
@@ -1452,8 +1549,8 @@ body.signing-in {
   height: 1.15rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: #f09a9a;
-  color: #2a0d12;
+  background: var(--bad);
+  color: var(--bad-ink);
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 1.15rem;
@@ -1467,7 +1564,7 @@ body.signing-in {
   width: 0.6rem;
   height: 0.6rem;
   padding: 0;
-  background: #7fd1a0;
+  background: var(--good);
 }
 /* What More opens: the rest of the pages, just above the bar. */
 .more-menu {
@@ -1478,7 +1575,7 @@ body.signing-in {
   gap: 0.5rem;
   width: min(21rem, calc(100vw - 1rem));
   padding: 0.6rem;
-  border: 1px solid #645971;
+  border: 1px solid var(--edge);
   border-radius: 14px;
   background: var(--panel);
   box-shadow: 0 16px 40px #000c;

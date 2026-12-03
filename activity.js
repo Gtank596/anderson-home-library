@@ -95,6 +95,16 @@ function describeChange(h, title = 'a copy', collectionId = '') {
         const old = was.get(key);
         if (entry.status && entry.status !== old?.status)
           return say(entry.name + ' marked ' + t + ' as ' + entry.status.toLowerCase(), 'reading');
+        if (entry.rating && entry.rating !== old?.rating)
+          return say(
+            entry.name +
+              ' rated ' +
+              t +
+              ' ' +
+              entry.rating +
+              (entry.rating === 1 ? ' star' : ' stars'),
+            'reading',
+          );
         if (entry.note && entry.note !== old?.note)
           return say(entry.name + ' left a note on ' + t, 'reading');
       }

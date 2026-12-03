@@ -10,6 +10,7 @@
 
 const qualityLabels = {
   bookmarked: 'Bookmarked',
+  toprated: 'Rated four stars or more',
   onloan: 'Out on loan',
   overdue: 'Overdue',
   longloan: 'Lent out over a month',
