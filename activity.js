@@ -315,6 +315,8 @@ function activityLine(row, fresh, copies, brief = false) {
     esc(when) +
     '</time><div>' +
     (fresh ? '<span class="tag new-tag">New</span> ' : '') +
+    // A line about a reader begins with their face (faces.js).
+    (typeof faceForText === 'function' ? faceForText(row.text) : '') +
     words +
     (row.by ? '<small>' + esc(row.by) + '</small>' : '') +
     many +

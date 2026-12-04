@@ -229,6 +229,7 @@ function page(globals = {}, saved = new Map(), realVault = false) {
     setTimeout,
     Blob,
     URL,
+    URLSearchParams,
     ...(realVault ? {} : { deviceVault: vault }),
     ...globals,
   });
@@ -933,6 +934,10 @@ var filled=migrateHandoff(begun);`);
     'adding.js',
     'bookcase.js',
     'views.js',
+    'faces.js',
+    'pictures.js',
+    'qr-label-code.js',
+    'join.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -2492,6 +2497,101 @@ var filled=migrateHandoff(begun);`);
   assert.equal(now('state.profiles'), undefined);
   console.log(
     'PASS: a bookcase for every shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses.',
+  );
+
+  // ---- A face for each reader ------------------------------------------------------------------------
+  // Until a reader chooses, their initial, in a colour their name decides.
+  assert.equal(now("readerFace('zed').mark + readerFace(' Zed ').mark"), 'ZZ');
+  assert.equal(
+    now("readerFace('Zed').colour === readerFace('zed').colour && readerFace('Zed').colour < 8"),
+    true,
+  );
+  assert.match(now("faceHtml('Zed')"), /^<span class="face face-\d" aria-hidden="true">Z<\/span>$/);
+  assert.match(now("faceHtml('')"), /face-family/);
+  // Their own choice is kept in their profile, and is theirs alone.
+  assert.equal(now('bookmarkReader()'), 'ann');
+  now("saveProfile({ face: '🦊', faceColour: 4 })");
+  assert.equal(now("JSON.stringify(readerFace('Ann'))"), '{"mark":"🦊","colour":4}');
+  assert.equal(now("readerFace('Ben').mark"), 'B');
+  now("saveProfile({ face: '<b>' })");
+  assert.equal(now("faceHtml('Ann').includes('<b>')"), false);
+  // A line that begins with a reader's name begins with their face.
+  assert.equal(now("readerNames().includes('Ann')"), true);
+  assert.match(now("faceForText('Ann marked Tides as finished')"), /^<span class="face face-4"/);
+  assert.match(now("faceForText('Ann’s note on Tides was cleared')"), /face-4/);
+  assert.equal(
+    now("faceForText('Tides was lent to Sam') + faceForText('Annabel is not a reader')"),
+    '',
+  );
+  for (const bad of [
+    '{ faceColour: 9 }',
+    '{ faceColour: 1.5 }',
+    "{ face: 'far too long a mark' }",
+    '{ face: 7 }',
+  ])
+    assert.throws(
+      () =>
+        now(
+          "validateBackup({ ...structuredClone(state), profiles: [{ id: 'reader:ann', reader: 'ann', ...(" +
+            bad +
+            ') }] })',
+        ),
+      /profile/,
+    );
+  // Going back to the initial and the usual colour leaves nothing to keep.
+  now("saveProfile({ face: '', faceColour: null })");
+  assert.equal(now('state.profiles'), undefined);
+
+  // ---- Pictures: the photo run, and covers by title ----------------------------------------------------
+  // The books with no picture come first.
+  assert.equal(
+    now(
+      "photoQueue([{ id: 'a' }, { id: 'b' }, { id: 'c' }], (id) => id === 'a').map(r => r.id).join()",
+    ),
+    'b,c,a',
+  );
+  assert.equal(now("hasPicture('no-such-copy')"), false);
+  // What Open Library is asked: the title and the author, and nothing else about the copy.
+  now(
+    "var asked = new URL(coverSearchUrl({ Title: ' Tides & Co ', Author: 'Moss', ISBN: '9780306406157', Notes: 'private', 'Shelf Code': 'G01' }))",
+  );
+  assert.equal(now('asked.origin + asked.pathname'), 'https://openlibrary.org/search.json');
+  assert.equal(now('[...asked.searchParams.keys()].sort().join()'), 'author,fields,limit,title');
+  assert.equal(
+    now("asked.searchParams.get('title') + '|' + asked.searchParams.get('author')"),
+    'Tides & Co|Moss',
+  );
+  assert.equal(
+    now("new URL(coverSearchUrl({ Title: 'Alone' })).searchParams.has('author')"),
+    false,
+  );
+  // Of what comes back, the first with a cover whose title is this book's.
+  now(`var docs = [
+    { title: 'Something Else', cover_i: 1 },
+    { title: 'Tides One', cover_i: null },
+    { title: 'Tides One: A Novel', author_name: ['Moss', 'Reed'], cover_i: 77 },
+    { title: 'Tides One', cover_i: 78 },
+  ]`);
+  assert.equal(
+    now("JSON.stringify(pickCoverDoc(docs, { Title: 'Tides One' }))"),
+    '{"cover":77,"title":"Tides One: A Novel","author":"Moss, Reed"}',
+  );
+  assert.equal(
+    now("pickCoverDoc(docs, { Title: 'Unrelated' }) || pickCoverDoc(null, { Title: 'Tides One' })"),
+    null,
+  );
+
+  // ---- The code that opens the library on another device ------------------------------------------------
+  assert.match(
+    now("qrSvg('https://example.test/library/', 'A code')"),
+    /^<svg class="join-code" role="img" aria-label="A code" viewBox="0 0 \d+ \d+"/,
+  );
+  assert.equal(
+    now("qrSvg('a', 'x') === qrSvg('a', 'x') && qrSvg('a', 'x') !== qrSvg('b', 'x')"),
+    true,
+  );
+  console.log(
+    'PASS: a face for each reader, the order of a photo run, what is asked when finding a cover, and the code for another device.',
   );
 
   // ---- The page itself ---------------------------------------------------------

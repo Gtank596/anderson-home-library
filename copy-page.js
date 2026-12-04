@@ -90,7 +90,9 @@ function readerLines(record) {
     .map((n) => {
       const when = n.status === 'Finished' ? finishedWhen(record.id, n.name) : null;
       return (
-        '<li><strong>' +
+        '<li>' +
+        (typeof faceHtml === 'function' ? faceHtml(n.name) + ' ' : '') +
+        '<strong>' +
         esc(n.name) +
         '</strong> ' +
         esc(

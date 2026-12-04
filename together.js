@@ -196,7 +196,19 @@ function tonightBlock(today) {
     '</li>';
   return (
     '<div class="tonight-chips" role="group" aria-label="Who is here">' +
-    everyone.map((name) => chip('data-who', name, name, tonightWho.has(readerKey(name)))).join('') +
+    everyone
+      .map(
+        (name) =>
+          '<button type="button" class="chip shelf-chip" data-who="' +
+          esc(name) +
+          '" aria-pressed="' +
+          tonightWho.has(readerKey(name)) +
+          '">' +
+          (typeof faceHtml === 'function' ? faceHtml(name) : '') +
+          esc(name) +
+          '</button>',
+      )
+      .join('') +
     '</div><div class="tonight-chips" role="group" aria-label="How long there is">' +
     tonightTimes
       .map(([minutes, label]) => chip('data-time', minutes, label, minutes === tonightMinutes))

@@ -60,6 +60,8 @@ function saveProfile(changes, reader = bookmarkReader()) {
   for (const key of ['hide', 'order', 'filterOrder', 'filterHide', 'bar'])
     if (!profile[key]?.length) delete profile[key];
   if (profile.view === 'cards') delete profile.view;
+  if (!profile.face) delete profile.face;
+  if (!Number.isInteger(profile.faceColour)) delete profile.faceColour;
   next.profiles = (next.profiles || []).filter((p) => p.reader !== reader);
   if (Object.keys(profile).length > 2) next.profiles.push(profile);
   if (!next.profiles.length) delete next.profiles;

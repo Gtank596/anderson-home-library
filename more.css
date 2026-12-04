@@ -1282,3 +1282,319 @@ body:has(#select-bar:not([hidden])) .toasts {
 #cubby-move label {
   max-width: 12rem;
 }
+
+/* ---- A face for each reader --------------------------------------------------------------- */
+.face {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  color: #fff;
+  font: 700 0.8rem/1 system-ui;
+  vertical-align: middle;
+}
+.face-0 {
+  background: #7a5be0;
+}
+.face-1 {
+  background: #2f7fc9;
+}
+.face-2 {
+  background: #1f968c;
+}
+.face-3 {
+  background: #3f9a52;
+}
+.face-4 {
+  background: #b9811c;
+}
+.face-5 {
+  background: #c9506f;
+}
+.face-6 {
+  background: #a857b8;
+}
+.face-7 {
+  background: #6b7280;
+}
+.face-family {
+  background: var(--hover);
+  color: var(--text);
+}
+.face .ui-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.chip .face {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin-left: -0.3rem;
+  font-size: 0.7rem;
+}
+/* Whose device this is, in the header. */
+.reader-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 11rem;
+  min-height: 40px;
+  margin-left: -1.25rem;
+  padding: 0.2rem 0.8rem 0.2rem 0.3rem;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+}
+.reader-chip span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reader-chip:hover {
+  border-color: var(--accent);
+  background: none;
+  color: var(--text);
+}
+.reader-chip + .icon-link {
+  margin-left: -1.25rem;
+}
+.reader-choices {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.8rem 0 1.2rem;
+}
+.reader-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 48px;
+  padding: 0.4rem 0.9rem;
+  border-radius: 12px;
+  text-align: left;
+}
+.reader-choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+.reader-choice .face {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1rem;
+}
+#reader-new {
+  display: grid;
+  gap: 0.6rem;
+}
+#reader-dialog {
+  width: min(26rem, 94vw);
+}
+/* Choosing a face, on Profile. */
+.face-picker .look-options {
+  margin-bottom: 0.6rem;
+}
+.face-now {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0.4rem 0 0.9rem;
+  color: var(--text);
+  font-weight: 600;
+}
+.face-now .face {
+  width: 2.6rem;
+  height: 2.6rem;
+  font-size: 1.3rem;
+}
+.face-swatch {
+  padding: 0.3rem 0.5rem;
+}
+.reading-hero .face {
+  width: 2.4rem;
+  height: 2.4rem;
+  font-size: 1.2rem;
+}
+.reader-lines .face,
+.activity-row .face {
+  width: 1.35rem;
+  height: 1.35rem;
+  font-size: 0.7rem;
+}
+
+/* ---- The photo run, and finding covers ----------------------------------------------------- */
+#photo-run,
+#cover-finder {
+  width: min(34rem, 94vw);
+}
+.photo-run-book {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin: 0.8rem 0 1rem;
+}
+.photo-run-tile {
+  flex: none;
+  width: 6rem;
+}
+.photo-run-book h3 {
+  margin: 0 0 0.2rem;
+  font:
+    1.3rem/1.25 Georgia,
+    serif;
+}
+.photo-run-book p {
+  margin: 0 0 0.3rem;
+}
+.photo-run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+/* A button that opens the camera: the file control itself is out of sight. */
+.snap-button {
+  position: relative;
+  margin: 0;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.snap-button input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.snap-button:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.cover-results {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+.cover-result {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.cover-result-picture {
+  flex: none;
+  width: 4.2rem;
+}
+.cover-result-picture img {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+}
+.cover-result small {
+  display: block;
+  color: var(--muted);
+}
+.cover-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+/* ---- Add a device, and the backups page as cards ------------------------------------------- */
+.join-steps {
+  max-width: 44rem;
+  margin: 1rem 0 2rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.join-steps > li {
+  position: relative;
+  margin-bottom: 0.75rem;
+  padding: 1.1rem 1.2rem 1.1rem 3.6rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  counter-increment: step;
+}
+.join-steps > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 1.05rem;
+  left: 1.1rem;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+}
+.join-steps h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.25rem;
+}
+.join-steps ul {
+  padding-left: 1.2rem;
+}
+.join-steps li li {
+  margin-bottom: 0.3rem;
+  color: var(--muted);
+}
+.join-code {
+  display: block;
+  width: min(13rem, 70vw);
+  margin: 0.6rem 0;
+  border-radius: 8px;
+}
+.join-address {
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-weight: 600;
+}
+.settings-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+.settings-card,
+body:not(.signing-in) #sync-panel {
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.settings-card h2,
+body:not(.signing-in) #sync-panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+body:not(.signing-in) #sync-panel {
+  margin-bottom: 2rem;
+}
+@media (max-width: 650px) {
+  .reader-chip {
+    margin-left: -0.5rem;
+    padding: 0.2rem 0.3rem;
+  }
+  .reader-chip span:last-child {
+    display: none;
+  }
+  .reader-chip + .icon-link {
+    margin-left: -0.5rem;
+  }
+  .join-steps > li {
+    padding-left: 3.2rem;
+  }
+}

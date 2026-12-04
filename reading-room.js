@@ -364,6 +364,7 @@ function drawReadingRoom() {
   };
   box.innerHTML =
     '<div class="reading-hero"><h3>' +
+    (typeof faceHtml === 'function' ? faceHtml(name) + ' ' : '') +
     esc(name) +
     '</h3>' +
     (goal ||

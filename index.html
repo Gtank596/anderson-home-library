@@ -74,6 +74,9 @@
     <link rel="preload" as="script" href="adding.js" />
     <link rel="preload" as="script" href="bookcase.js" />
     <link rel="preload" as="script" href="views.js" />
+    <link rel="preload" as="script" href="faces.js" />
+    <link rel="preload" as="script" href="pictures.js" />
+    <link rel="preload" as="script" href="join.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -205,6 +208,14 @@
       >
       <!-- Whether this device's edits have reached the family's shared file. -->
       <a class="sync-chip" id="sync-chip" href="#/backup" hidden></a>
+      <!-- Whose device this is; press to change it (faces.js). -->
+      <button
+        type="button"
+        class="reader-chip"
+        id="reader-chip"
+        aria-label="Who is using this device"
+        hidden
+      ></button>
       <!-- Opens the search that the home page has, from any page (today.js). -->
       <button
         type="button"
@@ -616,6 +627,14 @@
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-next"></use></svg
           ></a>
+          <a class="row-link" href="#/join"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-plus"></use></svg
+            ><span class="row-link__text"
+              >Add a device<small>Set up a phone or tablet for someone in the family</small></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
           <a class="row-link" href="#/history"
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-archive"></use></svg
@@ -652,6 +671,7 @@
             picked for them, and the Reading room opens on their profile. Leave it empty for a home
             screen about the whole family. The choice is kept on this device only.
           </p>
+          <div id="face-picker" class="face-picker" hidden></div>
           <h2>Reading goal</h2>
           <form id="goal-form">
             <label
@@ -800,35 +820,111 @@
         <div id="handoff-files" class="filelinks"></div>
         <div id="files" class="filelinks"></div>
       </section>
+      <!-- Setting up another device, step by step (join.js). -->
+      <section id="join" hidden>
+        <ol class="join-steps">
+          <li>
+            <h2>Open the library on the new device</h2>
+            <p>Point its camera at this code, or type the address into its browser.</p>
+            <div id="join-qr"></div>
+            <p id="join-address" class="join-address"></p>
+          </li>
+          <li>
+            <h2>Make that device its own password, on GitHub</h2>
+            <p>
+              Each device signs in with a password of its own, which GitHub calls a fine-grained
+              token. Signed in to the GitHub account that owns the family&rsquo;s private
+              repository:
+            </p>
+            <ul>
+              <li>
+                Go to Settings, Developer settings, Personal access tokens, Fine-grained tokens, and
+                choose <strong>Generate new token</strong>.
+              </li>
+              <li>
+                Under Repository access choose <strong>Only select repositories</strong>, and pick
+                <strong id="join-repo-again"></strong>.
+              </li>
+              <li>
+                Under Permissions, Repository permissions, set <strong>Contents</strong> to
+                <strong>Read and write</strong>.
+              </li>
+              <li>Give it a name that says whose device it is, and an expiry date.</li>
+            </ul>
+            <p>
+              <a
+                href="https://github.com/settings/personal-access-tokens/new"
+                target="_blank"
+                rel="noopener"
+                >Open GitHub&rsquo;s page for making one</a
+              >
+            </p>
+            <p class="small">
+              GitHub shows the password once. It starts with <code>github_pat_</code>. This app
+              never makes, shows or keeps a password readable: only you handle it.
+            </p>
+          </li>
+          <li>
+            <h2>Sign in on the new device</h2>
+            <p>
+              Repository: <strong id="join-repo"></strong>
+              <button type="button" id="join-copy" class="row-action" hidden>Copy</button>
+            </p>
+            <p>
+              Password: the one GitHub just showed. Let the device&rsquo;s password manager save it.
+              The first sign-in loads the catalog and then the family&rsquo;s shared changes.
+            </p>
+          </li>
+          <li>
+            <h2>Make it theirs</h2>
+            <p>
+              Press the face in the header to say who uses the device, and give the device a name on
+              Profile so its changes are signed.
+            </p>
+          </li>
+        </ol>
+      </section>
       <section id="backup-page" hidden>
-        <h2>Backups</h2>
-        <p>
-          Edits are saved in this browser only, encrypted, so download a backup regularly. Restoring
-          a backup shows a preview before anything is merged.
-        </p>
-        <p class="small">
-          A backup holds the whole catalog, borrower names, notes and photos. You can protect it
-          with a password when you download it; without one it is not encrypted, so keep it
-          somewhere private.
-        </p>
-        <div class="page-actions">
-          <button
-            id="backup"
-            aria-label="Download family backup"
-            title="Export backup"
-            data-icon-button="caption"
-          >
-            <svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-backup"></use></svg
-            ><span>Download family backup</span>
-          </button>
-          <label class="import-button"
-            >Restore family backup<input
-              id="import"
-              type="file"
-              accept=".json,.encrypted,application/json"
-          /></label>
-          <button id="csv">Export current CSV</button>
+        <div class="settings-cards">
+          <section class="settings-card">
+            <h2>Back up</h2>
+            <p>
+              Edits are saved in this browser only, encrypted, so download a backup regularly. A
+              backup holds the whole catalog, borrower names, notes and photos.
+            </p>
+            <p class="small">
+              You can protect it with a password when you download it; without one it is not
+              encrypted, so keep it somewhere private.
+            </p>
+            <div class="page-actions">
+              <button
+                id="backup"
+                aria-label="Download family backup"
+                title="Export backup"
+                data-icon-button="caption"
+              >
+                <svg class="ui-icon" aria-hidden="true" focusable="false">
+                  <use href="#icon-backup"></use></svg
+                ><span>Download family backup</span>
+              </button>
+              <button id="csv">Export current CSV</button>
+            </div>
+          </section>
+          <section class="settings-card">
+            <h2>Restore</h2>
+            <p>Restoring a backup shows a preview before anything is merged.</p>
+            <label class="import-button"
+              >Restore family backup<input
+                id="import"
+                type="file"
+                accept=".json,.encrypted,application/json"
+            /></label>
+          </section>
+          <section class="settings-card">
+            <h2>Another device</h2>
+            <p>Set up a phone or tablet for someone in the family, step by step.</p>
+            <p><a href="#/join">Add a device</a></p>
+          </section>
         </div>
       </section>
       <!-- The sign-in form. Until someone signs in it is all the page shows; afterwards it is
@@ -1026,6 +1122,60 @@
         <button>Lend them</button>
       </form>
       <p id="bulk-lend-note" class="small" role="status"></p>
+    </dialog>
+    <dialog id="reader-dialog" aria-labelledby="reader-dialog-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="reader-dialog-heading">Who is using this device?</h2>
+      <div id="reader-choices" class="reader-choices"></div>
+      <form id="reader-new">
+        <label>Someone new<input name="name" maxlength="80" autocomplete="off" /></label>
+        <button>Add them</button>
+      </form>
+    </dialog>
+    <dialog id="photo-run" aria-labelledby="photo-run-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="photo-run-heading">Photograph these books</h2>
+      <p id="photo-run-count" class="small" role="status"></p>
+      <div id="photo-run-book" class="photo-run-book"></div>
+      <div class="photo-run-actions">
+        <label class="import-button snap-button"
+          >Take its spine<input
+            id="photo-run-spine"
+            type="file"
+            accept="image/*"
+            capture="environment"
+        /></label>
+        <label class="import-button snap-button"
+          >Take its cover<input
+            id="photo-run-cover"
+            type="file"
+            accept="image/*"
+            capture="environment"
+        /></label>
+        <button type="button" id="photo-run-skip">Skip</button>
+        <button type="button" id="photo-run-back">Back</button>
+      </div>
+      <p id="photo-run-status" role="status"></p>
+    </dialog>
+    <dialog id="cover-finder" aria-labelledby="cover-finder-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="cover-finder-heading">Find covers</h2>
+      <p id="cover-finder-intro" class="small"></p>
+      <button type="button" id="cover-finder-start">Look them up</button>
+      <p id="cover-finder-status" role="status"></p>
+      <div id="cover-finder-results" class="cover-results"></div>
     </dialog>
     <dialog id="filter-dialog" aria-labelledby="filter-heading">
       <button class="close" aria-label="Close" title="Close" data-icon-button="only">

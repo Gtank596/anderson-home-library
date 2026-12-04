@@ -523,6 +523,8 @@ function render() {
     drawTabbar();
     drawViewSwitch();
   }
+  // Whose device this is, in the header (faces.js).
+  if (typeof drawReaderChip === 'function') drawReaderChip();
   // Cards are only being selected on the pages that have them (select.js).
   if (typeof selecting !== 'undefined' && selecting && view !== 'catalog' && view !== 'pretty') {
     selecting = false;
@@ -532,6 +534,7 @@ function render() {
   if (view === 'loans') drawLoans();
   if (view === 'wishes' && typeof drawWishPage === 'function') drawWishPage();
   if (view === 'explore' && typeof drawExplore === 'function') drawExplore();
+  if (view === 'join' && typeof drawJoin === 'function') drawJoin();
   if (view === 'store' && typeof drawIsbnHint === 'function') drawIsbnHint();
   if (view === 'store' && typeof drawCoverHint === 'function') drawCoverHint();
   if (view === 'reading') {
@@ -604,6 +607,7 @@ function render() {
     drawGoalForm();
     drawLook();
     if (typeof drawBarChooser === 'function') drawBarChooser();
+    if (typeof drawFacePicker === 'function') drawFacePicker();
   }
   if (typeof drawSelection === 'function') drawSelection();
   // Copies another device has just changed are pointed out wherever they are shown.
@@ -989,7 +993,11 @@ function validateProfiles(items) {
         (p.view === undefined || ['cards', 'covers', 'list'].includes(p.view)) &&
         names(p.filterOrder) &&
         names(p.filterHide) &&
-        names(p.bar),
+        names(p.bar) &&
+        // The reader's face: a mark and one of a few colours (faces.js).
+        (p.face === undefined || (typeof p.face === 'string' && p.face.length <= 8)) &&
+        (p.faceColour === undefined ||
+          (Number.isInteger(p.faceColour) && p.faceColour >= 0 && p.faceColour < 8)),
     );
 }
 /**

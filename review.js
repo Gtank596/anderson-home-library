@@ -277,6 +277,7 @@ function drawReview() {
         .map((f) => coverTile(f.record))
         .join('') +
       '</div><div class="story-over"><h2>' +
+      (review.reader && typeof faceHtml === 'function' ? faceHtml(review.reader) + ' ' : '') +
       esc(who + ' in ' + review.year) +
       '</h2><p class="review-figure">' +
       n +

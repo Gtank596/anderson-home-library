@@ -302,6 +302,11 @@ function drawOpenCubby(records, hit, typed, layout) {
     shown = rows.filter(hit),
     last = lastCheck(state.history, cubbyPlace(bookcaseArea, openCubby)),
     others = layout.cells.filter((code) => code && code !== openCubby);
+  // How many of the books here have no picture yet (pictures.js).
+  const bare =
+    typeof hasPicture === 'function'
+      ? rows.filter((r) => r.record && !hasPicture(r.record.id)).length
+      : 0;
   const row = ({ placement: x, record }) => {
     const title = record?.data.Title || x.title,
       ticked = checking && record && checking.seen.has(record.id);
@@ -383,6 +388,9 @@ function drawOpenCubby(records, hit, typed, layout) {
         ' here</button><button type="button" class="chip" data-check="all">All here</button><button type="button" class="chip" data-check="cancel">Cancel</button></div>'
       : copies
         ? '<div class="bookcase-buttons"><button type="button" class="chip" data-check="start">Check this cubby</button>' +
+          '<button type="button" class="chip" data-pictures="run">Photograph it' +
+          (bare ? ' · ' + bare + ' to do' : '') +
+          '</button><button type="button" class="chip" data-pictures="find">Find covers</button>' +
           (others.length
             ? '<form id="cubby-move" class="bookcase-buttons"><label>Move everything here to<select name="to">' +
               others.map((code) => '<option>' + esc(code) + '</option>').join('') +
@@ -522,7 +530,17 @@ $('#cubby-open').onclick = (e) => {
   const d = button.dataset;
   if (d.seen) tickSeen(d.seen);
   else if (d.copy) detail(d.copy);
-  else if (d.check === 'start') {
+  else if (d.pictures) {
+    // The books of this cubby, in the order they stand in it.
+    const here = cubbyContents(
+      openCubby,
+      active().filter((r) => r.data['Shelf Area'] === bookcaseArea),
+    )
+      .rows.map((r) => r.record)
+      .filter(Boolean);
+    if (d.pictures === 'run') openPhotoRun(here, 'Photograph ' + openCubby);
+    else openCoverFinder(here, 'Find covers for ' + openCubby);
+  } else if (d.check === 'start') {
     checking = { code: openCubby, seen: new Set() };
     render();
   } else if (d.check === 'all') {

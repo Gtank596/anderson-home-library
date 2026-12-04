@@ -69,6 +69,8 @@ It is the same library either way, with the same saved copies and the same sign-
 
 **The settings button**, at the top right beside the sync status, opens Settings: **Profile**, **Latest activity**, **Backups & sharing** and **Corrections & archives**. Each of those has a link back to Settings at the top. The button carries a dot while changes from another device are waiting to be looked at.
 
+**The face in the header** shows who the device is set to. Press it to see the readers the library knows, and press one to make the device theirs, or **The whole family** to give it back; **Someone new** adds a reader. It is the same choice as on Profile, one press from any page.
+
 **The search button**, beside the sync status, opens a search of everything you own from any page; so does the `/` key. It lists matches as you type, and Enter opens the Collection with the search applied.
 
 Every page has its own address, so the browser's back button and bookmarks work.
@@ -115,6 +117,7 @@ Everyone else's reading moves to **The family is reading**. The reader is the sa
 | Latest activity        | `#/activity` | Who added, moved, lent or finished what, newest first             |
 | Corrections & archives | `#/history`  | Catalog history, matches to review and the original files         |
 | Backups & sharing      | `#/backup`   | Download or restore a backup, export a CSV, sync family devices   |
+| Add a device           | `#/join`     | Setting up another phone or tablet, step by step                  |
 
 At the top right, every page shows whether this device's edits have been shared: **Synced**, **3 changes waiting**, **Sync problem** or **Offline**. Edits are shared a few seconds after you make them; selecting the status opens Backups & sharing.
 
@@ -224,6 +227,11 @@ Each bookcase's layout is part of the library, so every device draws the same on
 
 **Check a cubby.** Open a cubby and choose **Check this cubby**. Press each book you can see on the shelf, on its spine or in the list; **All here** ticks the lot. **Save the check** records what was there, what is out on loan, and what was not seen, as a shelf check in the history, and the cubby says when it was last checked. Shelf inventory, under the collection's name, still does the same from a list.
 
+**Give a cubby its pictures.** With a cubby open:
+
+- **Photograph it** opens the camera for each of its books in turn, the ones with no picture first. **Take its spine** or **Take its cover**, or **Skip**; the next book comes up by itself, and the picture shows in the bookcase at once. The button says how many books are still without one.
+- **Find covers** asks Open Library for a cover for each book in the cubby that has none, by title and author, up to twelve at a time. Each one found is shown beside the book for you to **Use it** or turn down. It only runs when you press **Look them up**, because it sends those titles and authors to Open Library.
+
 **Empty a cubby into another.** With a cubby open, **Move everything here to** moves all its books to the cubby you choose, as one change with one Undo.
 
 **The bookcase follows the books.** A cubby holds the copies whose shelf code puts them there now: first the ones the catalog's latest inventory confirmed, in the order they were seen, then any that have been placed there since. A cubby also says how many confirmed copies have since moved away. Observations that were never matched to a copy stay listed as they were.
@@ -330,6 +338,7 @@ The change history every device already keeps and shares, in plain words and new
 
 - **Show** narrows the list to shelving, loans, reading, additions and edits, or checks.
 - Copies changed in one step, such as five books lent together, make one line that opens to list them.
+- **Your face**, on Profile under You, is a mark and a colour of your choosing: your initial until you pick one of the pictures. It stands beside your name on Tonight, on a copy's page, in the Reading room, in Latest activity and in the Year in review, on every device.
 - **Profile** is in five parts, chosen at the top: **You**, **Look**, **Home page**, **Bottom bar** and **This device**.
 - **How it looks** on Profile sets a light or dark theme, an accent colour and the text size, and **The home page** chooses its panels and their order. These belong to the reader the device is set to, and follow that reader to every device set to their name; devices with no reader share one set. **Back to the usual look** undoes them.
 - **Profile**, under Settings, gives the device a name, for example "Kitchen tablet" (separately from saying whose device it is). A named device signs the changes made on it, and the name is shown under each of them on every device. The app has no accounts, so this says where a change was made, not who made it. Changes made before a device had a name stay unsigned.
@@ -384,6 +393,10 @@ This page keeps the catalog's paper trail.
 
 ## Backups & sharing
 
+The page is in cards: **Back up**, **Restore**, **Another device** and, below them, the sharing with the family's repository.
+
+**Add a device**, under Settings, sets up a phone or tablet for someone in the family in four steps: a code to scan that opens the library on the new device, how to make that device its own password on GitHub, what to type to sign in, and making the device theirs. The password is made by you, on GitHub; the app never makes, shows or keeps one readable.
+
 Edits, additions and archived copies are stored in this browser only, encrypted (see [Security](#security)). Back up regularly. The catalog itself is also kept on the device once it has been loaded.
 
 **Backups**
@@ -426,7 +439,7 @@ While there is a connection, the app always loads its latest version and refresh
 ## What leaves your device
 
 - **Nothing**, for browsing, searching, editing, lending and backups. There are no trackers, and pages never load pictures from other sites.
-- **Open Library** receives an ISBN when the app needs a title for one you scanned or typed, and once more when it fetches that book's cover. Covers are served by the Internet Archive, which Open Library belongs to.
+- **Open Library** receives an ISBN when the app needs a title for one you scanned or typed, and once more when it fetches that book's cover. When you choose **Find covers** and press **Look them up**, it receives the title and author of each book being looked up, and nothing else about them. Covers are served by the Internet Archive, which Open Library belongs to.
 - **UPCitemdb** receives a product barcode when you scan or look one up in a non-book collection.
 - **GitHub** receives your shared file and your photos when you sign in, and only in the private repository you chose. The catalog is read from that same repository.
 
@@ -514,7 +527,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, and the code for another device. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 
