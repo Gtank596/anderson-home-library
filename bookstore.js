@@ -67,20 +67,12 @@ function showBookstoreResults() {
   }
   renderScanActions(copies);
   $('#store-status').textContent = label;
-  $('#store-results').innerHTML = copies
-    .map(
-      (r) =>
-        '<li>' +
-        copyThumbnail(r.id) +
-        copyLink(r) +
-        '<p>' +
-        [r.data.Author, binding(r.data), r.data['Edition / Cover']]
-          .filter(Boolean)
-          .map(esc)
-          .join(' · ') +
-        '</p></li>',
-    )
-    .join('');
+  // The copies found, as the cards every page uses, under the verdict (shop.js).
+  const info = typeof cardInfo === 'function' ? cardInfo() : null;
+  $('#store-results').innerHTML = info ? copies.map((r) => bookCard(r, info)).join('') : '';
+  // The verdict says what the line above did, in a card; a lookup still reports there.
+  if (typeof drawVerdict === 'function' && drawVerdict()?.kind !== 'ask')
+    $('#store-status').textContent = '';
 }
 
 // Only an explicit scan or search starts a network lookup. Catalog redraws stay local.
@@ -362,11 +354,8 @@ $('#store-stop').onclick = () => {
   $('#store-status').textContent = 'Scan stopped.';
 };
 $('#store-results').onclick = (e) => {
-  const b = e.target.closest('[data-copy]');
-  if (b) {
-    stopBookCamera();
-    detail(b.dataset.copy);
-  }
+  stopBookCamera();
+  cardClick(e);
 };
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopBookCamera();

@@ -307,11 +307,13 @@ function setReaderStatus(id, name, status) {
   if (!copy || !String(name || '').trim()) return false;
   const before = copy.readers || [];
   const old = before.find((n) => readerKey(n.name) === readerKey(name));
-  if (old?.status === status) return false;
+  if ((old?.status || '') === status) return false;
   const who = old?.name || name.trim();
+  const entry = readerEntry(old, name, { status });
   copy.readers = [
     ...before.filter((n) => readerKey(n.name) !== readerKey(name)),
-    readerEntry(old, name, { status }),
+    // With no status, no note and no rating there is nothing left to keep.
+    ...(entry.status || entry.note || entry.rating ? [entry] : []),
   ];
   next.history.push({
     id,
@@ -324,7 +326,20 @@ function setReaderStatus(id, name, status) {
   const saved = commit(
     next,
     'reading status of ' + title,
-    who + ' \u00b7 ' + title + ' marked as ' + status.toLowerCase() + '.',
+    who +
+      ' \u00b7 ' +
+      title +
+      (status === 'Want to read'
+        ? ' put on the list'
+        : status
+          ? ' marked as ' +
+            // A film is watched and a puzzle completed (see doneWords in together.js).
+            (status === 'Finished' && typeof doneWords === 'function'
+              ? doneWords(copy).done
+              : status
+            ).toLowerCase()
+          : ' taken off the list') +
+      '.',
   );
   // A book just finished is the moment to ask how it was (reading-room.js).
   if (saved && status === 'Finished' && !old?.rating && typeof rateToast === 'function')

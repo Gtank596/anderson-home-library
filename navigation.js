@@ -18,17 +18,18 @@ const screens = {
   reading: 'Reading room',
   loans: 'Out on loan',
   activity: 'Latest activity',
-  insights: 'Insights',
   bookmarks: 'Bookmarks',
   series: 'Series',
   review: 'Year in review',
+  wishes: 'Wish list',
+  explore: 'Explore',
   settings: 'Settings',
   profile: 'Profile',
   history: 'Corrections & archives',
   backup: 'Backups & sharing',
 };
 // The pages under More in the bottom bar, and the ones Settings leads to.
-const morePages = ['bookmarks', 'series', 'pretty', 'reading', 'insights', 'review'];
+const morePages = ['bookmarks', 'wishes', 'series', 'pretty', 'reading', 'review'];
 const settingsPages = ['profile', 'activity', 'backup', 'history'];
 // The page to open once the library is unlocked.
 let wantedScreen = 'home';
@@ -36,24 +37,14 @@ function screenFor(hash) {
   // A printed shelf label (#shelf=P01) opens its shelf check over the collection.
   if (hash.startsWith('#shelf=')) return 'catalog';
   const name = hash.replace(/^#\/?/, '');
+  // The charts that were the Insights page are the review's "All time" (review.js).
+  if (name === 'insights') {
+    reviewAll = true;
+    return 'review';
+  }
+  if (name === 'review') reviewAll = false;
   return Object.hasOwn(screens, name) ? name : 'home';
 }
-// ---- The More menu in the bottom bar -----------------------------------------
-function showMore(open) {
-  $('#more-menu').hidden = !open;
-  $('#tab-more').setAttribute('aria-expanded', String(open));
-}
-$('#tab-more').onclick = () => showMore($('#more-menu').hidden);
-// It closes when something else is chosen, or with Escape.
-document.addEventListener('click', (e) => {
-  if (!$('#more-menu').hidden && !e.target.closest('#more-menu, #tab-more')) showMore(false);
-});
-document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || $('#more-menu').hidden) return;
-  showMore(false);
-  $('#tab-more').focus();
-});
-
 function selectView(name) {
   const asked = Object.hasOwn(screens, name) ? name : 'home';
   if (appLocked) wantedScreen = asked;
@@ -76,8 +67,7 @@ function selectView(name) {
   for (const tab of document.querySelectorAll('.tab[data-tab]'))
     if (tab.dataset.tab === view) tab.setAttribute('aria-current', 'page');
     else tab.removeAttribute('aria-current');
-  $('#tab-more').toggleAttribute('aria-current', morePages.includes(view));
-  showMore(false);
+  $('#tab-more').toggleAttribute('aria-current', view === 'explore' || morePages.includes(view));
   $('#screen-title').hidden = home;
   // On the sign-in screen the title is for screen readers only: the form says it all.
   // So it is on the Collection page, where the collection's own name is the heading.
@@ -92,7 +82,8 @@ function selectView(name) {
   $('#reading').hidden = view !== 'reading';
   $('#loans').hidden = view !== 'loans';
   $('#activity').hidden = view !== 'activity';
-  $('#insights').hidden = view !== 'insights';
+  $('#wishes').hidden = view !== 'wishes';
+  $('#explore').hidden = view !== 'explore';
   $('#bookmarks').hidden = view !== 'bookmarks';
   $('#series').hidden = view !== 'series';
   $('#review').hidden = view !== 'review';
@@ -137,7 +128,10 @@ function showScreen(name) {
     delete main.dataset.enter;
     // Reading a layout value restarts the animation when two changes follow closely.
     void main.offsetWidth;
-    const back = view === 'home' || (view === 'settings' && settingsPages.includes(from));
+    const back =
+      view === 'home' ||
+      (view === 'settings' && settingsPages.includes(from)) ||
+      (view === 'explore' && morePages.includes(from));
     main.dataset.enter = back ? 'back' : 'forward';
   }
   window.scrollTo(0, 0);

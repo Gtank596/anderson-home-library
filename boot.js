@@ -135,12 +135,38 @@ function signInToOpen() {
   const catalog = storedCatalog?.catalog ?? emptyCatalog();
   globalThis.LIBRARY_DATA = catalog.library;
   globalThis.HANDOFF_OVERLAY = catalog.handoff;
+  // A release changes the page and its scripts together. On a slow connection the
+  // offline worker may hand over one of them from the copy it saved before the release,
+  // and a script then looks for a part of the page that is not there. By the time that
+  // happens the worker has saved the new files, so loading the page once more puts it
+  // right. Done once in a tab, and only while the scripts are starting.
+  let starting = true;
+  const retried = (() => {
+    try {
+      return sessionStorage.getItem('library-retried') === '1';
+    } catch {
+      return true;
+    }
+  })();
+  window.addEventListener('error', (e) => {
+    if (!starting || retried || navigator.onLine === false) return;
+    if (!String(e.filename || '').startsWith(location.origin)) return;
+    starting = false;
+    try {
+      sessionStorage.setItem('library-retried', '1');
+    } catch {
+      return;
+    }
+    location.reload();
+  });
   // The scripts are listed in index.html as preload links, so they are already
   // downloading. `async = false` runs them in that order.
-  for (const link of document.querySelectorAll('link[rel="preload"][as="script"]')) {
+  const links = [...document.querySelectorAll('link[rel="preload"][as="script"]')];
+  for (const link of links) {
     const script = document.createElement('script');
     script.src = link.getAttribute('href');
     script.async = false;
+    if (link === links.at(-1)) script.onload = () => (starting = false);
     document.head.append(script);
   }
   // Anything still stored readable from before sealing existed is sealed now.

@@ -915,6 +915,7 @@ var filled=migrateHandoff(begun);`);
     'reading.js',
     'notebook.js',
     'smart-shelves.js',
+    'bookstore.js',
     'discovery.js',
     'activity.js',
     'today.js',
@@ -925,6 +926,8 @@ var filled=migrateHandoff(begun);`);
     'look.js',
     'review.js',
     'reading-room.js',
+    'shop.js',
+    'together.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -1756,7 +1759,7 @@ var filled=migrateHandoff(begun);`);
   now("saveProfile({ hide: ['pick'], order: ['series', 'pick', 'no-such-panel'] })");
   assert.equal(
     now("homeLayout().map(p => p.name + (p.shown ? '' : '-off')).join()"),
-    'series,pick-off,review,next,goal,due,reading,list,picked,shelves,strip',
+    'series,pick-off,review,next,tonight,goal,due,reading,list,picked,shelves,strip',
   );
   assert.throws(
     () =>
@@ -1984,6 +1987,191 @@ var filled=migrateHandoff(begun);`);
     'PASS: books read in years gone by, the line that follows a rating, what to read next, and the year compared and with its awards.',
   );
 
+  // ---- Shopping: the verdict on a book in your hand ---------------------------------------------
+  now(`var shop = [
+    { id: 'o1', data: { Title: 'Owned Story', Author: 'Wren', ISBN: '9780306406157', 'Shelf Code': 'G01' } },
+    { id: 'o2', data: { Title: 'Owned Story', Author: 'Wren', 'Shelf Code': 'G02' }, loan: { borrower: 'Sam', date: '2026-01-01' } },
+    { id: 't1', data: { Title: 'Tides 1', Author: 'Moss', Series: 'Tides', 'Series #': '1' } },
+    { id: 't2', data: { Title: 'Tides 2', Author: 'Moss', Series: 'Tides', 'Series #': '2' } },
+  ]`);
+  now(`var wants = [
+    { id: 'w1', title: 'Wanted Thing', author: 'Vale', edition: 'Hardcover', reason: 'For the trip', found: false, wanter: 'Ann', top: true },
+    { id: 'w2', title: 'Found Already', author: '', edition: '', reason: '', found: true },
+    { id: 'w3', title: 'Tides, Vol. 3', author: 'Moss', edition: '', reason: 'Completes the series', found: false },
+    { id: 'w4', title: 'A puzzle', author: '', edition: '', reason: '', found: false, collectionId: 'set-puzzles', wanter: 'Ben' },
+  ]`);
+  now(
+    "var verdict = (isbn, title, author = '') => { const v = storeVerdict(shop, wants, isbn, title, author); return v.kind + ': ' + v.headline + ' ' + v.detail; }",
+  );
+  assert.equal(now("verdict('0-306-40615-2', '')"), 'own: You own this edition. 1 copy · G01');
+  assert.equal(
+    now("verdict('', 'owned story')"),
+    'title: You own this title. 2 copies · G01, out on loan. Compare the binding and edition before buying another.',
+  );
+  assert.equal(
+    now("verdict('', 'Wanted Thing')"),
+    'wished: It is on the wish list. For Ann. Wanted edition: Hardcover. For the trip',
+  );
+  assert.equal(now("verdict('', 'Found Already').split(':')[0]"), 'new');
+  assert.equal(
+    now("verdict('', 'Tides Book 4')"),
+    'gap: It fills a gap: volume 4 of Tides. You have volumes 1 and 2 of Tides.',
+  );
+  assert.equal(
+    now("verdict('', 'The Tides Companion')"),
+    'series: It is from a series you own. You have volumes 1 and 2 of Tides. Check which volume this is.',
+  );
+  assert.equal(now("verdict('', 'Nothing Like It').split(':')[0]"), 'new');
+  assert.equal(now("verdict('12345', '').split(':')[0] + verdict('', '').split(':')[0]"), 'askask');
+  assert.equal(now("verdict('9780306406157'.replace('157', '164'), '').split(':')[0]"), 'ask');
+  assert.equal(
+    now("JSON.stringify(seriesOfTitle(shop, 'Tides, Vol. 2'))"),
+    '{"series":"Tides","owned":["1","2"],"asked":"2"}',
+  );
+  assert.equal(now("seriesOfTitle(shop, 'Unrelated')"), null);
+  // A volume already owned is the title, not a gap.
+  assert.equal(now("verdict('', 'Tides 2').split(':')[0]"), 'title');
+
+  // ---- The wish list ---------------------------------------------------------------------------
+  assert.equal(
+    now(
+      "JSON.stringify(wishGroups(wants).map(g => g.title + ':' + g.wishes.map(w => w.id).join('+')))",
+    ),
+    '["Top of the list:w1","To complete a series:w3","Everything else:w4"]',
+  );
+  assert.equal(now("wishGroups(wants, 'ben').map(g => g.wishes.length).join()"), '1');
+  assert.equal(
+    now(
+      "wishGroups(wants, '', true).at(-1).title + wishGroups(wants, '', true).at(-1).wishes[0].id",
+    ),
+    'Foundw2',
+  );
+  assert.equal(now('JSON.stringify(wishers(wants))'), '[["Ann",1],["Ben",1]]');
+  assert.equal(
+    now(
+      "matchingWishes(wants, '', 'wanted thing').length + matchingWishes(wants, '', 'a puzzle').length",
+    ),
+    1,
+  );
+  // A wish may say who wants it and that it is at the top; anything else in those places is refused.
+  assert.equal(
+    now('validateBackup({ ...structuredClone(state), wishes: wants }).wishes.length'),
+    4,
+  );
+  assert.throws(
+    () =>
+      now("validateBackup({ ...structuredClone(state), wishes: [{ ...wants[0], top: 'yes' }] })"),
+    /wish list entry/,
+  );
+  now(
+    '(() => { const x = structuredClone(state); x.wishes = [...(x.wishes || []), structuredClone(wants[0])]; commit(x); })()',
+  );
+  assert.equal(
+    now("changeWish('w1', { top: false }) && state.wishes.find(w => w.id === 'w1').top"),
+    undefined,
+  );
+  assert.equal(now("changeWish('no-such-wish', { found: true })"), false);
+
+  // ---- Every collection has its own word for done ------------------------------------------------
+  assert.equal(
+    now("doneWords({ id: 'b', data: {} }).done + doneWords(puzzle).done + doneWords(puzzle).want"),
+    'FinishedCompletedWant to do',
+  );
+  assert.equal(now("doneWords({ collectionId: 'set-movies' }).did"), 'You watched it');
+  // On a card, something on the list outside the books is done in one press.
+  now(
+    "var onList = { ...structuredClone(puzzle), readers: [{ name: 'Ann', status: 'Want to read', note: '' }] }",
+  );
+  assert.match(
+    now('cardStatus(onList, info).action'),
+    /data-finish="item-1" data-reader="Ann">Completed</,
+  );
+  assert.match(
+    now(
+      "cardStatus({ ...onList, readers: [{ name: 'Ann', status: 'Finished', note: '' }] }, info).tags.join('')",
+    ),
+    /You completed it/,
+  );
+  assert.match(
+    now("statusButtons(onList, 'Ann')"),
+    /data-status="Want to read" aria-pressed="true">Want to do</,
+  );
+  assert.equal(now("statusButtons(onList, 'Ann').includes('Reading')"), false);
+  assert.match(now("statusButtons(active()[0], 'Ann')"), /data-status="Reading"/);
+  // A status can be taken away again, which leaves nothing of the reader on the copy.
+  now("setReaderStatus('item-1', 'Dee', 'Want to read')");
+  assert.equal(now("setReaderStatus('item-1', 'Dee', '')"), true);
+  assert.equal(
+    now("(state.records.find(r => r.id === 'item-1').readers || []).some(n => n.name === 'Dee')"),
+    false,
+  );
+  assert.equal(now("setReaderStatus('item-1', 'Dee', '')"), false);
+  // What next in another collection: the list, then what the family rated, then the rest.
+  now(`var films = [
+    { id: 'f1', collectionId: 'set-movies', data: { Title: 'On the list', runtime: 95 }, readers: [{ name: 'Ann', status: 'Want to read', note: '' }] },
+    { id: 'f2', collectionId: 'set-movies', data: { Title: 'Loved', runtime: 190 }, readers: [{ name: 'Ben', status: 'Finished', note: '', rating: 5 }] },
+    { id: 'f3', collectionId: 'set-movies', data: { Title: 'Plain', runtime: 110 } },
+    { id: 'f4', collectionId: 'set-movies', data: { Title: 'Seen', runtime: 90 }, readers: [{ name: 'Ann', status: 'Finished', note: '' }] },
+    { id: 'f5', collectionId: 'set-movies', data: { Title: 'Out', runtime: 90 }, loan: { borrower: 'Sam', date: '2026-01-01' } },
+    { id: 'z1', collectionId: 'set-puzzles', data: { Title: 'Big puzzle', pieces: 1000 } },
+    { id: 'z2', collectionId: 'set-puzzles', data: { Title: 'Small puzzle', pieces: 300 } },
+  ]`);
+  assert.equal(
+    now(
+      "JSON.stringify(nextIn(films, 'set-movies', 'Ann').map(x => x.record.id + ':' + x.reason))",
+    ),
+    '["f1:On your list","f2:Ben gave it 5 stars","f3:Not watched yet"]',
+  );
+  assert.equal(
+    now("nextIn(films, 'set-movies', '').length + nextIn(films, 'set-none', 'Ann').length"),
+    0,
+  );
+  // The year's count is of books; what was watched or completed is told beside it.
+  now(
+    `var mixed = [...structuredClone(gr), { id: 'mv', collectionId: 'set-movies', data: { Title: 'Film' }, readers: [{ name: 'Ann', status: 'Finished', note: '', finished: '2026-05-01' }] }]`,
+  );
+  now("var year4 = yearReview(gh, mixed, 2026, 'Ann', '2026-07-02')");
+  assert.equal(now('year4.finished.length + JSON.stringify(year4.others)'), '1[["set-movies",1]]');
+  assert.equal(
+    now(
+      "finishedIn(gh, mixed, 2026, 'Ann').length - booksFinishedIn(gh, mixed, 2026, 'Ann').length",
+    ),
+    1,
+  );
+
+  // ---- Tonight -------------------------------------------------------------------------------------
+  assert.equal(
+    now('fitsTime(films[0], 120) && !fitsTime(films[1], 120) && fitsTime(films[1], 480)'),
+    true,
+  );
+  assert.equal(
+    now('fitsTime(films[5], 120) || !fitsTime(films[6], 120) || !fitsTime(films[5], 480)'),
+    false,
+  );
+  assert.equal(now('fitsTime({ data: {} }, 5)'), true);
+  now(
+    'var evening = (who, minutes) => { const plan = tonightPlan([...nr, ...films], who, minutes); return plan.books.map(b => b.reader + ">" + b.record.id + ":" + b.reason).join("|") + " & " + (plan.together ? plan.together.record.id + ":" + plan.together.reason : "nothing"); }',
+  );
+  // A book each, never the same one twice, and one thing together: what is on the list
+  // of someone here, if it fits the time and none of them has done it.
+  assert.equal(
+    now("evening(['Ann', 'Ben'], 120)"),
+    'Ann>s2:Next in Tides|Ben>s1:Ann gave it 5 stars & f1:On Ann’s list',
+  );
+  // Alone, what is on your own list comes first; with half an hour, only what fits.
+  assert.equal(now("evening(['Ann'], 120).split(' & ')[1]"), 'f1:On Ann’s list');
+  // In half an hour no film fits, nor the 300-piece puzzle; one with no size recorded may.
+  assert.equal(
+    now("evening(['Ben'], 30).split(' & ')[1]"),
+    'p1:Something none of you has completed',
+  );
+  assert.equal(now("evening(['Ben'], 480).split(' & ')[1]"), 'f1:Fits the time: 95 minutes');
+  assert.equal(now('evening([], 120)'), ' & nothing');
+  assert.equal(now("knownReaders().includes('Ann') && knownReaders().includes('Cy')"), true);
+  console.log(
+    'PASS: the verdict on a book in a shop, the wish list in groups, a word for done in every collection, and something for tonight.',
+  );
+
   // ---- The page itself ---------------------------------------------------------
   // The offline worker saves the scripts index.html lists; each must exist, and none may be inline.
   const html = script('index.html');
@@ -2031,8 +2219,9 @@ var filled=migrateHandoff(begun);`);
     'reading',
     'loans',
     'activity',
-    'insights',
     'bookmarks',
+    'wishes',
+    'explore',
     'series',
     'review',
     'settings',

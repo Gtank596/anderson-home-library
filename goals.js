@@ -66,6 +66,10 @@ function finishedIn(history, records, year, reader = '') {
     (f) => f.day.startsWith(year + '-') && (!key || f.key === key),
   );
 }
+/** The books among them, which is what a reading goal and a year's count go by. */
+function booksFinishedIn(history, records, year, reader = '') {
+  return finishedIn(history, records, year, reader).filter((f) => !f.record.collectionId);
+}
 /** A reader's goal for a year: a number of books, or 0 when they have none. */
 function goalOf(reader, year) {
   return (state.goals || []).find((g) => g.id === readerKey(reader) + '|' + year)?.target || 0;
@@ -130,7 +134,7 @@ function goalBlock(reader, today) {
   const year = Number(today.slice(0, 4)),
     target = goalOf(reader, year);
   if (!target) return '';
-  const done = finishedIn(state.history, lendable(), year, reader).length,
+  const done = booksFinishedIn(state.history, lendable(), year, reader).length,
     progress = goalProgress(done, target, today);
   return (
     '<div class="goal">' +

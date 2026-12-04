@@ -68,6 +68,8 @@
     <link rel="preload" as="script" href="look.js" />
     <link rel="preload" as="script" href="review.js" />
     <link rel="preload" as="script" href="reading-room.js" />
+    <link rel="preload" as="script" href="shop.js" />
+    <link rel="preload" as="script" href="together.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -284,6 +286,8 @@
             ><input type="search" id="custom-search" /></label
           ><button id="custom-add" type="button"></button>
         </div>
+        <!-- What this device's reader might turn to next in this collection. -->
+        <div id="custom-next" hidden></div>
         <!-- Bookmarked, and out on loan: shown while they would find something. -->
         <div id="custom-chips" class="shelf-chips" hidden></div>
         <div class="resultbar">
@@ -428,6 +432,8 @@
           <video id="store-video" muted playsinline aria-label="Live ISBN camera preview"></video
           ><button id="store-stop" type="button">Stop camera</button>
         </div>
+        <!-- Should I buy this? One card that says (shop.js). -->
+        <section id="store-verdict" class="verdict" aria-live="polite" hidden></section>
         <form id="store-form">
           <label
             >ISBN<input
@@ -441,7 +447,7 @@
         </form>
         <div id="scan-actions"></div>
         <div id="scan-wishes"></div>
-        <ul id="store-results"></ul>
+        <div id="store-results" class="cards"></div>
         <section id="saved-scans"></section>
         <p id="offline-status" class="small" role="status"></p>
         <h2>Add ISBNs</h2>
@@ -450,14 +456,31 @@
         <p id="covers-count"></p>
         <button id="covers-start" type="button" hidden>Get missing covers</button>
         <p id="covers-status" role="status"></p>
-        <h2>Family wish list</h2>
-        <button id="wish-add" aria-label="Add a wish" title="Add a wish" data-icon-button="caption">
-          <svg class="ui-icon" aria-hidden="true" focusable="false">
-            <use href="#icon-plus"></use></svg
-          ><span>Add a wish</span>
-        </button>
-        <label><input type="checkbox" id="wish-found" /> Show found books</label>
-        <ul id="wish-list"></ul>
+        <p><a href="#/wishes">The family wish list</a></p>
+      </section>
+      <!-- What the family is looking for, as cards (shop.js). -->
+      <section id="wishes" hidden>
+        <div class="wish-tools">
+          <button
+            id="wish-add"
+            aria-label="Add a wish"
+            title="Add a wish"
+            data-icon-button="caption"
+          >
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-plus"></use></svg
+            ><span>Add a wish</span>
+          </button>
+          <button type="button" id="wish-gift" hidden>Save as a gift list</button>
+          <label class="hide-field"><input type="checkbox" id="wish-found" /> Show found</label>
+        </div>
+        <div id="wish-chips" class="shelf-chips"></div>
+        <p id="wish-count" role="status"></p>
+        <div id="wish-groups"></div>
+      </section>
+      <!-- Every page that is not in the bottom bar, each with a line about now (together.js). -->
+      <section id="explore" hidden>
+        <div id="explore-tiles" class="explore-tiles"></div>
       </section>
       <section id="loans" hidden>
         <button
@@ -582,62 +605,84 @@
         </nav>
       </section>
       <section id="profile" hidden>
-        <form id="whoami-form">
-          <label
-            >Who usually uses this device?<input
-              id="whoami"
-              list="reader-names"
-              maxlength="80"
-              placeholder="Select or enter a name"
-              autocomplete="off"
-          /></label>
-          <button>Save</button>
-        </form>
-        <p class="small">
-          The home screen greets this reader and shows their reading, their list and the books
-          picked for them, and the Reading room opens on their profile. Leave it empty for a home
-          screen about the whole family. The choice is kept on this device only.
-        </p>
-        <h2>Reading goal</h2>
-        <form id="goal-form">
-          <label
-            ><span id="goal-label">Books to finish this year</span
-            ><input id="goal-target" type="number" min="0" max="1000" step="1" inputmode="numeric"
-          /></label>
-          <button>Save goal</button>
-        </form>
-        <p id="goal-none" class="small">Say who uses this device, above, to set a reading goal.</p>
-        <div id="goal-now"></div>
-        <p class="small">
-          A book counts once it is marked Finished. The goal shows on the home page and in the
-          Reading room. Leave it empty to have none.
-        </p>
-        <h2>How it looks</h2>
-        <p id="look-whose" class="small"></p>
-        <div id="look-choices"></div>
-        <h2>The home page</h2>
-        <p class="small">
-          Untick a panel to leave it off the home page, and use the arrows to change the order. A
-          panel with nothing to say is left out either way.
-        </p>
-        <ul id="home-layout" class="home-layout"></ul>
-        <button type="button" id="look-reset" hidden>Back to the usual look</button>
-        <h2>This device</h2>
-        <form id="device-form">
-          <label
-            >This device is called<input
-              id="device-name"
-              maxlength="40"
-              placeholder="Kitchen tablet"
-              autocomplete="off"
-          /></label>
-          <button>Save name</button>
-        </form>
-        <p class="small">
-          A device with a name signs the changes made on it, so the family can see in Latest
-          activity where each one came from. Changes made before it had a name stay unsigned. The
-          name is kept on this device only.
-        </p>
+        <div
+          id="profile-tabs"
+          class="shelf-chips"
+          role="group"
+          aria-label="Parts of this page"
+        ></div>
+        <div id="profile-you">
+          <form id="whoami-form">
+            <label
+              >Who usually uses this device?<input
+                id="whoami"
+                list="reader-names"
+                maxlength="80"
+                placeholder="Select or enter a name"
+                autocomplete="off"
+            /></label>
+            <button>Save</button>
+          </form>
+          <p class="small">
+            The home screen greets this reader and shows their reading, their list and the books
+            picked for them, and the Reading room opens on their profile. Leave it empty for a home
+            screen about the whole family. The choice is kept on this device only.
+          </p>
+          <h2>Reading goal</h2>
+          <form id="goal-form">
+            <label
+              ><span id="goal-label">Books to finish this year</span
+              ><input
+                id="goal-target"
+                type="number"
+                min="0"
+                max="1000"
+                step="1"
+                inputmode="numeric"
+            /></label>
+            <button>Save goal</button>
+          </form>
+          <p id="goal-none" class="small">
+            Say who uses this device, above, to set a reading goal.
+          </p>
+          <div id="goal-now"></div>
+          <p class="small">
+            A book counts once it is marked Finished. The goal shows on the home page and in the
+            Reading room. Leave it empty to have none.
+          </p>
+        </div>
+        <div id="profile-look" hidden>
+          <h2>How it looks</h2>
+          <p id="look-whose" class="small"></p>
+          <div id="look-choices"></div>
+        </div>
+        <div id="profile-home" hidden>
+          <h2>The home page</h2>
+          <p class="small">
+            Untick a panel to leave it off the home page, and use the arrows to change the order. A
+            panel with nothing to say is left out either way.
+          </p>
+          <ul id="home-layout" class="home-layout"></ul>
+        </div>
+        <div id="profile-device" hidden>
+          <h2>This device</h2>
+          <form id="device-form">
+            <label
+              >This device is called<input
+                id="device-name"
+                maxlength="40"
+                placeholder="Kitchen tablet"
+                autocomplete="off"
+            /></label>
+            <button>Save name</button>
+          </form>
+          <p class="small">
+            A device with a name signs the changes made on it, so the family can see in Latest
+            activity where each one came from. Changes made before it had a name stay unsigned. The
+            name is kept on this device only.
+          </p>
+        </div>
+        <button type="button" id="look-reset" hidden>Back to the usual look and home page</button>
       </section>
       <!-- Everything this device's reader has bookmarked, in every collection (cards.js). -->
       <section id="bookmarks" hidden>
@@ -661,38 +706,41 @@
       <section id="review" hidden>
         <div class="archive-tools">
           <label>Year<select id="review-year"></select></label>
-          <label>Whose year<select id="review-reader"></select></label>
+          <label id="review-reader-label">Whose year<select id="review-reader"></select></label>
           <button type="button" id="review-save">Save as a picture</button>
         </div>
-        <p id="review-lines" class="review-lines" role="status"></p>
-        <!-- The year as a run of cards to swipe through (review.js). -->
-        <div id="review-story" class="story" tabindex="0" role="group"></div>
-        <div class="story-nav">
-          <button
-            type="button"
-            data-story="-1"
-            aria-label="The card before"
-            title="The card before"
-          >
-            <svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-previous"></use>
-            </svg></button
-          ><button type="button" data-story="1" aria-label="The next card" title="The next card">
-            <svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use>
-            </svg>
-          </button>
+        <!-- All time: the collection, the lending and the reading in charts (insights.js). -->
+        <div id="review-all" hidden>
+          <div id="insight-figures" class="stats"></div>
+          <div id="insight-charts" class="insight-grid"></div>
         </div>
-        <div id="review-panels" class="today"></div>
-        <p id="review-note" class="small" hidden>
-          A book counts in the year it was finished. Mark one Finished from its card, or select
-          books on the Collection and choose <strong>Finished&hellip;</strong> to say they were read
-          in a year gone by.
-        </p>
-      </section>
-      <section id="insights" hidden>
-        <div id="insight-figures" class="stats"></div>
-        <div id="insight-charts" class="insight-grid"></div>
+        <div id="review-yearly">
+          <p id="review-lines" class="review-lines" role="status"></p>
+          <!-- The year as a run of cards to swipe through (review.js). -->
+          <div id="review-story" class="story" tabindex="0" role="group"></div>
+          <div class="story-nav">
+            <button
+              type="button"
+              data-story="-1"
+              aria-label="The card before"
+              title="The card before"
+            >
+              <svg class="ui-icon" aria-hidden="true" focusable="false">
+                <use href="#icon-previous"></use>
+              </svg></button
+            ><button type="button" data-story="1" aria-label="The next card" title="The next card">
+              <svg class="ui-icon" aria-hidden="true" focusable="false">
+                <use href="#icon-next"></use>
+              </svg>
+            </button>
+          </div>
+          <div id="review-panels" class="today"></div>
+          <p id="review-note" class="small" hidden>
+            A book counts in the year it was finished. Mark one Finished from its card, or select
+            books on the Collection and choose <strong>Finished&hellip;</strong> to say they were
+            read in a year gone by.
+          </p>
+        </div>
       </section>
       <section id="history" hidden>
         <p>
@@ -829,69 +877,11 @@
             <use href="#icon-loans"></use></svg
           ><span>Loans</span><span id="loans-badge" class="tab-badge" hidden></span
         ></a>
-        <button
-          type="button"
-          class="tab"
-          id="tab-more"
-          aria-expanded="false"
-          aria-controls="more-menu"
-        >
-          <svg class="ui-icon" aria-hidden="true" focusable="false">
+        <a class="tab" id="tab-more" href="#/explore"
+          ><svg class="ui-icon" aria-hidden="true" focusable="false">
             <use href="#icon-more"></use></svg
-          ><span>More</span>
-        </button>
-        <div id="more-menu" class="more-menu" hidden>
-          <a class="row-link" href="#/bookmarks"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-bookmark"></use></svg
-            ><span class="row-link__text"
-              >Bookmarks<small>Your bookmarks and the family&rsquo;s lists</small></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/series"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-series"></use></svg
-            ><span class="row-link__text"
-              >Series<small>Every series in order, with what is missing</small></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/pretty"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-shelves"></use></svg
-            ><span class="row-link__text"
-              >Pretty Side<small>The display shelves, cubby by cubby</small></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/reading"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-reading"></use></svg
-            ><span class="row-link__text"
-              >Reading room<small
-                >Family profiles, tonight&rsquo;s picks and series order</small
-              ></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/insights"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-insights"></use></svg
-            ><span class="row-link__text"
-              >Insights<small>The collection, the reading and the lending in charts</small></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-          <a class="row-link" href="#/review"
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-calendar"></use></svg
-            ><span class="row-link__text"
-              >Year in review<small>What you, or the family, read this year</small></span
-            ><svg class="ui-icon" aria-hidden="true" focusable="false">
-              <use href="#icon-next"></use></svg
-          ></a>
-        </div>
+          ><span>More</span></a
+        >
       </div>
     </nav>
     <div id="select-bar" class="select-bar" role="region" aria-label="Selected copies" hidden>
@@ -1042,6 +1032,13 @@
             maxlength="300" /></label
         ><label>Wanted ISBN (optional)<input name="isbn" maxlength="32" /></label
         ><label>Why we want it<textarea name="reason" maxlength="700"></textarea></label
+        ><label
+          >Who wants it (optional)<input
+            name="wanter"
+            list="reader-names"
+            maxlength="80"
+            autocomplete="off" /></label
+        ><label class="hide-field"><input name="top" type="checkbox" /> Top of the list</label
         ><button>Save wish</button>
       </form>
     </dialog>

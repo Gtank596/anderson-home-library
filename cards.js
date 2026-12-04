@@ -168,11 +168,14 @@ function cardStatus(r, info) {
     notes = r.readers || [],
     mine = info.reader ? notes.find((n) => norm(n.name).trim() === info.reader) : null,
     others = notes.filter((n) => n !== mine && n.status === 'Reading'),
-    tags = [];
+    tags = [],
+    // A film is watched, a puzzle completed: each collection's own words (together.js).
+    words =
+      typeof doneWords === 'function' ? doneWords(r) : { done: 'Finished', did: 'You finished it' };
   if (qualityTests.recent(r, info.context)) tags.push(cardTag('New', 'tag--new'));
   if (mine?.status === 'Reading') tags.push(cardTag('You’re reading', 'tag--you'));
   else if (mine?.status === 'Want to read') tags.push(cardTag('On your list', 'tag--you'));
-  else if (mine?.status === 'Finished') tags.push(cardTag('You finished it'));
+  else if (mine?.status === 'Finished') tags.push(cardTag(words.did));
   if (others.length)
     tags.push(
       cardTag(
@@ -190,7 +193,10 @@ function cardStatus(r, info) {
     : mine?.status === 'Reading'
       ? cardAction('data-finish', r.id, 'Finished', ' data-reader="' + esc(mine.name) + '"')
       : mine?.status === 'Want to read'
-        ? cardAction('data-begin', r.id, 'Start')
+        ? r.collectionId
+          ? // Outside the books there is no "reading": what is on the list is simply done.
+            cardAction('data-finish', r.id, words.done, ' data-reader="' + esc(mine.name) + '"')
+          : cardAction('data-begin', r.id, 'Start')
         : '';
   return { tags, line, action };
 }
@@ -408,12 +414,44 @@ function detailMarksInner(r) {
         glyph('collection') +
         '<span>The series</span></button>'
       : '') +
-    '</div><div class="detail-rating">' +
+    '</div>' +
+    (reader ? statusButtons(r, reader) : '') +
+    '<div class="detail-rating">' +
     (reader ? '<span>Your rating</span>' + starPicker(r, reader) : '') +
     (reader && typeof finishedLine === 'function' ? finishedLine(r, reader) : '') +
     '<span class="rating-words">' +
     esc(ratingWords(r)) +
     '</span></div>'
+  );
+}
+/**
+ * One press to say where this device's reader stands with a copy: on their list, being
+ * read, or done. Pressing the one that is set takes it away again.
+ */
+function statusButtons(r, reader) {
+  const words = doneWords(r),
+    mine = (r.readers || []).find((n) => norm(n.name).trim() === norm(reader).trim())?.status || '';
+  return (
+    '<div class="detail-status" role="group" aria-label="' +
+    esc(reader + '’s status') +
+    '">' +
+    [
+      ['Want to read', words.want],
+      ...(r.collectionId ? [] : [['Reading', 'Reading']]),
+      ['Finished', words.done],
+    ]
+      .map(
+        ([status, label]) =>
+          '<button type="button" class="look-option" data-status="' +
+          status +
+          '" aria-pressed="' +
+          (mine === status) +
+          '">' +
+          esc(label) +
+          '</button>',
+      )
+      .join('') +
+    '</div>'
   );
 }
 function detailMarks(r) {
@@ -431,7 +469,18 @@ $('#detail-body').onclick = (e) => {
   if (!id) return;
   const d = button.dataset;
   if (d.bookmark) pressBookmark(button);
-  else if (d.rate) {
+  else if (d.status) {
+    const reader = devicePref('reader') || '',
+      record = state.records.find((r) => r.id === id),
+      mine =
+        (record.readers || []).find((n) => norm(n.name).trim() === norm(reader).trim())?.status ||
+        '';
+    if (setReaderStatus(id, reader, mine === d.status ? '' : d.status)) {
+      render();
+      // The whole page is redrawn: the reader notes further down say the status too.
+      detail(id);
+    }
+  } else if (d.rate) {
     const reader = devicePref('reader') || '',
       record = state.records.find((r) => r.id === id),
       mine =

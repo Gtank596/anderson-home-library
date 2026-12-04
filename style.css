@@ -1536,8 +1536,7 @@ body.signing-in {
   background: none;
   color: var(--text);
 }
-.tab[aria-current],
-.tab[aria-expanded='true'] {
+.tab[aria-current] {
   color: var(--accent);
 }
 /* A count riding on a tab, or a plain dot on the settings button. */
@@ -1565,20 +1564,6 @@ body.signing-in {
   height: 0.6rem;
   padding: 0;
   background: var(--good);
-}
-/* What More opens: the rest of the pages, just above the bar. */
-.more-menu {
-  position: absolute;
-  right: 0.5rem;
-  bottom: calc(100% + 0.6rem);
-  display: grid;
-  gap: 0.5rem;
-  width: min(21rem, calc(100vw - 1rem));
-  padding: 0.6rem;
-  border: 1px solid var(--edge);
-  border-radius: 14px;
-  background: var(--panel);
-  box-shadow: 0 16px 40px #000c;
 }
 /* The settings button in the header. */
 .icon-link {

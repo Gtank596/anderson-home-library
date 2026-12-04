@@ -52,10 +52,11 @@ const homePanelNames = {
   review: 'Year in review (December and January)',
   pick: 'Today’s pick',
   next: 'What next?',
+  tonight: 'Tonight',
   goal: 'Reading goal',
   due: 'Due back',
   reading: 'Reading now',
-  list: 'Your reading list',
+  list: 'Your list',
   picked: 'Picked for you',
   series: 'Nearly complete',
   shelves: 'Your shelves',
@@ -521,7 +522,8 @@ function render() {
   }
   if (typeof renderCollections === 'function') renderCollections();
   if (view === 'loans') drawLoans();
-  if (view === 'store') drawWishes();
+  if (view === 'wishes' && typeof drawWishPage === 'function') drawWishPage();
+  if (view === 'explore' && typeof drawExplore === 'function') drawExplore();
   if (view === 'store' && typeof drawIsbnHint === 'function') drawIsbnHint();
   if (view === 'store' && typeof drawCoverHint === 'function') drawCoverHint();
   if (view === 'reading') {
@@ -584,7 +586,6 @@ function render() {
   $('#next').disabled = (page + 1) * 24 >= result.length;
   if (view === 'home' && typeof drawToday === 'function') drawToday();
   if (view === 'activity' && typeof drawActivity === 'function') drawActivity();
-  if (view === 'insights' && typeof drawInsights === 'function') drawInsights();
   if (view === 'bookmarks' && typeof drawBookmarks === 'function') drawBookmarks();
   if (view === 'series' && typeof drawSeriesPage === 'function') drawSeriesPage();
   if (view === 'review' && typeof drawReview === 'function') drawReview();
@@ -902,6 +903,9 @@ function validateWishes(items) {
       !item ||
       !['id', 'title', 'author', 'edition', 'reason'].every((k) => typeof item[k] === 'string') ||
       (item.isbn !== undefined && typeof item.isbn !== 'string') ||
+      // Who wants it, and whether it is at the top of the list.
+      (item.wanter !== undefined && typeof item.wanter !== 'string') ||
+      (item.top !== undefined && typeof item.top !== 'boolean') ||
       !item.title.trim() ||
       !item.id ||
       ids.has(item.id) ||

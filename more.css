@@ -693,3 +693,178 @@ body:has(#select-bar:not([hidden])) .toasts {
     transition: width 400ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 }
+
+/* ---- Bookstore: the verdict ---------------------------------------------------------- */
+.verdict {
+  margin: 1rem 0;
+  padding: 1.1rem 1.3rem;
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--edge);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.verdict-kind {
+  margin: 0 0 0.3rem;
+  color: var(--accent);
+  font: 600 0.75rem/1.4 system-ui;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.verdict h2 {
+  margin: 0 0 0.3rem;
+  font:
+    clamp(1.35rem, 3vw, 1.8rem) / 1.25 Georgia,
+    serif;
+}
+.verdict p {
+  margin: 0;
+}
+.verdict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+.verdict-actions:empty {
+  display: none;
+}
+/* Already yours: no need to buy. A gap filled, or a wish met: worth buying. */
+.verdict--own,
+.verdict--title {
+  border-left-color: var(--bad);
+}
+.verdict--gap,
+.verdict--wished {
+  border-left-color: var(--good);
+}
+.verdict--series,
+.verdict--new {
+  border-left-color: var(--accent);
+}
+#store-results {
+  margin: 1rem 0;
+}
+
+/* ---- The wish list -------------------------------------------------------------------- */
+.wish-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin: 0.5rem 0 1rem;
+}
+.wish-tools label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.wish-tools input {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.wish-group {
+  margin: 1.6rem 0 0.6rem;
+  color: var(--accent);
+  font: 600 0.75rem/1.4 system-ui;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.wish-card h3 {
+  /* Room for the star in the corner. */
+  padding-right: 1.6rem;
+}
+.wish-card.wish-found {
+  opacity: 0.65;
+}
+.wish-top[aria-pressed='true'] {
+  color: var(--gold);
+}
+.wish-top[aria-pressed='true'] .ui-icon {
+  fill: currentColor;
+}
+
+/* ---- A copy's page: where its reader stands with it ---------------------------------- */
+.detail-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+.detail-status .look-option {
+  min-height: 36px;
+  padding: 0.2rem 0.85rem;
+  font-size: 0.9rem;
+}
+#custom-next {
+  margin: 1rem 0 0;
+}
+
+/* ---- Tonight, on the home page ------------------------------------------------------- */
+.tonight-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+.tonight-chips .chip {
+  min-height: 34px;
+  padding: 0.15rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* ---- The Explore page ---------------------------------------------------------------- */
+.explore-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 2rem;
+}
+.explore-tile {
+  display: block;
+  min-height: 8.5rem;
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+}
+.explore-tile:hover {
+  border-color: var(--accent);
+}
+.explore-tile .ui-icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--accent);
+}
+.explore-tile h2 {
+  margin: 0.6rem 0 0.25rem;
+  font:
+    1.3rem/1.25 Georgia,
+    serif;
+}
+.explore-tile p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .explore-tile {
+    transition:
+      transform 140ms ease,
+      border-color 140ms ease;
+  }
+  .explore-tile:hover {
+    transform: translateY(-2px);
+  }
+}
+#profile-tabs {
+  margin: 0.5rem 0 1.25rem;
+}
+#profile-look > h2:first-child,
+#profile-home > h2:first-child,
+#profile-device > h2:first-child {
+  margin-top: 0.5rem;
+}
+#review-all .stats {
+  margin-top: 1rem;
+}

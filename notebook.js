@@ -216,41 +216,6 @@ $('#loan-list').onclick = (e) => {
   else if (button?.dataset.return) returnCopy(button.dataset.return, false);
   else if (button?.dataset.copy) detail(button.dataset.copy);
 };
-function drawWishes() {
-  const showFound = $('#wish-found').checked;
-  const wishes = (state.wishes || [])
-    .filter((w) => showFound || !w.found)
-    .sort((a, b) => Number(a.found) - Number(b.found) || a.title.localeCompare(b.title));
-  $('#wish-list').innerHTML =
-    wishes
-      .map(
-        (w) =>
-          '<li><h3>' +
-          esc(w.title) +
-          (w.found ? ' · Found' : '') +
-          '</h3><p>' +
-          esc(
-            [
-              w.collectionId ? catalogSchema(w.collectionId)?.name : '',
-              w.author,
-              w.edition || 'Any edition',
-              w.isbn,
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          ) +
-          '</p>' +
-          (w.reason ? '<p>' + esc(w.reason) + '</p>' : '') +
-          '<button data-edit="' +
-          esc(w.id) +
-          '" aria-label="Edit wish" title="Edit wish" data-icon-button="only"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-edit"></use></svg></button> <button data-toggle="' +
-          esc(w.id) +
-          '">' +
-          (w.found ? 'Look for again' : 'Mark found') +
-          '</button></li>',
-      )
-      .join('') || '<li>No wishes on this list yet.</li>';
-}
 function editWish(id) {
   const item = (state.wishes || []).find((w) => w.id === id),
     form = $('#wish-form');
@@ -260,6 +225,9 @@ function editWish(id) {
   form.elements.isbn.oninput = () => form.elements.isbn.setCustomValidity('');
   for (const key of ['title', 'author', 'edition', 'reason', 'isbn'])
     form.elements[key].value = item?.[key] || '';
+  // Who wants it, and whether it is at the top of the list (see the wish list in shop.js).
+  form.elements.wanter.value = item?.wanter || (typeof wishFor === 'string' ? wishFor : '');
+  form.elements.top.checked = !!item?.top;
   if (!item) {
     form.elements.title.value = $('#store-title').value.trim();
     form.elements.author.value = $('#store-author').value.trim();
@@ -289,6 +257,11 @@ function editWish(id) {
       id: item?.id || crypto.randomUUID(),
       found: item?.found || false,
     };
+    const wanter = form.elements.wanter.value.trim();
+    if (wanter) wish.wanter = wanter;
+    else delete wish.wanter;
+    if (form.elements.top.checked) wish.top = true;
+    else delete wish.top;
     next.wishes = mergeImportedWishes(next.wishes, [wish]);
     if (commit(next)) {
       $('#wish-dialog').close();
@@ -298,20 +271,6 @@ function editWish(id) {
   };
   $('#wish-dialog').showModal();
 }
-$('#wish-add').onclick = () => editWish();
-$('#wish-found').onchange = drawWishes;
-$('#wish-list').onclick = (e) => {
-  const button = e.target.closest('button');
-  if (button?.dataset.edit) editWish(button.dataset.edit);
-  if (button?.dataset.toggle) {
-    const next = structuredClone(state),
-      wish = next.wishes.find((w) => w.id === button.dataset.toggle);
-    if (wish) {
-      wish.found = !wish.found;
-      if (commit(next)) render();
-    }
-  }
-};
 const checkoutIds = new Set();
 function checkoutLabel(copy) {
   if (copy.collectionId)

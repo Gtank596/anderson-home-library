@@ -76,7 +76,37 @@ function applyLook() {
 }
 
 // ---- Choosing (the Profile page) ----------------------------------------------------
+// The page is in four parts, shown one at a time.
+const profileParts = [
+  ['you', 'You'],
+  ['look', 'Look'],
+  ['home', 'Home page'],
+  ['device', 'This device'],
+];
+let profilePart = 'you';
+function drawProfileParts() {
+  $('#profile-tabs').innerHTML = profileParts
+    .map(
+      ([key, label]) =>
+        '<button type="button" class="chip shelf-chip" data-part="' +
+        key +
+        '" aria-pressed="' +
+        (key === profilePart) +
+        '">' +
+        label +
+        '</button>',
+    )
+    .join('');
+  for (const [key] of profileParts) $('#profile-' + key).hidden = key !== profilePart;
+}
+$('#profile-tabs').onclick = (e) => {
+  const key = e.target.closest('[data-part]')?.dataset.part;
+  if (!key) return;
+  profilePart = key;
+  drawLook();
+};
 function drawLook() {
+  drawProfileParts();
   const reader = devicePref('reader') || '',
     look = lookFor();
   $('#look-whose').textContent = reader
@@ -137,7 +167,8 @@ function drawLook() {
         '>↓</button></span></li>',
     )
     .join('');
-  $('#look-reset').hidden = !profileOf();
+  // Offered on the two parts it undoes.
+  $('#look-reset').hidden = !profileOf() || !['look', 'home'].includes(profilePart);
 }
 $('#look-choices').onclick = (e) => {
   const button = e.target.closest('[data-look]');

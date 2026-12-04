@@ -412,19 +412,31 @@ function drawToday() {
       put(
         'list',
         panel(
-          'Your reading list',
+          'Your list',
           list(
-            wanted
-              .slice(0, 4)
-              .map((r) =>
-                row(
-                  copy(r, r.data.Title) +
-                    '<small>' +
-                    esc(r.loan ? 'Out on loan' : r.data['Shelf Code'] || r.data.Author || '') +
-                    '</small>',
-                  act('data-begin', r.id, 'Start'),
-                ),
+            wanted.slice(0, 4).map((r) =>
+              row(
+                copy(r, r.data.Title) +
+                  '<small>' +
+                  esc(
+                    r.loan
+                      ? 'Out on loan'
+                      : r.collectionId
+                        ? catalogSchema(r.collectionId)?.name || ''
+                        : r.data['Shelf Code'] || r.data.Author || '',
+                  ) +
+                  '</small>',
+                // A film on the list is watched, not started.
+                r.collectionId
+                  ? act(
+                      'data-finish',
+                      r.id,
+                      doneWords(r).done,
+                      ' data-reader="' + esc(reader) + '"',
+                    )
+                  : act('data-begin', r.id, 'Start'),
               ),
+            ),
           ),
           wanted.length > 4 ? ['#/reading', 'All ' + wanted.length + ' on your list'] : null,
         ),
@@ -549,11 +561,19 @@ function drawToday() {
       ),
     );
 
+  // Something for whoever is in the room tonight (together.js).
+  const tonight = typeof tonightBlock === 'function' ? tonightBlock(today) : '';
+  if (tonight)
+    put(
+      'tonight',
+      panel('Tonight', tonight, ['#/reading', 'More ways to pick in the Reading room']),
+    );
+
   // In December the year is worth looking back on, and in January the one just ended.
   const month = today.slice(5, 7),
     looking = month === '12' ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1;
   if ((month === '12' || month === '01') && typeof finishedIn === 'function') {
-    const read = finishedIn(state.history, everything, looking, reader).length;
+    const read = booksFinishedIn(state.history, everything, looking, reader).length;
     if (read)
       put(
         'review',
@@ -607,7 +627,17 @@ $('#today').onclick = (e) => {
   if (!button) return;
   const reader = devicePref('reader') || '';
   const data = button.dataset;
-  if (data.copy) detail(data.copy);
+  if (data.who !== undefined) {
+    // Tonight: who is here.
+    const key = readerKey(data.who);
+    tonightTouched = true;
+    if (tonightWho.has(key)) tonightWho.delete(key);
+    else tonightWho.add(key);
+    drawToday();
+  } else if (data.time) {
+    tonightMinutes = Number(data.time);
+    drawToday();
+  } else if (data.copy) detail(data.copy);
   else if (data.shelf) {
     // A shelf narrows the books, whichever collection was open last.
     navigate('catalog');
@@ -618,9 +648,11 @@ $('#today').onclick = (e) => {
     drawToday();
   } else if (data.start || data.begin) {
     // With no reader chosen for this device, the copy's own page asks who is reading.
-    const id = data.start || data.begin;
-    if (!reader) detail(id);
-    else if (setReaderStatus(id, reader, 'Reading')) render();
+    // Tonight's suggestions say whose they are.
+    const id = data.start || data.begin,
+      who = data.reader || reader;
+    if (!who) detail(id);
+    else if (setReaderStatus(id, who, 'Reading')) render();
   } else if (data.finish) {
     if (setReaderStatus(data.finish, data.reader, 'Finished')) render();
   } else if (data.return) {

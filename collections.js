@@ -177,6 +177,30 @@ function renderCollections() {
         { numeric: true },
       ),
     );
+  // What this device's reader might turn to next here (see nextIn in together.js).
+  const reader = devicePref('reader') || '';
+  const nexts =
+    reader && !selecting && !$('#custom-search').value
+      ? nextIn(lendable(), selectedSet, reader, 8, localDay())
+      : [];
+  $('#custom-next').hidden = !nexts.length;
+  $('#custom-next').innerHTML = nexts.length
+    ? '<section class="today-panel"><h2>What next?</h2><div class="book-strip" tabindex="0" role="group" aria-label="What next? Scroll sideways for more.">' +
+      nexts
+        .map(({ record, reason }) =>
+          actionTile(
+            record,
+            reason,
+            '<button type="button" class="row-action" data-finish="' +
+              esc(record.id) +
+              '">' +
+              esc(doneWords(record).done) +
+              '</button>',
+          ),
+        )
+        .join('') +
+      '</div></section>'
+    : '';
   // Two ways to narrow the collection, each shown only while it would find something.
   const info = cardInfo();
   const chips = [
@@ -245,6 +269,11 @@ $('#collection-options').onclick = (e) => {
 $('#custom-search').oninput = renderCollections;
 $('#custom-add').onclick = () => openItemEditor(catalogSchema(selectedSet));
 $('#custom-cards').onclick = cardClick;
+$('#custom-next').onclick = (e) => {
+  const d = e.target.closest('button')?.dataset;
+  if (d?.copy) detail(d.copy);
+  else if (d?.finish && setReaderStatus(d.finish, devicePref('reader') || '', 'Finished')) render();
+};
 function openBuilder(schema) {
   originalSet = schema;
   draftSet = schema ? structuredClone(schema) : templateSchema('blank');

@@ -37,16 +37,19 @@ function loanSpans(history, today) {
 }
 /**
  * One year for one reader, or for the family when `reader` is '':
- * { year, reader, finished, last, undated, genres, authors, months, busiest, favourites,
+ * { year, reader, finished, last, others, undated, genres, authors, months, busiest, favourites,
  *   awards, lent, mostLent, longest, added }.
- * `last` is how many were finished the year before. `awards` are the year's best: the
+ * `finished` are books; `others` counts what was done in each other collection, as
+ * [[collection id, count], ...]. `last` is how many books were finished the year before. `awards` are the year's best: the
  * top-rated book, the series most read, and for the family the reader who read most.
  * Lending and additions are the whole library's either way.
  */
 function yearReview(history, records, year, reader = '', today = localDay(), added = new Map()) {
   const byId = new Map(records.map((r) => [r.id, r])),
     inYear = (day) => String(day).startsWith(year + '-');
-  const finished = finishedIn(history, records, year, reader);
+  // Books are the year's count; what was watched, played or completed is told beside it.
+  const all = finishedIn(history, records, year, reader),
+    finished = all.filter((f) => !f.record.collectionId);
   const books = finished.map((f) => f.record);
   const months = Array.from({ length: 12 }, (_, i) => year + '-' + String(i + 1).padStart(2, '0'));
   const perMonthRows = perMonth(
@@ -75,7 +78,8 @@ function yearReview(history, records, year, reader = '', today = localDay(), add
     year,
     reader,
     finished,
-    last: finishedIn(history, records, year - 1, reader).length,
+    last: booksFinishedIn(history, records, year - 1, reader).length,
+    others: mostOf(all.filter((f) => f.record.collectionId).map((f) => f.record.collectionId)),
     undated: finished.filter((f) => !f.exact).length,
     genres: mostOf(books.flatMap((r) => (r.collectionId ? [] : genresOf(r.data)))),
     authors: mostOf(books.map((r) => (r.collectionId ? '' : r.data.Author))),
@@ -187,8 +191,11 @@ function awardRows(review) {
 }
 
 // ---- Drawing -----------------------------------------------------------------------
+// `reviewAll` shows the library of all time in place of one year: the charts that used
+// to be the Insights page (insights.js).
 let reviewYear = 0,
-  reviewReader = null;
+  reviewReader = null,
+  reviewAll = false;
 function currentReview() {
   const today = localDay(),
     everything = lendable(),
@@ -199,7 +206,7 @@ function currentReview() {
     const ended = Number(today.slice(0, 4)) - 1;
     reviewYear =
       today.slice(5, 7) === '01' &&
-      finishedIn(state.history, everything, ended, reviewReader).length
+      booksFinishedIn(state.history, everything, ended, reviewReader).length
         ? ended
         : years[0];
   }
@@ -220,12 +227,21 @@ function drawReview() {
   const readers = [...new Set(finishes(state.history, everything).map((f) => f.reader))].sort();
   if (reviewReader && !readers.some((r) => readerKey(r) === readerKey(reviewReader)))
     readers.push(reviewReader);
-  $('#review-year').innerHTML = years
-    .map((y) => optionTag(String(y), String(y), String(reviewYear)))
-    .join('');
+  $('#review-year').innerHTML =
+    years
+      .map((y) => optionTag(String(y), String(y), reviewAll ? '' : String(reviewYear)))
+      .join('') + optionTag('all', 'All time', reviewAll ? 'all' : '');
   $('#review-reader').innerHTML =
     optionTag('', 'The whole family', reviewReader) +
     readers.map((r) => optionTag(r, r, reviewReader)).join('');
+  $('#review-all').hidden = !reviewAll;
+  $('#review-yearly').hidden = reviewAll;
+  $('#review-reader-label').hidden = reviewAll;
+  $('#review-save').hidden = reviewAll;
+  if (reviewAll) {
+    drawInsights();
+    return;
+  }
   const who = review.reader || 'The family',
     n = review.finished.length,
     lines = reviewLines(review);
@@ -321,6 +337,28 @@ function drawReview() {
           (review.authors.length ? '<h3>Authors</h3>' + ranked(review.authors) : ''),
       ),
     );
+  if (review.others.length)
+    cards.push(
+      card(
+        'Beyond books',
+        '<ul class="awards">' +
+          review.others
+            .map(([id, count]) => {
+              const words = doneWords({ collectionId: id });
+              return (
+                '<li><span class="award-name">' +
+                esc(catalogSchema(id)?.name || 'Other') +
+                '</span><span>' +
+                count +
+                ' ' +
+                esc(words.done.toLowerCase()) +
+                '</span></li>'
+              );
+            })
+            .join('') +
+          '</ul>',
+      ),
+    );
   const awards = awardRows(review);
   if (awards.length)
     cards.push(
@@ -412,7 +450,8 @@ function drawReview() {
   $('#review-story').scrollLeft = 0;
 }
 $('#review-year').onchange = (e) => {
-  reviewYear = Number(e.target.value);
+  reviewAll = e.target.value === 'all';
+  if (!reviewAll) reviewYear = Number(e.target.value);
   drawReview();
 };
 $('#review-reader').onchange = (e) => {
