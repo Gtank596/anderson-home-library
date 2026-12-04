@@ -90,6 +90,7 @@ Every one-tap button can be undone from the message that follows. On **Profile**
 
 - **You're reading** and **Your reading list**, from the statuses saved for that reader, with **Finished** and **Start** buttons.
 - **Picked for you**: books other readers recommended to them, until they have finished them.
+- **What next?**: the top three suggestions for them, from their ratings and the family's, each with **Start**.
 - **Your goal** for the year, as a ring that fills, once they have set one on Profile (see [Reading room](#reading-room)).
 - A **Today's pick** chosen for them: it leaves out what they have started or finished, and **I'm reading this** marks it in one tap. Without a reader, that button opens the book's page, where you say who is reading.
 
@@ -101,7 +102,7 @@ Everyone else's reading moves to **The family is reading**. The reader is the sa
 | The collection         | `#/catalog`  | Search, filter, add and edit copies; switch to other collections  |
 | Bookstore mode         | `#/store`    | Scan or type an ISBN to see whether you own it; the wish list     |
 | Pretty Side            | `#/pretty`   | The display shelves, cubby by cubby                               |
-| Reading room           | `#/reading`  | Reader profiles, tonight's picks and series order                 |
+| Reading room           | `#/reading`  | A reader's goal, what to read next, and their reading             |
 | Out on loan            | `#/loans`    | Lend copies and see who has what                                  |
 | Insights               | `#/insights` | The collection, the reading and the lending in charts             |
 | Bookmarks              | `#/bookmarks` | Your bookmarks and the family's named lists                      |
@@ -153,7 +154,7 @@ Select a card anywhere else to open it and see everything recorded about that co
 - **The series**, for a book in one: opens the Series page on it.
 - **Your rating**: one to five stars, on a device set to a reader. Press your rating again to take it away. A device with no reader rates through the reader note below, which has a Rating of its own.
 
-**Ratings.** Each reader rates for themselves. A card shows the average and how many rated it. Ratings feed **Show only**, the sort order and the Year in review, and are listed in Latest activity.
+**Ratings.** Each reader rates for themselves, and is asked to when they mark a book Finished. A card shows the average and how many rated it. Ratings feed **Show only**, the sort order, **What next?** and the Year in review, and are listed in Latest activity.
 
 **Selecting several at once.** **Select**, beside the count of results, turns pressing a card into picking it. A bar above the bottom bar then offers:
 
@@ -161,6 +162,7 @@ Select a card anywhere else to open it and see everything recorded about that co
 - **Lend** the ones that are in, to one borrower with one date, and **Returned** for the ones that are out.
 - **Move**, which opens Move a stack with them already chosen.
 - **Bookmark**, and **Lists** to put them on a list.
+- **Finished…**, to mark the books as read by one reader, now or in a year gone by (see [Reading room](#reading-room)).
 
 Picks are kept while you change the search, the filters or the page, so copies can be gathered from several places. Each action is one change with one Undo. It works in every collection and on the Pretty Side.
 
@@ -223,17 +225,51 @@ Things to know:
 
 ## Reading room
 
-**Reader profiles.** Choose or enter a reader and select **Open profile**. On any book's page, set **Want to read**, **Reading** or **Finished** for a reader and save a note. A profile lists that reader's books, recommendations made to them, and the next volume after their latest finished numbered book in a series. Where a confirmed omnibus contains that volume, the link opens the physical omnibus.
+**A reader's page.** Choose or enter a reader and select **Open profile**; a device set to a reader opens on theirs. From the top:
+
+- **Their goal** for the year, as a ring, when they have set one.
+- **What next?** Suggestions for that reader, each with its reason and a **Start** button (see below).
+- **Reading**, **Want to read** and **Finished**, each a strip of covers to swipe through. A book being read has **Finished** under it, and one on the list has **Start**. Finished books say their stars and when they were finished, the latest first.
+- Books others picked for them, the next volume after their latest finished book in each series, and the notes they have left.
+
+On any book's page you can also set **Want to read**, **Reading** or **Finished** for any reader and save a note.
+
+**What next?** works from ratings. In order, it suggests:
+
+1. the next volume of a series the reader is in;
+2. a book someone else in the family gave four stars or more;
+3. a book by an author the reader's own ratings average four stars or more for;
+4. a book in a genre they rate that highly.
+
+It leaves out anything they have finished or are reading, in every copy of it, and anything out on loan. Books that are equally likely change order from day to day. The top three are on the home screen too.
+
+**How was it?** Marking a book **Finished**, anywhere, is followed by a message with five stars. Press one to rate it, and the message makes room for a line about why. Both can be ignored. The line is saved as that reader's note on the book.
+
+**Books read before the app.** A book counts in the year it was finished. For ones read before the library kept track:
+
+- **Many at once:** on the Collection, **Select** the books and choose **Finished…**. Say who read them and in which year, or on which day if you know it.
+- **One:** on a finished book's own page, on a device set to a reader, the line beside the rating says when it was finished; press it to change the year or the day.
+
+A year with no day counts for goals and the Year in review, but cannot be placed in a month.
 
 **What should we do tonight?** Picks up to three titles for a reader and genre. Books nobody has touched have no recorded status; the picker labels them and lets you leave them out. It can also pick from any other collection: number fields give maximums (movie runtime is in minutes), and choice or checkbox fields narrow the suggestions. Record **Unwatched** explicitly to use the watch-status filter. Only items that are not on loan qualify.
 
 **The Series page**, under More, shows every series as a row of pictures in reading order. A volume you own is its cover or tile, and opens the copy. A volume you do not own is an empty place with **Wish for it**, which adds it to the wish list. Find a series by name, or show only the ones with a gap or the complete ones. Unnumbered copies come at the end of their row.
 
-**Reading goals.** On **Profile**, a device set to a reader can say how many books that reader means to finish this year. A ring on the home screen and on their profile here fills as they go, and says whether they are on an even pace. A book counts in the year it was marked Finished in the app; one that is unmarked again stops counting.
+**Reading goals.** On **Profile**, a device set to a reader can say how many books that reader means to finish this year. A ring on the home screen and on their page here fills as they go, and says whether they are on an even pace. A book counts in the year it was finished; one that is unmarked again stops counting.
 
-**The Year in review**, under More, sums up a year for one reader or for the family: how many books were finished and which, month by month, the genres and authors read most, the books rated four stars or more, and what the library lent and gained. **Save as a picture** downloads a summary card in the colours you are using. It is worked out from the library's history, so it covers what happened since the family began using the app.
+**The Year in review**, under More, tells a year for one reader or for the family as a short run of cards to swipe through:
 
-**Series reading order.** Lists a series by number, showing which volumes you own. It uses catalog numbering and confirmed omnibus ranges. A catalog can also record a series' publisher-confirmed last volume.
+- the number of books finished, over the covers of what was read;
+- the year beside the one before it;
+- month by month;
+- the genres and authors read most;
+- the year's awards: the top-rated book, the series most read, the most-lent book and the longest loan, and for the family the reader who read most;
+- what the library gained and lent.
+
+Under the cards is everything finished that year. **Save as a picture** downloads a summary with up to four covers, in the colours you are using. In December a line on the home screen leads to the year so far, and in January to the year just ended.
+
+**Series order** is on the Series page. It uses catalog numbering and confirmed omnibus ranges, and a catalog can record a series' publisher-confirmed last volume, which the page then says and links.
 
 **Family activity timeline.** Shows logged activities, such as a movie watched or a puzzle finished. Log one from an item's page.
 
@@ -427,7 +463,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, and the year in review. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, and what to read next. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

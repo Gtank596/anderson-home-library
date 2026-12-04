@@ -468,7 +468,6 @@
         render();
         if (view === 'reading') {
           updateReadingMenus();
-          drawSeries();
           drawPicks();
         }
         const count = Math.max(arrived.length, news.length, more ? 1 : 0);

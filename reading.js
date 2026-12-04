@@ -106,35 +106,6 @@ function copyLink(r) {
     '</button>'
   );
 }
-function drawSeries() {
-  const name = $('#series-name').value;
-  const guide = seriesGuide(active(), name);
-  const missing = guide.rows.find(([, copies]) => !copies.length);
-  $('#series-summary').textContent = missing
-    ? 'First unaccounted volume · ' + missing[0]
-    : 'No numbered gaps in the range shown.';
-  $('#series-list').innerHTML = guide.rows
-    .map(
-      ([n, copies]) =>
-        '<li><strong>Volume ' +
-        esc(n) +
-        '</strong> ' +
-        (copies.length ? copies.map(copyLink).join(' ') : 'No numbered copy recorded') +
-        '</li>',
-    )
-    .join('');
-  $('#series-other').innerHTML =
-    (guide.other.length
-      ? '<h3>Order or contents unconfirmed</h3>' + guide.other.map(copyLink).join(' ')
-      : '') +
-    (guide.end
-      ? '<p>Main series ends at volume ' +
-        guide.end[0] +
-        '. <a href="' +
-        guide.end[1] +
-        '">Publisher listing</a></p>'
-      : '<p>Gaps are checked up to the highest recorded number. Unnumbered copies may contain additional volumes.</p>');
-}
 function drawPicks() {
   const picks = tonightPicks(
     active(),
@@ -165,7 +136,6 @@ function updateReadingMenus() {
   if (typeof activityMenus === 'function') activityMenus();
   const records = active();
   const menus = [
-    ['#series-name', records.map((r) => r.data.Series)],
     ['#pick-genre', records.flatMap((r) => genresOf(r.data))],
     [
       '#reader-names',
@@ -192,6 +162,28 @@ function updateReadingMenus() {
     if (previous && [...select.options].some((o) => o.value === previous)) select.value = previous;
   }
 }
+/**
+ * A reader's entry for a copy with some of it changed. What is not changed is kept. The
+ * day a book was finished (see markFinished in reading-room.js) is kept only while the
+ * book is still marked finished.
+ */
+function readerEntry(old, name, changes) {
+  const all = {
+    name: old?.name || String(name).trim(),
+    status: old?.status || '',
+    note: old?.note || '',
+    rating: old?.rating,
+    finished: old?.finished,
+    ...changes,
+  };
+  return {
+    name: all.name,
+    status: all.status,
+    note: all.note,
+    ...(all.rating ? { rating: all.rating } : {}),
+    ...(all.finished && all.status === 'Finished' ? { finished: all.finished } : {}),
+  };
+}
 function readerForm(id) {
   const form = $('#reader-form');
   const record = state.records.find((r) => r.id === id);
@@ -213,13 +205,16 @@ function readerForm(id) {
     if (!name) return;
     const next = structuredClone(state),
       copy = next.records.find((r) => r.id === id);
-    const before = copy.readers || [];
-    copy.readers = before.filter((n) => readerKey(n.name) !== readerKey(name));
+    const before = copy.readers || [],
+      old = before.find((n) => readerKey(n.name) === readerKey(name));
+    copy.readers = before.filter((n) => n !== old);
     const status = form.elements.status.value,
       rating = Number(form.elements.rating.value),
       note = form.elements.note.value.trim();
     if (status || note || rating)
-      copy.readers.push({ name, status, note, ...(rating ? { rating } : {}) });
+      copy.readers.push(
+        readerEntry(old, name, { name, status, note, rating: rating || undefined }),
+      );
     next.history.push({
       id,
       action: 'reader note',
@@ -241,7 +236,6 @@ document.querySelector('#reading').onclick = (e) => {
   const button = e.target.closest('[data-copy]');
   if (button) detail(button.dataset.copy);
 };
-$('#series-name').onchange = drawSeries;
 $('#pick-again').onclick = drawPicks;
 $('#pick-genre').onchange = drawPicks;
 $('#reader-name').onchange = () => {
@@ -270,45 +264,9 @@ function profileLists(records, name) {
     list.sort((a, b) => String(a.data.Title).localeCompare(String(b.data.Title)));
   return { lists, notes };
 }
+/** Draws the chosen reader's page. The drawing itself is in reading-room.js. */
 function drawProfile() {
-  const name = $('#reader-name').value.trim(),
-    panel = $('#profile-lists');
-  if (!name) {
-    panel.textContent = 'Choose a reader to see their lists and recommendations.';
-    return;
-  }
-  const records = active(),
-    { lists, notes } = profileLists(records, name);
-  panel.innerHTML =
-    '<h3>' +
-    esc(name) +
-    '</h3>' +
-    // This year's reading goal, when the reader has set one (goals.js).
-    (typeof goalBlock === 'function' ? goalBlock(name, localDay()) : '') +
-    '<div class="profile-shelves">' +
-    [...lists]
-      .map(
-        ([label, list]) =>
-          '<section><h4>' +
-          label +
-          ' (' +
-          list.length +
-          ')</h4>' +
-          (list.length
-            ? '<ul>' + list.map((r) => '<li>' + copyLink(r) + '</li>').join('') + '</ul>'
-            : '<p>No books yet.</p>') +
-          '</section>',
-      )
-      .join('') +
-    '</div><p>Open a book and save a reading status to update these lists.</p>' +
-    profileDiscoveries(records, name, lists.get('Finished')) +
-    (notes.length
-      ? '<h4>Family recommendations</h4><ul>' +
-        notes
-          .map(({ record, note }) => '<li>' + copyLink(record) + ' ' + esc(note) + '</li>')
-          .join('') +
-        '</ul>'
-      : '');
+  if (typeof drawReadingRoom === 'function') drawReadingRoom();
 }
 /**
  * Makes a reader the one this device belongs to: the home page is theirs, and the
@@ -353,7 +311,7 @@ function setReaderStatus(id, name, status) {
   const who = old?.name || name.trim();
   copy.readers = [
     ...before.filter((n) => readerKey(n.name) !== readerKey(name)),
-    { name: who, status, note: old?.note || '', ...(old?.rating ? { rating: old.rating } : {}) },
+    readerEntry(old, name, { status }),
   ];
   next.history.push({
     id,
@@ -363,17 +321,22 @@ function setReaderStatus(id, name, status) {
     after: copy.readers,
   });
   const title = copy.data.Title || 'this copy';
-  return commit(
+  const saved = commit(
     next,
     'reading status of ' + title,
     who + ' \u00b7 ' + title + ' marked as ' + status.toLowerCase() + '.',
   );
+  // A book just finished is the moment to ask how it was (reading-room.js).
+  if (saved && status === 'Finished' && !old?.rating && typeof rateToast === 'function')
+    rateToast(id, who);
+  return saved;
 }
 /**
  * Saves one reader's rating of one copy, one to five stars; 0 takes it away. Their
- * status and note are kept. Returns whether anything changed.
+ * status and note are kept. Returns whether anything changed. `quiet` saves it without
+ * a message, for when the stars that were pressed already show it.
  */
-function setReaderRating(id, name, rating) {
+function setReaderRating(id, name, rating, quiet = false) {
   const next = structuredClone(state),
     copy = next.records.find((r) => r.id === id);
   if (!copy || !String(name || '').trim() || ![0, 1, 2, 3, 4, 5].includes(rating)) return false;
@@ -381,12 +344,7 @@ function setReaderRating(id, name, rating) {
   const old = before.find((n) => readerKey(n.name) === readerKey(name));
   if ((old?.rating || 0) === rating) return false;
   const who = old?.name || name.trim();
-  const entry = {
-    name: who,
-    status: old?.status || '',
-    note: old?.note || '',
-    ...(rating ? { rating } : {}),
-  };
+  const entry = readerEntry(old, name, { rating: rating || undefined });
   copy.readers = [
     ...before.filter((n) => readerKey(n.name) !== readerKey(name)),
     // A reader with no status, no note and no rating has nothing left to say.
@@ -400,6 +358,7 @@ function setReaderRating(id, name, rating) {
     after: copy.readers,
   });
   const title = (typeof copyTitle === 'function' && copyTitle(copy)) || copy.data.Title;
+  if (quiet) return commit(next);
   return commit(
     next,
     'rating of ' + title,

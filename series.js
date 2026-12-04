@@ -131,7 +131,12 @@ function drawSeriesPage() {
           tiles.join('') +
           '</div>' +
           (s.end
-            ? '<p class="small">The main series ends at volume ' + esc(s.end[0]) + '.</p>'
+            ? '<p class="small">The main series ends at volume ' +
+              esc(s.end[0]) +
+              (s.end[1]
+                ? '. <a href="' + esc(s.end[1]) + '" rel="noopener">Publisher listing</a>'
+                : '.') +
+              '</p>'
             : '') +
           '</section>'
         );

@@ -924,6 +924,7 @@ var filled=migrateHandoff(begun);`);
     'goals.js',
     'look.js',
     'review.js',
+    'reading-room.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -1755,7 +1756,7 @@ var filled=migrateHandoff(begun);`);
   now("saveProfile({ hide: ['pick'], order: ['series', 'pick', 'no-such-panel'] })");
   assert.equal(
     now("homeLayout().map(p => p.name + (p.shown ? '' : '-off')).join()"),
-    'series,pick-off,goal,due,reading,list,picked,shelves,strip',
+    'series,pick-off,review,next,goal,due,reading,list,picked,shelves,strip',
   );
   assert.throws(
     () =>
@@ -1812,6 +1813,175 @@ var filled=migrateHandoff(begun);`);
   );
   console.log(
     'PASS: ratings, named lists, selecting several cards, series rows, reading goals, a reader’s look and home page, and the year in review.',
+  );
+
+  // ---- Books read before the library kept track ----------------------------------------------
+  // Changing one thing a reader said about a copy keeps the rest; the day they finished it
+  // is kept only while it is finished.
+  assert.equal(
+    now(
+      "JSON.stringify(readerEntry({ name: 'Ann', status: 'Finished', note: 'n', rating: 4, finished: '2019' }, 'ann', { status: 'Reading' }))",
+    ),
+    '{"name":"Ann","status":"Reading","note":"n","rating":4}',
+  );
+  assert.equal(
+    now("JSON.stringify(readerEntry(undefined, ' Cy ', { status: 'Finished', finished: '2020' }))"),
+    '{"name":"Cy","status":"Finished","note":"","finished":"2020"}',
+  );
+  assert.equal(
+    now("validFinished('2019', '2026-07-02') && validFinished('2026-07-02', '2026-07-02')"),
+    true,
+  );
+  assert.equal(
+    now(
+      "['2027', '2026-07-03', '2026-02-30', '19', ''].some(when => validFinished(when, '2026-07-02'))",
+    ),
+    false,
+  );
+  // Several books marked finished in a year gone by, in one change.
+  now("var past = ['source-row-6', 'source-row-7']");
+  assert.equal(now("markFinished(past, 'Ann', '2019')"), 2);
+  assert.equal(now("markFinished(past, 'Ann', '2019')"), 0);
+  assert.equal(now("markFinished(past, '', '2019') + markFinished(past, 'Ann', '2999')"), 0);
+  assert.equal(now("finishedIn(state.history, lendable(), 2019, 'ann').length"), 2);
+  assert.equal(
+    now("JSON.stringify(finishedWhen('source-row-6', 'Ann'))"),
+    '{"day":"2019-00-00","exact":false}',
+  );
+  assert.equal(now("finishedWords(finishedWhen('source-row-6', 'Ann'))"), '2019');
+  now('undoLast()');
+  assert.equal(now("finishedIn(state.history, lendable(), 2019, 'ann').length"), 0);
+  now("markFinished(past, 'Ann', '2019')");
+  // A rating or a line about the book keeps the year; a new status drops it.
+  now("setReaderRating('source-row-6', 'Ann', 4)");
+  assert.equal(now("setReaderNote('source-row-6', 'Ann', ' Loved it ')"), true);
+  assert.equal(now("setReaderNote('source-row-6', 'Ann', 'Loved it')"), false);
+  assert.equal(
+    now(
+      "JSON.stringify(state.records.find(r => r.id === 'source-row-6').readers.find(n => n.name === 'Ann'))",
+    ),
+    '{"name":"Ann","status":"Finished","note":"Loved it","rating":4,"finished":"2019"}',
+  );
+  now("setReaderStatus('source-row-6', 'Ann', 'Reading')");
+  assert.equal(now("finishedWhen('source-row-6', 'Ann')"), null);
+  // The day itself, when it is known.
+  assert.equal(now("markFinished(['source-row-7'], 'Ann', '2019-07-04')"), 1);
+  assert.equal(
+    now("JSON.stringify(finishedWhen('source-row-7', 'Ann'))"),
+    '{"day":"2019-07-04","exact":true}',
+  );
+  assert.match(
+    now("finishedLine(state.records.find(r => r.id === 'source-row-7'), 'Ann')"),
+    /data-when>Finished /,
+  );
+  assert.equal(now("finishedLine(state.records.find(r => r.id === 'source-row-6'), 'Ann')"), '');
+  assert.throws(
+    () =>
+      now(
+        "validateBackup({ ...structuredClone(state), records: [{ id: 'z', deleted: false, data: {}, readers: [{ name: 'Ann', status: 'Finished', note: '', finished: 'last year' }] }] })",
+      ),
+    /reader notes/,
+  );
+  assert.equal(withCatalog(new Map([[KEY, live.saved.get(KEY)]])).run('storageError'), false);
+  // What a reader said outranks the day the library happened to hear of it.
+  now("var gr2 = structuredClone(gr); gr2[0].readers[0].finished = '2020'");
+  assert.equal(
+    now("JSON.stringify(finishes(gh, gr2).map(f => f.record.id + ':' + f.day + ':' + f.exact))"),
+    '["a:2020-00-00:false","c:2025-12-30:true"]',
+  );
+  assert.equal(
+    now("finishedIn(gh, gr2, 2026, 'ann').length + finishedIn(gh, gr2, 2020, 'ann').length"),
+    1,
+  );
+  assert.equal(now("JSON.stringify(reviewYears(gh, '2026-07-02', gr2))"), '[2026,2025,2020]');
+  assert.equal(
+    now(
+      "picks.books !== undefined && selectionSummary([{ id: 'p', collectionId: 'set-x' }, { id: 'b' }], new Set()).books.join()",
+    ),
+    'b',
+  );
+
+  // ---- What next? ------------------------------------------------------------------------------
+  now(`var nr = [
+    { id: 's1', data: { Title: 'Tide 1', Author: 'Moss', Series: 'Tides', 'Series #': '1', Genre: 'Fantasy' }, readers: [{ name: 'Ann', status: 'Finished', note: '', rating: 5 }] },
+    { id: 's2', data: { Title: 'Tide 2', Author: 'Moss', Series: 'Tides', 'Series #': '2', Genre: 'Fantasy' } },
+    { id: 's3', data: { Title: 'Tide 3', Author: 'Moss', Series: 'Tides', 'Series #': '3', Genre: 'Fantasy' } },
+    { id: 'a1', data: { Title: 'Other Moss', Author: 'Moss', Genre: 'Mystery' } },
+    { id: 'g1', data: { Title: 'Dragons', Author: 'Reed', Genre: 'Fantasy' } },
+    { id: 'f1', data: { Title: 'Family pick', Author: 'Vale', Genre: 'History' }, readers: [{ name: 'Ben', status: 'Finished', note: '', rating: 5 }] },
+    { id: 'x1', data: { Title: 'Plain', Author: 'Nobody', Genre: 'Cooking' } },
+    { id: 'l1', data: { Title: 'Lent out', Author: 'Moss', Genre: 'Fantasy' }, loan: { borrower: 'Sam', date: '2026-01-01' } },
+    { id: 'd1', data: { Title: 'Tide 1', Author: 'Moss', Series: 'Tides', 'Series #': '1', Genre: 'Fantasy' } },
+    { id: 'p1', collectionId: 'set-puzzles', data: { Title: 'Puzzle' } },
+  ]`);
+  // The next volume first, then what the family loved, then a liked author, then a liked genre.
+  // Not: a later volume of the same series, a second copy of a finished book, or one on loan.
+  assert.equal(
+    now("JSON.stringify(nextReads(nr, 'ann').map(x => x.record.id + ':' + x.reason))"),
+    JSON.stringify([
+      's2:Next in Tides',
+      'f1:Ben gave it 5 stars',
+      'a1:You rate Moss highly',
+      'g1:You rate Fantasy highly',
+    ]),
+  );
+  assert.equal(now("nextReads(nr, 'ann', 2).length"), 2);
+  assert.equal(now("nextReads(nr, '').length"), 0);
+  assert.equal(
+    now("nextReads(nr, 'Ben').map(x => x.record.id + ':' + x.reason).join()"),
+    's1:Ann gave it 5 stars',
+  );
+  // Equally likely books are shuffled by the day, and the same day gives the same order.
+  assert.equal(
+    now(
+      "JSON.stringify(nextReads(nr, 'ann', 6, '2026-07-02')) === JSON.stringify(nextReads(nr, 'ann', 6, '2026-07-02'))",
+    ),
+    true,
+  );
+  assert.equal(
+    now("seriesNumber({ Title: 'x', 'Series #': '3' }) + seriesNumber({ Title: 'y' })"),
+    3,
+  );
+
+  // ---- The year in review, compared and with its awards ------------------------------------------
+  now("var year2 = yearReview(gh, gr, 2026, 'Ann', '2026-07-02')");
+  assert.equal(now("year2.awards.topRated.record.id + ':' + year2.awards.topRated.rating"), 'a:5');
+  assert.equal(now('year2.awards.series || year2.awards.reader'), null);
+  assert.equal(
+    now('awardRows(year2).map(row => row[0]).join()'),
+    'Top rated,Most lent,Longest loan',
+  );
+  assert.equal(now('year2.last + comparedWords(year2)'), '0');
+  // The family read one book in each year.
+  assert.equal(
+    now("comparedWords(yearReview(gh, gr, 2026, '', '2026-07-02'))"),
+    'The same as in 2025.',
+  );
+  assert.equal(
+    now(
+      'comparedWords({ year: 2026, last: 3, finished: [1] }) + comparedWords({ year: 2026, last: 1, finished: [1, 2, 3] })',
+    ),
+    '2 fewer than in 2025.2 more than in 2025.',
+  );
+  // Two readers, and a series read twice over: the family's awards.
+  now(`var gr3 = [
+    { id: 'm', data: { Title: 'M', Author: 'X', Series: 'Tides', 'Series #': '1' }, readers: [{ name: 'Ann', status: 'Finished', note: '', finished: '2024' }] },
+    { id: 'n', data: { Title: 'N', Author: 'X', Series: 'Tides', 'Series #': '2' }, readers: [{ name: 'Ann', status: 'Finished', note: '', finished: '2024-03-05', rating: 3 }] },
+    { id: 'o', data: { Title: 'O', Author: 'Y' }, readers: [{ name: 'Ben', status: 'Finished', note: '', finished: '2024' }] },
+  ]`);
+  now("var year3 = yearReview([], gr3, 2024, '', '2026-07-02')");
+  assert.equal(
+    now(
+      'JSON.stringify([year3.finished.length, year3.undated, year3.busiest, year3.awards.series, year3.awards.reader])',
+    ),
+    '[3,2,"2024-03",{"series":"Tides","count":2},{"name":"Ann","count":2}]',
+  );
+  assert.equal(
+    now('awardRows(year3).map(row => row[0]).join()'),
+    'Top rated,Series of the year,Most read',
+  );
+  console.log(
+    'PASS: books read in years gone by, the line that follows a rating, what to read next, and the year compared and with its awards.',
   );
 
   // ---- The page itself ---------------------------------------------------------

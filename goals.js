@@ -4,8 +4,11 @@
 // history records it; a book marked Finished and then unmarked does not count.
 
 /**
- * When each reader finished each copy: [{ record, reader, key, at, day }], oldest first.
- * Only what is still marked Finished is listed, under the latest day it was marked.
+ * When each reader finished each copy: [{ record, reader, key, at, day, exact }], oldest
+ * first. Only what is still marked Finished is listed, under the latest day it was
+ * marked. A reader may instead have said when they finished a book, for one read before
+ * the library kept track: that day, or that year, is used. With only a year, `exact` is
+ * false and `day` is the year followed by "-00-00".
  */
 function finishes(history, records) {
   const byId = new Map(records.map((r) => [r.id, r]));
@@ -36,9 +39,24 @@ function finishes(history, records) {
           key,
           at: h.at,
           day: localDay(new Date(h.at)),
+          exact: true,
         });
     }
   }
+  for (const record of records)
+    for (const entry of record.readers || []) {
+      if (entry.status !== 'Finished' || !entry.finished) continue;
+      const exact = entry.finished.length === 10,
+        day = exact ? entry.finished : entry.finished + '-00-00';
+      found.set(record.id + '|' + readerKey(entry.name), {
+        record,
+        reader: entry.name,
+        key: readerKey(entry.name),
+        at: day,
+        day,
+        exact,
+      });
+    }
   return [...found.values()].sort((a, b) => a.at.localeCompare(b.at));
 }
 /** What one reader finished in one year; with no reader, what anyone did. */

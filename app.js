@@ -49,7 +49,9 @@ const lookChoices = {
   size: ['small', 'normal', 'large', 'larger'],
 };
 const homePanelNames = {
+  review: 'Year in review (December and January)',
   pick: 'Today’s pick',
+  next: 'What next?',
   goal: 'Reading goal',
   due: 'Due back',
   reading: 'Reading now',
@@ -204,7 +206,13 @@ function validateBackup(x) {
             !['', 'Unread', 'Want to read', 'Reading', 'Finished'].includes(n.status) ||
             // A reader may also rate a copy, one to five stars.
             (n.rating !== undefined &&
-              (!Number.isInteger(n.rating) || n.rating < 1 || n.rating > 5)),
+              (!Number.isInteger(n.rating) || n.rating < 1 || n.rating > 5)) ||
+            // And say the year, or the day, they finished it.
+            (n.finished !== undefined &&
+              !(
+                typeof n.finished === 'string' &&
+                (/^\d{4}$/.test(n.finished) || validLoanDate(n.finished))
+              )),
         ))
     )
       throw Error('Invalid reader notes.');

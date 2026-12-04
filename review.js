@@ -1,8 +1,8 @@
 'use strict';
-// The year in review: what one reader, or the whole family, read in a year, and what
-// the library lent and gained. Everything is worked out from the library's history, so
-// it covers what happened since the family started using the app. The page can be
-// saved as a picture.
+// The year in review: what one reader, or the whole family, read in a year, told as a
+// short run of cards to swipe through, and what the library lent and gained. It is
+// worked out from the library's history and from the years readers gave for books they
+// finished before the app kept track. The year can be saved as a picture.
 
 /** The values that occur most, most frequent first: [[value, count], ...]. */
 function mostOf(values) {
@@ -37,8 +37,11 @@ function loanSpans(history, today) {
 }
 /**
  * One year for one reader, or for the family when `reader` is '':
- * { year, reader, finished, genres, authors, months, busiest, favourites, lent, mostLent,
- *   longest, added }. Lending and additions are the whole library's either way.
+ * { year, reader, finished, last, undated, genres, authors, months, busiest, favourites,
+ *   awards, lent, mostLent, longest, added }.
+ * `last` is how many were finished the year before. `awards` are the year's best: the
+ * top-rated book, the series most read, and for the family the reader who read most.
+ * Lending and additions are the whole library's either way.
  */
 function yearReview(history, records, year, reader = '', today = localDay(), added = new Map()) {
   const byId = new Map(records.map((r) => [r.id, r])),
@@ -47,31 +50,46 @@ function yearReview(history, records, year, reader = '', today = localDay(), add
   const books = finished.map((f) => f.record);
   const months = Array.from({ length: 12 }, (_, i) => year + '-' + String(i + 1).padStart(2, '0'));
   const perMonthRows = perMonth(
-    finished.map((f) => f.day),
+    finished.filter((f) => f.exact).map((f) => f.day),
     months,
   );
   const top = Math.max(0, ...perMonthRows.map(([, n]) => n));
   const loans = loanSpans(history, today).filter((s) => inYear(s.from) && byId.has(s.id));
   const lentMost = mostOf(loans.map((s) => s.id))[0];
   const longest = [...loans].sort((a, b) => b.days - a.days)[0];
+  // Each finished book with the stars its own reader gave it.
+  const starred = finished
+    .map((f) => ({
+      record: f.record,
+      rating: (f.record.readers || []).find((n) => readerKey(n.name) === f.key)?.rating || 0,
+    }))
+    .filter((x) => x.rating)
+    .sort(
+      (a, b) =>
+        b.rating - a.rating ||
+        String(a.record.data.Title).localeCompare(String(b.record.data.Title)),
+    );
+  const series = mostOf(books.map((r) => (r.collectionId ? '' : r.data.Series)))[0];
+  const readers = mostOf(finished.map((f) => f.reader));
   return {
     year,
     reader,
     finished,
+    last: finishedIn(history, records, year - 1, reader).length,
+    undated: finished.filter((f) => !f.exact).length,
     genres: mostOf(books.flatMap((r) => (r.collectionId ? [] : genresOf(r.data)))),
     authors: mostOf(books.map((r) => (r.collectionId ? '' : r.data.Author))),
     months: perMonthRows,
     busiest: top ? perMonthRows.find(([, n]) => n === top)[0] : '',
-    // What this reader rated four stars or more among the books they finished.
-    favourites: finished
-      .map((f) => ({
-        record: f.record,
-        rating: (f.record.readers || []).find((n) => readerKey(n.name) === f.key)?.rating || 0,
-      }))
+    favourites: starred
       .filter((x) => x.rating >= 4)
-      .sort((a, b) => b.rating - a.rating)
       .map((x) => x.record)
       .filter((r, i, all) => all.indexOf(r) === i),
+    awards: {
+      topRated: starred[0] || null,
+      series: series && series[1] > 1 ? { series: series[0], count: series[1] } : null,
+      reader: !reader && readers.length > 1 ? { name: readers[0][0], count: readers[0][1] } : null,
+    },
     lent: loans.length,
     mostLent: lentMost ? { record: byId.get(lentMost[0]), count: lentMost[1] } : null,
     longest: longest
@@ -80,12 +98,16 @@ function yearReview(history, records, year, reader = '', today = localDay(), add
     added: [...added.values()].filter(inYear).length,
   };
 }
-/** The years the history has anything to say about, the latest first, with this year. */
-function reviewYears(history, today = localDay()) {
+/** The years there is anything to say about, the latest first, with this year. */
+function reviewYears(history, today = localDay(), records = []) {
   const years = new Set([Number(today.slice(0, 4))]);
   for (const h of history)
     if (h && typeof h.at === 'string' && Number.isFinite(Date.parse(h.at)))
       years.add(new Date(h.at).getFullYear());
+  // And the years readers gave for books they finished before the app kept track.
+  for (const r of records)
+    for (const n of r.readers || [])
+      if (n.status === 'Finished' && n.finished) years.add(Number(n.finished.slice(0, 4)));
   return [...years].sort((a, b) => b - a);
 }
 /** A month by its name alone: "December". */
@@ -94,6 +116,18 @@ const monthAlone = (month) =>
     undefined,
     { month: 'long' },
   );
+/** How a year compares with the one before it, in a few words; '' with nothing to compare. */
+function comparedWords(review) {
+  const now = review.finished.length,
+    before = review.last;
+  if (!before) return '';
+  return now === before
+    ? 'The same as in ' + (review.year - 1) + '.'
+    : Math.abs(now - before) +
+        (now > before ? ' more than in ' : ' fewer than in ') +
+        (review.year - 1) +
+        '.';
+}
 /** The few lines that sum a year up, for the page and for the picture. */
 function reviewLines(review) {
   const who = review.reader || 'The family',
@@ -104,11 +138,52 @@ function reviewLines(review) {
       ? who + ' finished ' + n + (n === 1 ? ' book' : ' books') + ' in ' + review.year + '.'
       : who + ' has not marked a book finished in ' + review.year + ' yet.',
   );
+  if (comparedWords(review)) lines.push(comparedWords(review));
   if (review.busiest) lines.push('The busiest month was ' + monthAlone(review.busiest) + '.');
   if (review.genres[0]) lines.push('Most read genre: ' + review.genres[0][0] + '.');
   if (review.authors[0] && review.authors[0][1] > 1)
     lines.push('Most read author: ' + review.authors[0][0] + '.');
   return lines;
+}
+/** The year's awards as [title, record or null, words] rows, leaving out what has no winner. */
+function awardRows(review) {
+  const rows = [],
+    { topRated, series, reader } = review.awards;
+  if (topRated)
+    rows.push([
+      'Top rated',
+      topRated.record,
+      copyTitle(topRated.record) + ' · ' + '★'.repeat(topRated.rating),
+    ]);
+  if (series)
+    rows.push([
+      'Series of the year',
+      null,
+      series.series + ' · ' + series.count + ' volumes finished',
+    ]);
+  if (reader)
+    rows.push([
+      'Most read',
+      null,
+      reader.name + ' · ' + reader.count + (reader.count === 1 ? ' book' : ' books'),
+    ]);
+  if (review.mostLent && review.mostLent.count > 1)
+    rows.push([
+      'Most lent',
+      review.mostLent.record,
+      copyTitle(review.mostLent.record) + ' · ' + review.mostLent.count + ' times',
+    ]);
+  if (review.longest && review.longest.days > 0)
+    rows.push([
+      'Longest loan',
+      review.longest.record,
+      copyTitle(review.longest.record) +
+        ' · ' +
+        review.longest.days +
+        (review.longest.days === 1 ? ' day' : ' days') +
+        (review.longest.borrower ? ' with ' + review.longest.borrower : ''),
+    ]);
+  return rows;
 }
 
 // ---- Drawing -----------------------------------------------------------------------
@@ -116,12 +191,22 @@ let reviewYear = 0,
   reviewReader = null;
 function currentReview() {
   const today = localDay(),
-    years = reviewYears(state.history, today);
-  if (!years.includes(reviewYear)) reviewYear = years[0];
+    everything = lendable(),
+    years = reviewYears(state.history, today, everything);
   if (reviewReader === null) reviewReader = devicePref('reader') || '';
+  if (!reviewYear) {
+    // In January the year worth looking back on is the one just ended.
+    const ended = Number(today.slice(0, 4)) - 1;
+    reviewYear =
+      today.slice(5, 7) === '01' &&
+      finishedIn(state.history, everything, ended, reviewReader).length
+        ? ended
+        : years[0];
+  }
+  if (!years.includes(reviewYear)) reviewYear = years[0];
   return yearReview(
     state.history,
-    lendable(),
+    everything,
     reviewYear,
     reviewReader,
     today,
@@ -130,8 +215,9 @@ function currentReview() {
 }
 function drawReview() {
   const review = currentReview(),
-    years = reviewYears(state.history);
-  const readers = [...new Set(finishes(state.history, lendable()).map((f) => f.reader))].sort();
+    everything = lendable(),
+    years = reviewYears(state.history, localDay(), everything);
+  const readers = [...new Set(finishes(state.history, everything).map((f) => f.reader))].sort();
   if (reviewReader && !readers.some((r) => readerKey(r) === readerKey(reviewReader)))
     readers.push(reviewReader);
   $('#review-year').innerHTML = years
@@ -140,131 +226,190 @@ function drawReview() {
   $('#review-reader').innerHTML =
     optionTag('', 'The whole family', reviewReader) +
     readers.map((r) => optionTag(r, r, reviewReader)).join('');
-  const panel = (title, body, wide) =>
-    '<section class="today-panel' +
-    (wide ? ' today-wide' : '') +
-    '"><h2>' +
-    esc(title) +
-    '</h2>' +
-    body +
-    '</section>';
-  const ranked = (rows, unit) =>
-    '<ol class="review-list">' +
-    rows
-      .slice(0, 5)
-      .map(
-        ([name, n]) =>
-          '<li><span>' +
-          esc(name) +
-          '</span><span class="review-count">' +
-          n +
-          ' ' +
-          unit(n) +
-          '</span></li>',
-      )
-      .join('') +
-    '</ol>';
-  const books = (n) => (n === 1 ? 'book' : 'books');
+  const who = review.reader || 'The family',
+    n = review.finished.length,
+    lines = reviewLines(review);
   const copy = (r) =>
     '<button type="button" class="copy-link" data-copy="' +
     esc(r.id) +
     '">' +
     esc(copyTitle(r)) +
     '</button>';
-  const lines = reviewLines(review);
-  const panels = [
-    '<section class="today-panel today-wide review-hero"><p class="review-figure">' +
-      review.finished.length +
-      '</p><div><h2>' +
-      esc((review.reader || 'The family') + ' in ' + review.year) +
-      '</h2><p class="review-lead">' +
-      esc(lines[0]) +
-      '</p><p>' +
-      esc(lines.slice(1).join(' ')) +
+  const card = (title, body, extra = '') =>
+    '<section class="story-card' + extra + '"><h2>' + esc(title) + '</h2>' + body + '</section>';
+  const ranked = (rows) =>
+    '<ol class="review-list">' +
+    rows
+      .slice(0, 4)
+      .map(
+        ([name, count]) =>
+          '<li><span>' +
+          esc(name) +
+          '</span><span class="review-count">' +
+          count +
+          (count === 1 ? ' book' : ' books') +
+          '</span></li>',
+      )
+      .join('') +
+    '</ol>';
+  const cards = [
+    // The year at a glance, over the covers of what was read.
+    '<section class="story-card story-title"><div class="story-collage" aria-hidden="true">' +
+      [...review.finished]
+        .reverse()
+        .slice(0, 12)
+        .map((f) => coverTile(f.record))
+        .join('') +
+      '</div><div class="story-over"><h2>' +
+      esc(who + ' in ' + review.year) +
+      '</h2><p class="review-figure">' +
+      n +
+      '</p><p class="review-lead">' +
+      esc(n === 1 ? 'book finished' : 'books finished') +
       '</p></div></section>',
   ];
-  if (review.finished.length)
-    panels.push(
-      panel(
-        'Finished',
-        '<div class="book-strip" tabindex="0" role="group" aria-label="Finished in ' +
-          review.year +
-          '. Scroll sideways for more.">' +
-          [...review.finished]
-            .reverse()
+  if (review.last || n)
+    cards.push(
+      card(
+        'Compared with ' + (review.year - 1),
+        '<p class="review-lead">' +
+          esc(comparedWords(review) || 'Nothing was recorded for ' + (review.year - 1) + '.') +
+          '</p><div class="compare">' +
+          [
+            [review.year, n, ' compare-now'],
+            [review.year - 1, review.last, ''],
+          ]
             .map(
-              (f) =>
-                '<button type="button" class="book-tile" data-copy="' +
-                esc(f.record.id) +
-                '">' +
-                coverTile(f.record) +
-                '<strong>' +
-                esc(copyTitle(f.record)) +
-                '</strong><small>' +
-                esc((review.reader ? '' : f.reader + ' · ') + monthName(f.day.slice(0, 7))) +
-                '</small></button>',
+              ([label, count, kind]) =>
+                '<div class="compare-row"><span>' +
+                label +
+                '</span><span class="compare-track"><span class="compare-bar' +
+                kind +
+                '" data-share="' +
+                (count / Math.max(1, n, review.last)) * 100 +
+                '"></span></span><span class="compare-figure">' +
+                count +
+                '</span></div>',
             )
             .join('') +
-          '</div>',
-        true,
+          '</div>' +
+          (review.last
+            ? ''
+            : '<p class="small">Books read before the app can count too: select them on the ' +
+              'Collection and choose <strong>Finished…</strong>.</p>'),
       ),
     );
-  if (review.finished.length)
-    panels.push(
-      '<div class="today-wide">' +
+  if (review.busiest)
+    cards.push(
+      '<section class="story-card story-months">' +
         monthColumns(
           'Month by month',
-          'Each book in the month it was marked finished.',
+          'Each book in the month it was finished.' +
+            (review.undated
+              ? ' ' + review.undated + ' more have a year but no day, and are not shown here.'
+              : ''),
           review.months,
           'books finished',
         ) +
-        '</div>',
+        '</section>',
     );
-  if (review.genres.length) panels.push(panel('Favourite genres', ranked(review.genres, books)));
-  if (review.authors.length) panels.push(panel('Favourite authors', ranked(review.authors, books)));
-  if (review.favourites.length)
-    panels.push(
-      panel(
-        'Rated four stars or more',
-        '<ul>' +
-          review.favourites
-            .slice(0, 6)
-            .map((r) => '<li>' + copy(r) + '</li>')
+  if (review.genres.length || review.authors.length)
+    cards.push(
+      card(
+        'Favourites',
+        (review.genres.length ? '<h3>Genres</h3>' + ranked(review.genres) : '') +
+          (review.authors.length ? '<h3>Authors</h3>' + ranked(review.authors) : ''),
+      ),
+    );
+  const awards = awardRows(review);
+  if (awards.length)
+    cards.push(
+      card(
+        review.reader ? 'The best of the year' : 'Family awards',
+        '<ul class="awards">' +
+          awards
+            .map(
+              ([title, record, words]) =>
+                '<li><span class="award-name">' +
+                esc(title) +
+                '</span>' +
+                (record
+                  ? '<button type="button" class="copy-link" data-copy="' +
+                    esc(record.id) +
+                    '">' +
+                    esc(words) +
+                    '</button>'
+                  : '<span>' + esc(words) + '</span>') +
+                '</li>',
+            )
             .join('') +
           '</ul>',
       ),
     );
-  const library = [];
-  if (review.added)
-    library.push(
-      '<li>' + review.added + (review.added === 1 ? ' copy' : ' copies') + ' added</li>',
+  if (review.added || review.lent)
+    cards.push(
+      card(
+        'The library in ' + review.year,
+        '<ul class="awards">' +
+          (review.added
+            ? '<li><span class="award-name">Added</span><span>' +
+              review.added +
+              (review.added === 1 ? ' copy' : ' copies') +
+              '</span></li>'
+            : '') +
+          (review.lent
+            ? '<li><span class="award-name">Lent</span><span>' +
+              review.lent +
+              (review.lent === 1 ? ' loan' : ' loans') +
+              '</span></li>'
+            : '') +
+          '</ul>',
+      ),
     );
-  if (review.lent)
-    library.push('<li>' + review.lent + (review.lent === 1 ? ' loan' : ' loans') + ' made</li>');
-  if (review.mostLent && review.mostLent.count > 1)
-    library.push(
-      '<li>Most lent: ' +
-        copy(review.mostLent.record) +
-        ', ' +
-        review.mostLent.count +
-        ' times</li>',
-    );
-  if (review.longest && review.longest.days > 0)
-    library.push(
-      '<li>Longest loan: ' +
-        copy(review.longest.record) +
-        ', ' +
-        review.longest.days +
-        (review.longest.days === 1 ? ' day' : ' days') +
-        (review.longest.borrower ? ' with ' + esc(review.longest.borrower) : '') +
-        '</li>',
-    );
-  if (library.length)
-    panels.push(panel('The library in ' + review.year, '<ul>' + library.join('') + '</ul>'));
-  $('#review-panels').innerHTML = panels.join('');
-  for (const bar of $('#review-panels').querySelectorAll('.column-bar'))
+  $('#review-story').innerHTML = cards.join('');
+  $('#review-story').setAttribute(
+    'aria-label',
+    who + ' in ' + review.year + ', in ' + cards.length + ' cards. Scroll sideways for more.',
+  );
+  // A few covers fill the card between them; many are laid four across.
+  const collage = $('#review-story').querySelector('.story-collage');
+  if (collage)
+    collage.style.gridTemplateColumns =
+      'repeat(' + Math.min(4, Math.max(1, collage.children.length)) + ', 1fr)';
+  for (const bar of $('#review-story').querySelectorAll('.column-bar'))
     bar.style.height = bar.dataset.share + '%';
-  $('#review-note').hidden = review.finished.length > 0;
+  for (const bar of $('#review-story').querySelectorAll('.compare-bar'))
+    bar.style.width = bar.dataset.share + '%';
+  $('#review-lines').textContent = lines.join(' ');
+  // Everything finished, the latest first.
+  $('#review-panels').innerHTML = n
+    ? '<section class="today-panel today-wide"><h2>Finished in ' +
+      review.year +
+      '</h2><div class="book-strip" tabindex="0" role="group" aria-label="Finished in ' +
+      review.year +
+      '. Scroll sideways for more.">' +
+      [...review.finished]
+        .reverse()
+        .map(
+          (f) =>
+            '<button type="button" class="book-tile" data-copy="' +
+            esc(f.record.id) +
+            '">' +
+            coverTile(f.record) +
+            '<strong>' +
+            esc(copyTitle(f.record)) +
+            '</strong><small>' +
+            esc(
+              (review.reader ? '' : f.reader + ' · ') +
+                (f.exact ? monthName(f.day.slice(0, 7)) : String(review.year)),
+            ) +
+            '</small></button>',
+        )
+        .join('') +
+      '</div></section>'
+    : '';
+  $('#review-note').hidden = n > 0;
+  $('#review-story').scrollLeft = 0;
 }
 $('#review-year').onchange = (e) => {
   reviewYear = Number(e.target.value);
@@ -274,12 +419,28 @@ $('#review-reader').onchange = (e) => {
   reviewReader = e.target.value;
   drawReview();
 };
-$('#review-panels').onclick = (e) => {
-  const button = e.target.closest('[data-copy]');
-  if (button) detail(button.dataset.copy);
+$('#review').onclick = (e) => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  if (button.dataset.copy) detail(button.dataset.copy);
+  else if (button.dataset.story) {
+    // One card along, in either direction.
+    const strip = $('#review-story'),
+      width = strip.firstElementChild?.getBoundingClientRect().width || strip.clientWidth;
+    strip.scrollBy({ left: Number(button.dataset.story) * (width + 12), behavior: 'smooth' });
+  }
 };
 
 // ---- The picture ----------------------------------------------------------------------
+// The colours of the six tiles a book without a photo can have (see dynamic.css).
+const tileColours = [
+  ['#4a3a78', '#2c2447'],
+  ['#2f5266', '#1c3340'],
+  ['#6a3d33', '#40241e'],
+  ['#2f5f48', '#1b382b'],
+  ['#66562c', '#3d3319'],
+  ['#5a2f55', '#361c33'],
+];
 /** Text cut to fit a width on the canvas, ending in an ellipsis when it had to be cut. */
 function fitText(ctx, text, width) {
   if (ctx.measureText(text).width <= width) return text;
@@ -287,69 +448,163 @@ function fitText(ctx, text, width) {
   while (cut.length > 1 && ctx.measureText(cut + '…').width > width) cut = cut.slice(0, -1);
   return cut.trimEnd() + '…';
 }
-/** Draws the year as a picture, in the colours the page is using, and returns the canvas. */
-function reviewPicture(review) {
+/** Text broken into lines no wider than `width`, at most `most` of them. */
+function wrapText(ctx, text, width, most) {
+  const lines = [];
+  let line = '';
+  for (const word of String(text).split(/\s+/)) {
+    const longer = line ? line + ' ' + word : word;
+    if (ctx.measureText(longer).width <= width || !line) line = longer;
+    else {
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length > most) {
+    lines.length = most;
+    lines[most - 1] = fitText(ctx, lines[most - 1] + '…', width);
+  }
+  return lines;
+}
+/** A copy's photo, ready to draw, or null when it has none on this device. */
+async function coverImage(r) {
+  const source = /src="([^"]+)"/.exec(copyPicture(r))?.[1];
+  if (!source) return null;
+  const image = new Image();
+  image.src = source;
+  try {
+    await image.decode();
+    return image;
+  } catch (e) {
+    return null;
+  }
+}
+/**
+ * Draws the year as a picture, in the colours the page is using, with the covers of
+ * up to four of the books finished, and returns the canvas.
+ */
+async function reviewPicture(review) {
   const canvas = document.createElement('canvas'),
     ctx = canvas.getContext('2d'),
     style = getComputedStyle(document.documentElement),
     colour = (name) => style.getPropertyValue(name).trim();
   const w = (canvas.width = 1080),
     h = (canvas.height = 1350),
-    pad = 90;
+    pad = 90,
+    inner = w - pad * 2;
   ctx.fillStyle = colour('--bg');
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = colour('--panel');
   ctx.fillRect(pad / 2, pad / 2, w - pad, h - pad);
   ctx.textBaseline = 'top';
-  let y = pad + 20;
-  const text = (words, font, fill, gap) => {
+  let y = pad + 10;
+  const text = (words, font, fill, gap, x = pad, width = inner) => {
     ctx.font = font;
     ctx.fillStyle = fill;
-    ctx.fillText(fitText(ctx, words, w - pad * 2), pad, y);
+    ctx.fillText(fitText(ctx, words, width), x, y);
     y += gap;
   };
+  const n = review.finished.length;
   text(
     (review.reader || 'The family').toUpperCase() + ' · ' + review.year,
     '600 30px system-ui, sans-serif',
     colour('--accent'),
-    70,
+    64,
   );
-  text(String(review.finished.length), '260px Georgia, serif', colour('--text'), 270);
+  text(String(n), '220px Georgia, serif', colour('--text'), 232);
   text(
-    (review.finished.length === 1 ? 'book' : 'books') + ' finished',
-    '54px Georgia, serif',
+    (n === 1 ? 'book' : 'books') +
+      ' finished' +
+      (comparedWords(review) ? ' · ' + comparedWords(review) : ''),
+    '40px Georgia, serif',
     colour('--text'),
-    110,
+    84,
   );
-  const fact = (label, value) => {
-    if (!value) return;
-    text(label.toUpperCase(), '600 26px system-ui, sans-serif', colour('--accent'), 40);
-    text(value, '42px Georgia, serif', colour('--text'), 84);
-  };
-  fact('Busiest month', review.busiest ? monthAlone(review.busiest) : '');
-  fact('Favourite genre', review.genres[0]?.[0] || '');
-  fact('Favourite author', review.authors[0]?.[0] || '');
-  fact(
-    'Latest finished',
-    review.finished.length ? copyTitle(review.finished[review.finished.length - 1].record) : '',
-  );
-  fact(
-    'The library',
+  // The covers: the latest four, each a photo or a coloured tile with the title on it.
+  const shown = [...review.finished].reverse().slice(0, 4);
+  if (shown.length) {
+    const gap = 20,
+      cw = (inner - gap * 3) / 4,
+      ch = cw * 1.5;
+    for (const [i, f] of shown.entries()) {
+      const x = pad + i * (cw + gap),
+        image = await coverImage(f.record);
+      if (image) {
+        // Fill the frame, cropping what does not fit, as the tiles on the page do.
+        const scale = Math.max(cw / image.naturalWidth, ch / image.naturalHeight),
+          sw = cw / scale,
+          sh = ch / scale;
+        ctx.drawImage(
+          image,
+          (image.naturalWidth - sw) / 2,
+          (image.naturalHeight - sh) / 2,
+          sw,
+          sh,
+          x,
+          y,
+          cw,
+          ch,
+        );
+      } else {
+        const [from, to] = tileColours[dayNumber(f.record.id) % 6],
+          fill = ctx.createLinearGradient(x, y, x + cw, y + ch);
+        fill.addColorStop(0, from);
+        fill.addColorStop(1, to);
+        ctx.fillStyle = fill;
+        ctx.fillRect(x, y, cw, ch);
+        ctx.font = '26px Georgia, serif';
+        ctx.fillStyle = '#f2f0f7';
+        const lines = wrapText(ctx, copyTitle(f.record), cw - 36, 5);
+        lines.forEach((line, k) =>
+          ctx.fillText(line, x + 20, y + ch - 20 - (lines.length - k) * 32),
+        );
+      }
+    }
+    y += ch + 20;
+    if (n > shown.length)
+      text(
+        'and ' + (n - shown.length) + ' more',
+        '26px system-ui, sans-serif',
+        colour('--muted'),
+        40,
+      );
+    y += 24;
+  }
+  // The facts, in two columns.
+  const facts = [
+    ['Busiest month', review.busiest ? monthAlone(review.busiest) : ''],
+    ['Favourite genre', review.genres[0]?.[0] || ''],
+    ['Favourite author', review.authors[0]?.[0] || ''],
+    ...awardRows(review).map(([title, , words]) => [title, words]),
     [
-      review.added ? review.added + ' added' : '',
-      review.lent ? review.lent + (review.lent === 1 ? ' loan' : ' loans') : '',
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  );
-  ctx.font = '28px system-ui, sans-serif';
+      'The library',
+      [
+        review.added ? review.added + ' added' : '',
+        review.lent ? review.lent + (review.lent === 1 ? ' loan' : ' loans') : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    ],
+  ].filter(([, value]) => value);
+  const half = (inner - 40) / 2,
+    top = y;
+  facts.slice(0, 6).forEach(([label, value], i) => {
+    const x = pad + (i % 2) * (half + 40);
+    y = top + Math.floor(i / 2) * 104;
+    if (y > h - pad - 150) return;
+    text(label.toUpperCase(), '600 22px system-ui, sans-serif', colour('--accent'), 34, x, half);
+    text(value, '32px Georgia, serif', colour('--text'), 0, x, half);
+  });
+  ctx.font = '26px system-ui, sans-serif';
   ctx.fillStyle = colour('--muted');
-  ctx.fillText(typeof siteTitle === 'string' ? siteTitle : '', pad, h - pad - 40);
+  ctx.fillText(typeof siteTitle === 'string' ? siteTitle : '', pad, h - pad - 36);
   return canvas;
 }
-$('#review-save').onclick = () => {
-  const review = currentReview();
-  reviewPicture(review).toBlob((blob) => {
+$('#review-save').onclick = async () => {
+  const review = currentReview(),
+    canvas = await reviewPicture(review);
+  canvas.toBlob((blob) => {
     if (!blob) return toast('The picture could not be made on this device.', { kind: 'problem' });
     const url = URL.createObjectURL(blob),
       link = document.createElement('a');

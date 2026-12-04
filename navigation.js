@@ -111,7 +111,6 @@ function selectView(name) {
   }
   if (view === 'reading') {
     updateReadingMenus();
-    drawSeries();
     drawPicks();
   }
   if (view === 'history') renderHistory();

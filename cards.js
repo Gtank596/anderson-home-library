@@ -410,6 +410,7 @@ function detailMarksInner(r) {
       : '') +
     '</div><div class="detail-rating">' +
     (reader ? '<span>Your rating</span>' + starPicker(r, reader) : '') +
+    (reader && typeof finishedLine === 'function' ? finishedLine(r, reader) : '') +
     '<span class="rating-words">' +
     esc(ratingWords(r)) +
     '</span></div>'
@@ -442,6 +443,7 @@ $('#detail-body').onclick = (e) => {
       render();
     }
   } else if (button.hasAttribute('data-lists')) openListPicker([id]);
+  else if (button.hasAttribute('data-when')) openFinished([id], devicePref('reader') || '');
   else if (button.hasAttribute('data-map')) showOnMap(id);
   else if (d.seriesPage) {
     $('#detail').close();

@@ -32,6 +32,7 @@ function selectionSummary(copies = pickedCopies(), marks = bookmarkedIds()) {
     lendable: copies.filter((r) => !r.loan).map((r) => r.id),
     out: copies.filter((r) => r.loan).map((r) => r.id),
     unmarked: copies.filter((r) => !marks.has(r.id)).map((r) => r.id),
+    books: copies.filter((r) => !r.collectionId).map((r) => r.id),
   };
 }
 /** Bookmarks several copies for this device's reader in one change. Returns how many. */
@@ -85,6 +86,7 @@ function drawSelection() {
   set('move', 'Move', s.count > 0);
   set('bookmark', 'Bookmark', s.unmarked.length > 0);
   set('lists', 'Lists', s.count > 0);
+  set('finished', 'Finished…', s.books.length > 0);
 }
 $('#select-books').onclick = $('#select-items').onclick = () => setSelecting(!selecting);
 $('#select-bar').onclick = (e) => {
@@ -105,6 +107,8 @@ $('#select-bar').onclick = (e) => {
       setSelecting(false);
     }
   } else if (action === 'lists') openListPicker([...selection]);
+  // Marks the books as finished by one reader, now or in a year gone by (reading-room.js).
+  else if (action === 'finished') openFinished(s.books, devicePref('reader') || '');
   else if (action === 'move') {
     const ids = [...selection];
     setSelecting(false);

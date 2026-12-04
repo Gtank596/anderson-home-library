@@ -67,6 +67,7 @@
     <link rel="preload" as="script" href="goals.js" />
     <link rel="preload" as="script" href="look.js" />
     <link rel="preload" as="script" href="review.js" />
+    <link rel="preload" as="script" href="reading-room.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -475,7 +476,6 @@
         <ul id="loan-list"></ul>
       </section>
       <section id="reading" hidden>
-        <h2>Family reading profiles</h2>
         <form id="profile-form">
           <label
             >Reader<input
@@ -516,11 +516,7 @@
           <button id="activity-pick" type="button">Pick up to three</button>
           <ul id="activity-picks" aria-live="polite"></ul>
         </section>
-        <h2>Series reading order</h2>
-        <label>Series<select id="series-name"></select></label>
-        <p id="series-summary"></p>
-        <ol id="series-list"></ol>
-        <div id="series-other"></div>
+        <p><a href="#/series">Every series, in reading order</a></p>
       </section>
       <section id="activity" hidden>
         <p id="activity-summary" role="status"></p>
@@ -668,10 +664,30 @@
           <label>Whose year<select id="review-reader"></select></label>
           <button type="button" id="review-save">Save as a picture</button>
         </div>
+        <p id="review-lines" class="review-lines" role="status"></p>
+        <!-- The year as a run of cards to swipe through (review.js). -->
+        <div id="review-story" class="story" tabindex="0" role="group"></div>
+        <div class="story-nav">
+          <button
+            type="button"
+            data-story="-1"
+            aria-label="The card before"
+            title="The card before"
+          >
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-previous"></use>
+            </svg></button
+          ><button type="button" data-story="1" aria-label="The next card" title="The next card">
+            <svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use>
+            </svg>
+          </button>
+        </div>
         <div id="review-panels" class="today"></div>
         <p id="review-note" class="small" hidden>
-          A book counts in the year it was marked Finished here. Mark one from its card, or from the
-          home page, and it appears.
+          A book counts in the year it was finished. Mark one Finished from its card, or select
+          books on the Collection and choose <strong>Finished&hellip;</strong> to say they were read
+          in a year gone by.
         </p>
       </section>
       <section id="insights" hidden>
@@ -887,6 +903,7 @@
         <button type="button" data-do="move">Move</button>
         <button type="button" data-do="bookmark">Bookmark</button>
         <button type="button" data-do="lists">Lists</button>
+        <button type="button" data-do="finished">Finished&hellip;</button>
         <button type="button" data-do="done" class="select-done">Done</button>
       </div>
     </div>
@@ -942,6 +959,35 @@
         <button type="button" id="list-delete" hidden>Remove this list</button>
       </form>
       <p id="list-edit-note" class="small" role="status"></p>
+    </dialog>
+    <dialog id="finished-dialog" aria-labelledby="finished-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="finished-heading">When was it finished?</h2>
+      <p id="finished-what" class="small"></p>
+      <form id="finished-form">
+        <label
+          >Reader<input
+            name="reader"
+            list="reader-names"
+            maxlength="80"
+            required
+            autocomplete="off"
+        /></label>
+        <label
+          >Year<input name="year" type="number" min="1900" step="1" inputmode="numeric" required
+        /></label>
+        <label>The day, if you know it (optional)<input name="date" type="date" /></label>
+        <button>Save</button>
+      </form>
+      <p id="finished-note" class="small" role="status"></p>
+      <p class="small">
+        A book read before the library kept track counts in the year you give, for reading goals and
+        the year in review.
+      </p>
     </dialog>
     <dialog id="bulk-lend" aria-labelledby="bulk-lend-heading">
       <button class="close" aria-label="Close" title="Close" data-icon-button="only">

@@ -530,6 +530,41 @@ function drawToday() {
   if (strip.length)
     put('strip', stripPanel(added.length ? 'New on the shelves' : 'Back on the shelf', strip));
 
+  // What this reader might read next, from their ratings and the family's (reading-room.js).
+  const nexts = reader && typeof nextReads === 'function' ? nextReads(books, reader, 3, today) : [];
+  if (nexts.length)
+    put(
+      'next',
+      panel(
+        'What next?',
+        list(
+          nexts.map(({ record, reason }) =>
+            row(
+              copy(record, record.data.Title) + '<small>' + esc(reason) + '</small>',
+              act('data-begin', record.id, 'Start'),
+            ),
+          ),
+        ),
+        ['#/reading', 'More in the Reading room'],
+      ),
+    );
+
+  // In December the year is worth looking back on, and in January the one just ended.
+  const month = today.slice(5, 7),
+    looking = month === '12' ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1;
+  if ((month === '12' || month === '01') && typeof finishedIn === 'function') {
+    const read = finishedIn(state.history, everything, looking, reader).length;
+    if (read)
+      put(
+        'review',
+        '<a class="today-banner today-wide review-banner" href="#/review"><strong>' +
+          esc((reader ? 'Your ' : 'The family’s ') + looking + ' in review') +
+          '</strong> ' +
+          esc(read + (read === 1 ? ' book' : ' books') + ' finished.') +
+          ' <span>Look back on the year</span></a>',
+      );
+  }
+
   // This reader's goal for the year, once they have set one on Profile (goals.js).
   const goal = reader && typeof goalBlock === 'function' ? goalBlock(reader, today) : '';
   if (goal)
