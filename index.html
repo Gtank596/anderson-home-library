@@ -73,6 +73,7 @@
     <link rel="preload" as="script" href="copy-page.js" />
     <link rel="preload" as="script" href="adding.js" />
     <link rel="preload" as="script" href="bookcase.js" />
+    <link rel="preload" as="script" href="views.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -332,7 +333,15 @@
         </button>
       </div>
       <section id="shelf-map" class="shelf-map" hidden>
-        <h2>The bookcase</h2>
+        <!-- One bookcase for each shelf area the books name (bookcase.js). -->
+        <div
+          id="bookcase-areas"
+          class="shelf-chips"
+          role="group"
+          aria-label="Bookcases"
+          hidden
+        ></div>
+        <h2 id="bookcase-title">Pretty Side</h2>
         <p id="shelf-map-note"></p>
         <p id="shelf-map-move" class="small" role="status">
           To move a book, drag it onto a cubby. On a touch screen, press and hold it first.
@@ -355,6 +364,7 @@
               <div class="filter-title">
                 <h2>Refine your shelves</h2>
                 <button id="clear">Clear</button>
+                <button type="button" id="filters-arrange">Choose filters</button>
               </div>
               <div id="filters"></div>
               <label
@@ -386,6 +396,13 @@
               <button type="button" id="select-books" class="chip chip--plain" aria-pressed="false">
                 Select
               </button>
+              <!-- Cards, covers or a list: the reader's own choice (views.js). -->
+              <div
+                id="view-switch"
+                class="view-switch"
+                role="group"
+                aria-label="How to show them"
+              ></div>
               <label
                 >Sort<select id="sort">
                   <option value="source">Original shelf order</option>
@@ -670,6 +687,14 @@
             panel with nothing to say is left out either way.
           </p>
           <ul id="home-layout" class="home-layout"></ul>
+        </div>
+        <div id="profile-bar" hidden>
+          <h2>The bottom bar</h2>
+          <p class="small">
+            Home and More stay where they are. Choose the three pages between them. A page you take
+            out of the bar is reached from More.
+          </p>
+          <div id="bar-choices" class="bar-choices"></div>
         </div>
         <div id="profile-device" hidden>
           <h2>This device</h2>
@@ -1001,6 +1026,19 @@
         <button>Lend them</button>
       </form>
       <p id="bulk-lend-note" class="small" role="status"></p>
+    </dialog>
+    <dialog id="filter-dialog" aria-labelledby="filter-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="filter-heading">Choose filters</h2>
+      <p class="small">
+        Untick a filter to leave it off the Collection, and use the arrows to change the order. One
+        you leave off still appears while a saved shelf is using it.
+      </p>
+      <ul id="filter-layout" class="home-layout"></ul>
     </dialog>
     <dialog id="shelf-dialog" aria-labelledby="shelf-heading">
       <button class="close" aria-label="Close" title="Close" data-icon-button="only">

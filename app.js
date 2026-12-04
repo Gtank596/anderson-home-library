@@ -499,7 +499,9 @@ function options() {
   const values = Object.fromEntries(
     [...root.querySelectorAll('select')].map((e) => [e.dataset.field, e.value]),
   );
-  root.innerHTML = filterFields
+  const order =
+    typeof filterLayout === 'function' ? filterLayout().map((x) => x.name) : filterFields;
+  root.innerHTML = order
     .map((f, i) => {
       const vals = [...new Set(active().map((r) => filterValue(r.data, f)))].sort();
       return `<label>${esc(f)}<select data-field="${esc(f)}"><option value="">All</option>${vals.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('')}</select></label>`;
@@ -516,6 +518,11 @@ function options() {
 function render() {
   // The look is this device's reader's own (look.js); it may have changed with the reader.
   if (typeof applyLook === 'function') applyLook();
+  // And so are the bottom bar, the Collection's view and its filters (views.js).
+  if (typeof drawTabbar === 'function') {
+    drawTabbar();
+    drawViewSwitch();
+  }
   // Cards are only being selected on the pages that have them (select.js).
   if (typeof selecting !== 'undefined' && selecting && view !== 'catalog' && view !== 'pretty') {
     selecting = false;
@@ -542,9 +549,11 @@ function render() {
   if (typeof drawSettingsHints === 'function') drawSettingsHints();
   const query = currentQuery(),
     context = queryContext();
-  // The Pretty Side page shows only its own shelves; everything below narrows this pool.
+  // The Bookcases page shows one shelf area at a time; everything below narrows this pool.
+  const shownArea = typeof bookcaseArea === 'string' ? bookcaseArea : 'Pretty Side',
+    perPage = typeof collectionPageSize === 'function' ? collectionPageSize() : 24;
   const pool =
-    view === 'pretty' ? records.filter((r) => r.data['Shelf Area'] === 'Pretty Side') : records;
+    view === 'pretty' ? records.filter((r) => r.data['Shelf Area'] === shownArea) : records;
   let result = pool.filter((r) => recordPasses(r, query, context));
   // The menus say how many copies each choice would show, and saved shelves their totals.
   if (typeof drawFilterCounts === 'function') drawFilterCounts(pool, query, context);
@@ -562,9 +571,9 @@ function render() {
       String(a.data[f] ?? '').localeCompare(String(b.data[f] ?? ''), undefined, { numeric: true }),
     );
   }
-  page = Math.min(page, Math.max(0, Math.ceil(result.length / 24) - 1));
+  page = Math.min(page, Math.max(0, Math.ceil(result.length / perPage) - 1));
   $('#count').textContent =
-    `${result.length} physical ${result.length === 1 ? 'copy' : 'copies'}${view === 'pretty' ? ' on the Pretty Side' : ''}`;
+    `${result.length} physical ${result.length === 1 ? 'copy' : 'copies'}${view === 'pretty' ? ' in ' + shownArea : ''}`;
   // The cards are drawn by cards.js, which loads after this file.
   const info = typeof cardInfo === 'function' ? cardInfo(context) : null;
   // Every copy the books' search and filters show, for "Select all".
@@ -573,7 +582,7 @@ function render() {
   $('#cards').innerHTML =
     (info
       ? result
-          .slice(page * 24, page * 24 + 24)
+          .slice(page * perPage, page * perPage + perPage)
           .map((r) => bookCard(r, info))
           .join('')
       : '') ||
@@ -582,9 +591,10 @@ function render() {
         ? '<button type="button" class="row-action" data-clear>Clear the filters</button>'
         : '') +
       '</div>';
-  $('#page').textContent = `Page ${page + 1} of ${Math.max(1, Math.ceil(result.length / 24))}`;
+  $('#page').textContent = `Page ${page + 1} of ${Math.max(1, Math.ceil(result.length / perPage))}`;
   $('#prev').disabled = page === 0;
-  $('#next').disabled = (page + 1) * 24 >= result.length;
+  $('#next').disabled = (page + 1) * perPage >= result.length;
+  if (typeof drawFilterBar === 'function') drawFilterBar();
   if (view === 'home' && typeof drawToday === 'function') drawToday();
   if (view === 'activity' && typeof drawActivity === 'function') drawActivity();
   if (view === 'bookmarks' && typeof drawBookmarks === 'function') drawBookmarks();
@@ -593,6 +603,7 @@ function render() {
   if (view === 'profile' && typeof drawLook === 'function') {
     drawGoalForm();
     drawLook();
+    if (typeof drawBarChooser === 'function') drawBarChooser();
   }
   if (typeof drawSelection === 'function') drawSelection();
   // Copies another device has just changed are pointed out wherever they are shown.
@@ -973,7 +984,12 @@ function validateProfiles(items) {
           ([key, choices]) => p[key] === undefined || choices.includes(p[key]),
         ) &&
         names(p.hide) &&
-        names(p.order),
+        names(p.order) &&
+        // How the Collection is shown, its filters, and the bottom bar (views.js).
+        (p.view === undefined || ['cards', 'covers', 'list'].includes(p.view)) &&
+        names(p.filterOrder) &&
+        names(p.filterHide) &&
+        names(p.bar),
     );
 }
 /**

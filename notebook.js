@@ -127,6 +127,7 @@ function drawLoanHint() {
     (r) => r.loan && !r.historicalOnly && daysOverdue(r.loan, today),
   ).length;
   const badge = $('#loans-badge');
+  if (!badge) return;
   badge.hidden = !late;
   badge.innerHTML = late ? late + '<span class="visually-hidden"> overdue</span>' : '';
 }

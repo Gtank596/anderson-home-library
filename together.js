@@ -293,8 +293,11 @@ function drawExplore() {
     [
       'pretty',
       'shelves',
-      'Pretty Side',
-      plural(pretty, 'copy', 'copies') + ' on the display shelves',
+      'Bookcases',
+      plural(shelfAreas(books).length, 'bookcase', 'bookcases') +
+        ' · ' +
+        plural(pretty, 'copy', 'copies') +
+        ' on the Pretty Side',
     ],
     [
       'review',
@@ -311,6 +314,25 @@ function drawExplore() {
       plural(books.length, 'book', 'books') + ' in charts: genres, shelves, lending',
     ],
   ];
+  // A main page the reader moved out of the bottom bar is reached from here instead.
+  const bar = typeof barFor === 'function' ? barFor() : ['catalog', 'store', 'loans'],
+    out = everything.filter((r) => r.loan).length;
+  const mains = [
+    [
+      'catalog',
+      'collection',
+      'Collection',
+      plural(books.length, 'book', 'books') + ' to search and filter',
+    ],
+    ['store', 'store', 'Bookstore', 'Check a book before you buy it'],
+    [
+      'loans',
+      'loans',
+      'Loans',
+      out ? plural(out, 'copy', 'copies') + ' out on loan' : 'Nothing is out on loan',
+    ],
+  ].filter(([page]) => !bar.includes(page));
+  tiles.unshift(...mains);
   $('#explore-tiles').innerHTML = tiles
     .map(
       ([page, icon, name, line]) =>

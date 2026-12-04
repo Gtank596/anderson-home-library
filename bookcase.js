@@ -1,21 +1,58 @@
 'use strict';
-// The Pretty Side drawn as the bookcase it is.
+// The shelves drawn as the bookcases they are.
 //
-// Each cubby is a box with its books standing in it as spines, in the order the shelves
-// were last confirmed. Pressing a cubby opens it underneath, as a list. A book is moved
-// by dragging its spine, or its name, onto another cubby (shelf-drag.js).
+// Every shelf area the books name (the Pretty Side, the main shelves, any other room)
+// has a bookcase of its own. Each cubby is a box with its books standing in it as
+// spines. Pressing a cubby opens it underneath, as a list. A book is moved by dragging
+// its spine, or its name, onto another cubby (shelf-drag.js).
 //
-// The bookcase is laid out by whoever owns it: how many cubbies across, which cubby sits
+// A bookcase is laid out by whoever owns it: how many cubbies across, which cubby sits
 // where, and the empty spaces the furniture has. The layout is part of the library, so
 // every device draws the same bookcase. A cubby that holds books but was never placed is
 // added at the end, so nothing can go missing from the picture.
+//
+// An open cubby can be checked against the shelf itself, spine by spine, and emptied
+// into another cubby in one move.
 
-/** The bookcase before anyone arranges it: P01 to P24, four across. */
-function usualLayout() {
-  return {
-    columns: 4,
-    cells: Array.from({ length: 24 }, (_, i) => 'P' + String(i + 1).padStart(2, '0')),
-  };
+const prettyArea = 'Pretty Side';
+// The bookcase the page is showing.
+let bookcaseArea = prettyArea;
+/** The name a bookcase's layout is saved under. The Pretty Side's came first. */
+const layoutId = (area) => (area === prettyArea ? 'pretty' : 'area:' + area);
+/** The shelf areas that have a bookcase: every one a shelved book names, the Pretty Side first. */
+function shelfAreas(records = active()) {
+  const counts = new Map();
+  for (const r of records)
+    if (!r.collectionId && r.data['Shelf Code'] && r.data['Shelf Area'])
+      counts.set(r.data['Shelf Area'], (counts.get(r.data['Shelf Area']) || 0) + 1);
+  // After the Pretty Side, the fullest first.
+  const areas = [...counts.keys()].sort(
+    (a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b),
+  );
+  return [prettyArea, ...areas.filter((a) => a !== prettyArea)];
+}
+/** The shelf codes in use in one area, in order. */
+function areaCodes(records, area) {
+  return [
+    ...new Set(
+      records
+        .filter((r) => r.data['Shelf Area'] === area && r.data['Shelf Code'])
+        .map((r) => r.data['Shelf Code']),
+    ),
+  ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+/**
+ * A bookcase before anyone arranges it. The Pretty Side is P01 to P24, four across; any
+ * other area is the shelf codes its books use, six across.
+ */
+function usualLayout(area = prettyArea, records = []) {
+  if (area === prettyArea)
+    return {
+      columns: 4,
+      cells: Array.from({ length: 24 }, (_, i) => 'P' + String(i + 1).padStart(2, '0')),
+    };
+  const cells = areaCodes(records, area);
+  return { columns: Math.min(6, Math.max(1, cells.length)), cells };
 }
 /** Whether a layout can be drawn: 1 to 12 across, each cell a cubby's code or an empty space. */
 function validLayout(layout) {
@@ -31,37 +68,31 @@ function validLayout(layout) {
   );
 }
 /**
- * The layout to draw: the one saved with the library, or the usual one, followed by any
- * Pretty Side cubby that holds books and has no place in it yet.
+ * The layout to draw for an area: the one saved with the library, or the usual one,
+ * followed by any cubby of that area that holds books and has no place in it yet.
+ * `saved` may be given; null means "as if nothing were saved".
  */
-function bookcaseLayout(
-  records = active(),
-  saved = (state.layouts || []).find((l) => l.id === 'pretty'),
-) {
-  const base = validLayout(saved) ? saved : usualLayout(),
+function bookcaseLayout(records = active(), saved, area = prettyArea) {
+  if (saved === undefined) saved = (state.layouts || []).find((l) => l.id === layoutId(area));
+  const base = validLayout(saved) ? saved : usualLayout(area, records),
     cells = [...base.cells],
     placed = new Set(cells.filter(Boolean));
-  const strays = [
-    ...new Set(
-      records
-        .filter((r) => r.data['Shelf Area'] === 'Pretty Side' && r.data['Shelf Code'])
-        .map((r) => r.data['Shelf Code']),
-    ),
-  ]
-    .filter((code) => !placed.has(code))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  return { columns: base.columns, cells: [...cells, ...strays] };
+  return {
+    columns: base.columns,
+    cells: [...cells, ...areaCodes(records, area).filter((code) => !placed.has(code))],
+  };
 }
 /** Saves a layout for every device. The usual one is not kept: it is what is drawn anyway. */
-function saveLayout(layout) {
+function saveLayout(layout, area = prettyArea) {
   if (!validLayout(layout)) return false;
   // Empty spaces at the end are nothing.
   const cells = [...layout.cells];
   while (cells.length && cells[cells.length - 1] === null) cells.pop();
-  const tidy = { id: 'pretty', columns: layout.columns, cells },
-    usual = usualLayout(),
+  const id = layoutId(area),
+    tidy = { id, columns: layout.columns, cells },
+    usual = usualLayout(area, active()),
     next = structuredClone(state);
-  next.layouts = (next.layouts || []).filter((l) => l.id !== 'pretty');
+  next.layouts = (next.layouts || []).filter((l) => l.id !== id);
   if (tidy.columns !== usual.columns || JSON.stringify(cells) !== JSON.stringify(usual.cells))
     next.layouts.push(tidy);
   if (!next.layouts.length) delete next.layouts;
@@ -76,12 +107,71 @@ function swapCells(layout, a, b) {
   return { ...layout, cells };
 }
 
+// ---- Checking a cubby, and emptying one ------------------------------------------------
+/** What a shelf check calls a cubby: the same words a copy's home shelf is written in. */
+const cubbyPlace = (area, code) => [area, code].filter(Boolean).join(' · ');
+/** The copies whose own record puts them in a cubby. */
+function cubbyCopies(records, area, code) {
+  return records.filter(
+    (r) => !r.collectionId && r.data['Shelf Area'] === area && r.data['Shelf Code'] === code,
+  );
+}
+/** The last check of a cubby, as the history has it, or null. */
+function lastCheck(history, place) {
+  return history.filter((h) => h?.action === 'shelf check' && h.location === place).at(-1) || null;
+}
+/**
+ * Records a check of one cubby: which of its copies were seen there. A copy out on loan
+ * is counted as such, and any other copy not seen is recorded as unconfirmed.
+ */
+function saveCubbyCheck(area, code, seen) {
+  const expected = cubbyCopies(active(), area, code);
+  if (!expected.length) return false;
+  const here = new Set(seen),
+    next = structuredClone(state);
+  next.history.push({
+    action: 'shelf check',
+    at: new Date().toISOString(),
+    location: cubbyPlace(area, code),
+    present: expected.filter((r) => !r.loan && here.has(r.id)).map((r) => r.id),
+    loaned: expected.filter((r) => r.loan).map((r) => r.id),
+    missing: expected.filter((r) => !r.loan && !here.has(r.id)).map((r) => r.id),
+  });
+  return commit(next);
+}
+/** Moves every book in one cubby to another, as one change. Returns how many moved. */
+function moveCubby(area, from, to) {
+  if (!to || from === to) return 0;
+  const next = structuredClone(state),
+    at = new Date().toISOString();
+  let moved = 0;
+  for (const copy of next.records) {
+    if (copy.collectionId || copy.deleted || copy.historicalOnly) continue;
+    if (copy.data['Shelf Area'] !== area || copy.data['Shelf Code'] !== from) continue;
+    const before = homeShelf(copy);
+    copy.data['Shelf Code'] = to;
+    next.history.push({ id: copy.id, action: 'move shelf', at, before, after: homeShelf(copy) });
+    moved++;
+  }
+  if (!moved) return 0;
+  const words = moved + (moved === 1 ? ' book' : ' books');
+  return commit(
+    next,
+    'move of ' + words + ' to ' + to,
+    words + ' moved from ' + from + ' to ' + to + '.',
+  )
+    ? moved
+    : 0;
+}
+
 // ---- Drawing -----------------------------------------------------------------------------
-// The cubby that is open underneath, the copy being pointed out, and the arranging in hand.
+// The cubby that is open underneath, the copy being pointed out, the arranging in hand,
+// and the check in hand: { code, seen } with the copies ticked so far.
 let openCubby = '',
   foundCopy = '',
   arranging = null,
-  pickedCell = -1;
+  pickedCell = -1,
+  checking = null;
 /** One book standing in its cubby: its spine or cover photo, or a coloured spine. */
 function spine(record, placement, dim) {
   const title = record?.data.Title || placement?.title || 'Unidentified';
@@ -94,12 +184,14 @@ function spine(record, placement, dim) {
   const photo =
     typeof photoUrls !== 'undefined' &&
     (photoUrls.get(photoKey(record.id, 'Spine')) || photoUrls.get(photoKey(record.id, 'Cover')));
+  const ticked = checking?.code === record.data['Shelf Code'] && checking.seen.has(record.id);
   return (
     '<button type="button" class="spine placement-link tile-' +
     (dayNumber(record.id) % 6) +
     (dim ? ' dim' : '') +
     (record.id === foundCopy ? ' found' : '') +
     (record.loan ? ' out' : '') +
+    (ticked ? ' seen' : '') +
     '" data-copy="' +
     esc(record.id) +
     '" title="' +
@@ -111,22 +203,52 @@ function spine(record, placement, dim) {
     '</button>'
   );
 }
-function drawBookcase(records, query) {
+function drawBookcase(all, query) {
   // Off the page, there is nothing to draw, and nothing is being pointed out or arranged.
   if (view !== 'pretty') {
     foundCopy = '';
     arranging = null;
+    checking = null;
     pickedCell = -1;
     return;
   }
-  const grid = $('#shelf-map-grid'),
-    layout = arranging || bookcaseLayout(records),
+  const areas = shelfAreas(all);
+  if (!areas.includes(bookcaseArea)) bookcaseArea = areas[0];
+  const records = all.filter((r) => r.data['Shelf Area'] === bookcaseArea),
+    grid = $('#shelf-map-grid'),
+    layout = arranging || bookcaseLayout(all, undefined, bookcaseArea),
     typed = String(query || '').trim();
   const hit = ({ placement, record }) =>
     !typed ||
     (placement && norm(Object.values(placement).join(' ')).includes(norm(typed))) ||
     (record && matches(record.data, typed));
   if (openCubby && !layout.cells.includes(openCubby)) openCubby = '';
+  if (checking && checking.code !== openCubby) checking = null;
+  // Which bookcase: one chip for each shelf area.
+  $('#bookcase-areas').hidden = areas.length < 2 || !!arranging;
+  $('#bookcase-areas').innerHTML = areas
+    .map(
+      (area) =>
+        '<button type="button" class="chip shelf-chip" data-area="' +
+        esc(area) +
+        '" aria-pressed="' +
+        (area === bookcaseArea) +
+        '">' +
+        esc(area) +
+        ' <span class="chip-count">' +
+        all.filter((r) => r.data['Shelf Area'] === area).length +
+        '</span></button>',
+    )
+    .join('');
+  $('#bookcase-title').textContent = bookcaseArea;
+  if (bookcaseArea !== prettyArea)
+    $('#shelf-map-note').textContent =
+      records.length +
+      (records.length === 1 ? ' copy' : ' copies') +
+      ' in ' +
+      layout.cells.filter(Boolean).length +
+      (layout.cells.filter(Boolean).length === 1 ? ' cubby' : ' cubbies') +
+      '. Press a cubby to open it, and a spine to open the book.';
   grid.innerHTML = layout.cells
     .map((code, i) => {
       if (arranging)
@@ -168,16 +290,59 @@ function drawBookcase(records, query) {
     .join('');
   // The grid's width is the reader's own choice, so it is set here and not in a stylesheet.
   grid.style.gridTemplateColumns = 'repeat(' + layout.columns + ', minmax(0, 1fr))';
-  drawOpenCubby(records, hit, typed);
+  drawOpenCubby(records, hit, typed, layout);
   drawBookcaseTools(layout);
 }
-/** The open cubby's books as a list, with what the last confirmation of the shelves said. */
-function drawOpenCubby(records, hit, typed) {
+/** The open cubby's books as a list, with its last check and what can be done with it. */
+function drawOpenCubby(records, hit, typed, layout) {
   const box = $('#cubby-open');
   box.hidden = !openCubby || !!arranging;
   if (box.hidden) return;
   const { rows, copies, unmatched, left } = cubbyContents(openCubby, records),
-    shown = rows.filter(hit);
+    shown = rows.filter(hit),
+    last = lastCheck(state.history, cubbyPlace(bookcaseArea, openCubby)),
+    others = layout.cells.filter((code) => code && code !== openCubby);
+  const row = ({ placement: x, record }) => {
+    const title = record?.data.Title || x.title,
+      ticked = checking && record && checking.seen.has(record.id);
+    return (
+      '<li' +
+      (x?.sequence ? ' value="' + x.sequence + '"' : '') +
+      '>' +
+      (checking && record && !record.loan
+        ? '<button type="button" class="check-tick" data-seen="' +
+          esc(record.id) +
+          '" aria-pressed="' +
+          !!ticked +
+          '">' +
+          (ticked ? '✓ Here' : 'Here?') +
+          '</button> '
+        : '') +
+      (record
+        ? '<button class="placement-link' +
+          (record.id === foundCopy ? ' found' : '') +
+          '" data-copy="' +
+          esc(record.id) +
+          '">' +
+          esc(title) +
+          '</button>'
+        : '<strong>' + esc(title) + '</strong>') +
+      '<small>' +
+      esc(x?.binding || (record ? binding(record.data) : '')) +
+      (record?.loan ? ' · out on loan' : '') +
+      (!x
+        ? bookcaseArea === prettyArea
+          ? ' · placed here since the shelves were last confirmed'
+          : ''
+        : x.sequence === null
+          ? ' · within-cubby order unconfirmed'
+          : '') +
+      (x?.edition_or_cover ? ' · ' + esc(x.edition_or_cover) : '') +
+      '</small>' +
+      (x?.review ? '<p class="small">' + esc(x.review) + '</p>' : '') +
+      '</li>'
+    );
+  };
   box.innerHTML =
     '<h3>' +
     esc(openCubby) +
@@ -185,38 +350,24 @@ function drawOpenCubby(records, hit, typed) {
     copies +
     (copies === 1 ? ' copy' : ' copies') +
     (unmatched ? ' · ' + unmatched + ' unmatched' : '') +
-    '</small></h3><ol>' +
-    (shown
-      .map(({ placement: x, record }) => {
-        const title = record?.data.Title || x.title;
-        return (
-          '<li' +
-          (x?.sequence ? ' value="' + x.sequence + '"' : '') +
-          '>' +
-          (record
-            ? '<button class="placement-link' +
-              (record.id === foundCopy ? ' found' : '') +
-              '" data-copy="' +
-              esc(record.id) +
-              '">' +
-              esc(title) +
-              '</button>'
-            : '<strong>' + esc(title) + '</strong>') +
-          '<small>' +
-          esc(x?.binding || (record ? binding(record.data) : '')) +
-          (record?.loan ? ' · out on loan' : '') +
-          (!x
-            ? ' · placed here since the shelves were last confirmed'
-            : x.sequence === null
-              ? ' · within-cubby order unconfirmed'
-              : '') +
-          (x?.edition_or_cover ? ' · ' + esc(x.edition_or_cover) : '') +
-          '</small>' +
-          (x?.review ? '<p class="small">' + esc(x.review) + '</p>' : '') +
-          '</li>'
-        );
-      })
-      .join('') || '<li>' + (typed ? 'No search matches' : 'Nothing here') + '</li>') +
+    '</small></h3>' +
+    (last
+      ? '<p class="small">Last checked ' +
+        esc(last.at.slice(0, 10)) +
+        ': ' +
+        last.present.length +
+        ' here, ' +
+        last.missing.length +
+        ' unconfirmed, ' +
+        last.loaned.length +
+        ' on loan.</p>'
+      : '') +
+    (checking
+      ? '<p class="small">Press each book you can see on the shelf, here or on its spine above. ' +
+        'What is not pressed is recorded as unconfirmed.</p>'
+      : '') +
+    '<ol>' +
+    (shown.map(row).join('') || '<li>' + (typed ? 'No search matches' : 'Nothing here') + '</li>') +
     '</ol>' +
     (left
       ? '<p class="small">' +
@@ -225,7 +376,31 @@ function drawOpenCubby(records, hit, typed) {
         ' confirmed here ' +
         (left === 1 ? 'has' : 'have') +
         ' since moved.</p>'
-      : '');
+      : '') +
+    (checking
+      ? '<div class="bookcase-buttons"><button type="button" class="chip bookcase-done" data-check="save">Save the check · ' +
+        checking.seen.size +
+        ' here</button><button type="button" class="chip" data-check="all">All here</button><button type="button" class="chip" data-check="cancel">Cancel</button></div>'
+      : copies
+        ? '<div class="bookcase-buttons"><button type="button" class="chip" data-check="start">Check this cubby</button>' +
+          (others.length
+            ? '<form id="cubby-move" class="bookcase-buttons"><label>Move everything here to<select name="to">' +
+              others.map((code) => '<option>' + esc(code) + '</option>').join('') +
+              '</select></label><button class="chip">Move</button></form>'
+            : '') +
+          '</div>'
+        : '');
+  const move = $('#cubby-move');
+  if (move)
+    move.onsubmit = (e) => {
+      e.preventDefault();
+      const from = openCubby,
+        to = e.target.elements.to.value;
+      if (!moveCubby(bookcaseArea, from, to)) return;
+      openCubby = to;
+      options();
+      render();
+    };
 }
 /** The buttons over the bookcase: "Arrange", or while arranging, what can be done. */
 function drawBookcaseTools(layout) {
@@ -238,8 +413,7 @@ function drawBookcaseTools(layout) {
   const picked = pickedCell >= 0 ? layout.cells[pickedCell] : undefined,
     // An empty space can go, and so can a cubby with nothing in it.
     removable =
-      pickedCell >= 0 &&
-      (picked === null || !active().some((r) => r.data['Shelf Code'] === picked));
+      pickedCell >= 0 && (picked === null || !cubbyCopies(active(), bookcaseArea, picked).length);
   const button = (action, label, off = false) =>
     '<button type="button" class="chip" data-arrange="' +
     action +
@@ -274,20 +448,29 @@ function drawBookcaseTools(layout) {
     render();
   };
 }
+$('#bookcase-areas').onclick = (e) => {
+  const area = e.target.closest('[data-area]')?.dataset.area;
+  if (!area || area === bookcaseArea) return;
+  bookcaseArea = area;
+  openCubby = foundCopy = '';
+  checking = null;
+  page = 0;
+  render();
+};
 $('#bookcase-tools').onclick = (e) => {
   const action = e.target.closest('button[data-arrange]')?.dataset.arrange;
   if (!action) return;
   if (action === 'start') {
-    arranging = bookcaseLayout();
+    arranging = bookcaseLayout(active(), undefined, bookcaseArea);
     pickedCell = -1;
     openCubby = '';
   } else if (action === 'cancel') arranging = null;
   else if (action === 'done') {
     const layout = arranging;
     arranging = null;
-    saveLayout(layout);
+    saveLayout(layout, bookcaseArea);
   } else if (action === 'usual') {
-    arranging = bookcaseLayout(active(), null);
+    arranging = bookcaseLayout(active(), null, bookcaseArea);
     pickedCell = -1;
   } else if (action === 'wider') arranging = { ...arranging, columns: arranging.columns + 1 };
   else if (action === 'narrower') arranging = { ...arranging, columns: arranging.columns - 1 };
@@ -298,6 +481,12 @@ $('#bookcase-tools').onclick = (e) => {
   }
   render();
 };
+/** While a cubby is being checked, a press on one of its books ticks it. */
+function tickSeen(id) {
+  if (checking.seen.has(id)) checking.seen.delete(id);
+  else checking.seen.add(id);
+  render();
+}
 $('#shelf-map-grid').onclick = (e) => {
   if (arranging) {
     const cell = e.target.closest('[data-cell]');
@@ -313,24 +502,53 @@ $('#shelf-map-grid').onclick = (e) => {
   }
   const book = e.target.closest('[data-copy]'),
     head = e.target.closest('[data-cubby]');
-  if (book) detail(book.dataset.copy);
-  else if (head) {
+  if (book) {
+    const inChecked =
+      checking &&
+      book.closest('.cubby')?.dataset.shelf === checking.code &&
+      !book.classList.contains('out');
+    if (inChecked) tickSeen(book.dataset.copy);
+    else detail(book.dataset.copy);
+  } else if (head) {
     foundCopy = '';
+    checking = null;
     openCubby = openCubby === head.dataset.cubby ? '' : head.dataset.cubby;
     render();
   }
 };
 $('#cubby-open').onclick = (e) => {
-  const book = e.target.closest('[data-copy]');
-  if (book) detail(book.dataset.copy);
+  const button = e.target.closest('button');
+  if (!button) return;
+  const d = button.dataset;
+  if (d.seen) tickSeen(d.seen);
+  else if (d.copy) detail(d.copy);
+  else if (d.check === 'start') {
+    checking = { code: openCubby, seen: new Set() };
+    render();
+  } else if (d.check === 'all') {
+    for (const r of cubbyCopies(active(), bookcaseArea, openCubby))
+      if (!r.loan) checking.seen.add(r.id);
+    render();
+  } else if (d.check === 'cancel') {
+    checking = null;
+    render();
+  } else if (d.check === 'save') {
+    const seen = [...checking.seen];
+    if (!saveCubbyCheck(bookcaseArea, openCubby, seen)) return;
+    checking = null;
+    render();
+    toast('Shelf check saved for ' + openCubby + '.');
+  }
 };
-/** Opens the Pretty Side with a copy's cubby open and the copy pointed out. */
+/** Opens the bookcase a copy lives in, with its cubby open and the copy pointed out. */
 function showOnMap(id) {
   const copy = state.records.find((r) => r.id === id),
-    code = copy?.data['Shelf Code'];
-  if (!copy || !code) return;
+    code = copy?.data['Shelf Code'],
+    area = copy?.data['Shelf Area'];
+  if (!copy || !code || !area) return;
   if ($('#detail').open) $('#detail').close();
-  arranging = null;
+  arranging = checking = null;
+  bookcaseArea = area;
   openCubby = code;
   foundCopy = id;
   navigate('pretty');

@@ -1077,3 +1077,208 @@ body:has(#select-bar:not([hidden])) .toasts {
     font-size: 0.9rem;
   }
 }
+
+/* ---- The Collection: three ways to see it ------------------------------------------------ */
+.resultbar {
+  flex-wrap: wrap;
+}
+.view-switch {
+  display: flex;
+  gap: 0.3rem;
+}
+.view-switch .chip {
+  min-height: 34px;
+  padding: 0.15rem 0.7rem;
+  font-size: 0.85rem;
+}
+/* A wall of covers: the picture, and under it the title and where it lives. */
+.cards--covers {
+  grid-template-columns: repeat(auto-fill, minmax(min(7.2rem, 45%), 1fr));
+  gap: 1rem 0.75rem;
+}
+.cards--covers .card,
+.cards--covers .card.pretty {
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+.cards--covers .card-cover {
+  width: 100%;
+}
+.cards--covers .card-text > :not(h3):not(.location) {
+  display: none;
+}
+.cards--covers .card h3 {
+  order: 1;
+  /* Two lines of the title; the rest is on the copy's own page. */
+  max-height: 2.5em;
+  overflow: hidden;
+  margin: 0;
+  font: 600 0.82rem/1.25 system-ui;
+}
+.cards--covers .card .location {
+  order: 2;
+  padding: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+}
+.cards--covers .card .bookmark,
+.cards--covers .card-check {
+  top: 0.25rem;
+  right: 0.25rem;
+  background: var(--bar);
+}
+.cards--covers .card .bookmark {
+  width: 2rem;
+  height: 2rem;
+}
+.cards--covers .card-open::after {
+  border-radius: 8px;
+}
+.cards--covers .card:hover {
+  box-shadow: none;
+}
+.cards--covers .card.selected {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+/* A compact list: one line a copy, as far as the screen allows. */
+.cards--list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+}
+.cards--list .card {
+  align-items: center;
+  padding: 0.45rem 3rem 0.45rem 0.9rem;
+  border-radius: 8px;
+}
+.cards--list .card-cover {
+  display: none;
+}
+.cards--list .card-text {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-self: auto;
+  gap: 0.1rem 0.9rem;
+}
+.cards--list .card h3 {
+  margin: 0;
+  font: 600 1rem/1.35 system-ui;
+}
+.cards--list .card p {
+  margin: 0;
+}
+.cards--list .card .location {
+  order: 3;
+  padding: 0;
+}
+.cards--list .card .meta,
+.cards--list .card-stars {
+  order: 4;
+  margin: 0;
+}
+.cards--list .card .card-loan {
+  order: 5;
+  margin: 0;
+}
+.cards--list .card-tags {
+  order: 6;
+  margin: 0;
+}
+.cards--list .card-actions {
+  order: 7;
+  margin: 0 0 0 auto;
+  padding: 0;
+}
+.cards--list .card .bookmark {
+  top: 0.15rem;
+}
+.cards--list .card:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* ---- Filters across the top, the ones the reader chose ----------------------------------- */
+@media (min-width: 761px) {
+  .layout {
+    display: block;
+  }
+  .layout > aside {
+    margin-bottom: 1.25rem;
+    padding: 0.8rem 1rem 0.9rem;
+  }
+  #filter-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.6rem 0.8rem;
+  }
+  #filter-panel .filter-title {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    gap: 0.6rem;
+  }
+  #filter-panel .filter-title h2 {
+    margin-right: auto;
+  }
+  #filters {
+    display: contents;
+  }
+  #filter-panel label {
+    flex: 0 1 10.5rem;
+    margin: 0;
+  }
+  #filter-panel select {
+    margin-top: 0.2rem;
+    padding: 0.45rem 2rem 0.45rem 0.7rem;
+  }
+  #filter-panel > .small {
+    flex: 1 1 100%;
+    margin: 0;
+  }
+}
+.filter-title button {
+  white-space: nowrap;
+}
+#filter-dialog {
+  width: min(30rem, 94vw);
+}
+
+/* ---- The bottom bar's three places, on Profile -------------------------------------------- */
+.bar-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  max-width: 34rem;
+  margin: 0.8rem 0 1rem;
+}
+#profile-bar > h2:first-child {
+  margin-top: 0.5rem;
+}
+
+/* ---- Checking a cubby --------------------------------------------------------------------- */
+#bookcase-areas {
+  margin-bottom: 1rem;
+}
+.spine.seen {
+  outline: 2px solid var(--good);
+  outline-offset: 1px;
+}
+.check-tick {
+  min-height: 32px;
+  margin-right: 0.3rem;
+  padding: 0.1rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+.check-tick[aria-pressed='true'] {
+  border-color: var(--good-line);
+  background: var(--good-wash);
+  color: var(--good-text);
+}
+#cubby-move label {
+  max-width: 12rem;
+}

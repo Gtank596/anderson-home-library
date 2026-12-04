@@ -6,14 +6,17 @@
 // starts after a short press-and-hold, so that an ordinary swipe still scrolls the
 // page. Editing a copy's shelf code does the same job without dragging.
 
-/** Records that a book now lives in a Pretty Side cubby. Resolves to whether anything changed. */
-function moveToCubby(id, code) {
+/**
+ * Records that a book now lives in a cubby of one shelf area's bookcase. Returns whether
+ * anything changed.
+ */
+function moveToCubby(id, code, area = 'Pretty Side') {
   const next = structuredClone(state),
     copy = next.records.find((r) => r.id === id);
   if (!copy || copy.collectionId || copy.deleted || copy.historicalOnly) return false;
-  if (copy.data['Shelf Code'] === code && copy.data['Shelf Area'] === 'Pretty Side') return false;
+  if (copy.data['Shelf Code'] === code && copy.data['Shelf Area'] === area) return false;
   const before = homeShelf(copy);
-  copy.data['Shelf Area'] = 'Pretty Side';
+  copy.data['Shelf Area'] = area;
   copy.data['Shelf Code'] = code;
   next.history.push({
     id,
@@ -137,7 +140,7 @@ function moveToCubby(id, code) {
     document.addEventListener('click', swallow, { capture: true, once: true });
     setTimeout(() => document.removeEventListener('click', swallow, { capture: true }), 0);
     const code = target?.dataset.shelf;
-    if (!code || !moveToCubby(id, code)) return;
+    if (!code || !moveToCubby(id, code, bookcaseArea)) return;
     // The book is shown in its new cubby, and pointed out there.
     noteChanged([id]);
     openCubby = code;

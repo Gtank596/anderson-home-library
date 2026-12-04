@@ -65,7 +65,7 @@ It is the same library either way, with the same saved copies and the same sign-
 
 ## Finding your way around
 
-**The bar at the bottom of the screen** stays in place on every page and holds the main ones: **Home**, **Collection**, **Bookstore**, **Loans** and **More**. **More** opens the Explore page: a tile for each of the other pages (the Reading room, Bookmarks & lists, the Wish list, Series, Pretty Side, the Year in review and All time), each with a line about what is there right now. The page you are on is highlighted, and the Loans tab carries a count while anything is overdue.
+**The bar at the bottom of the screen** stays in place on every page and holds the main ones: **Home**, **Collection**, **Bookstore**, **Loans** and **More**. The three in the middle are yours to choose, on Profile under **Bottom bar**: any of Collection, Bookstore, Loans, Reading room, Bookcases, Bookmarks, Wish list, Series and Year in review. A page you take out of the bar gets a tile on the Explore page, and the count of overdue loans moves to More when Loans is not in the bar. **More** opens the Explore page: a tile for each of the other pages (the Reading room, Bookmarks & lists, the Wish list, Series, Pretty Side, the Year in review and All time), each with a line about what is there right now. The page you are on is highlighted, and the Loans tab carries a count while anything is overdue.
 
 **The settings button**, at the top right beside the sync status, opens Settings: **Profile**, **Latest activity**, **Backups & sharing** and **Corrections & archives**. Each of those has a link back to Settings at the top. The button carries a dot while changes from another device are waiting to be looked at.
 
@@ -102,7 +102,7 @@ Everyone else's reading moves to **The family is reading**. The reader is the sa
 | Home                   | `#/`         | What is going on in the library today                             |
 | The collection         | `#/catalog`  | Search, filter, add and edit copies; switch to other collections  |
 | Bookstore mode         | `#/store`    | Scan or type an ISBN to see whether you own it; the wish list     |
-| Pretty Side            | `#/pretty`   | The display shelves, cubby by cubby                               |
+| Bookcases              | `#/pretty`   | Every shelf area drawn as a bookcase, cubby by cubby              |
 | Reading room           | `#/reading`  | A reader's goal, what to read next, and their reading             |
 | Out on loan            | `#/loans`    | Lend copies and see who has what                                  |
 | Explore                | `#/explore`  | The way to the pages below, each with a line about now            |
@@ -128,7 +128,9 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 
 **Searching.** Search covers title, author, series, genre, ISBN, notes, edition, shelf and contained works. It ignores case and accents, and tolerates one inserted, deleted or substituted character in words of five letters or more. Omnibus contents and the stories inside anthology volumes are searchable but do not count as extra physical copies.
 
-**Filtering and sorting.** Filter by binding, owner, read status, genre, series, shelf area, shelf code or shelf look. **Show only** narrows to copies that are bookmarked, rated four stars or more, out on loan, overdue, lent out over a month, added in the last thirty days, without an ISBN or a photo, or flagged in their notes. Sort by original shelf order, title, author, shelf code or rating.
+**Three ways to see it.** **Cards**, **Covers** and **List**, beside the count of results: the cards described below, a wall of covers with each title under its picture, or a compact list of one line a copy. The same choice applies to every collection, and it is kept for the reader the device is set to.
+
+**Filtering and sorting.** The filters stand in a row across the top. **Choose filters** picks which of them are there and in what order; one you leave out still appears while a saved shelf is using it. Filter by binding, owner, read status, genre, series, shelf area, shelf code or shelf look. **Show only** narrows to copies that are bookmarked, rated four stars or more, out on loan, overdue, lent out over a month, added in the last thirty days, without an ISBN or a photo, or flagged in their notes. Sort by original shelf order, title, author, shelf code or rating.
 
 - **Every choice says how many copies it would show**, given the search and the other filters already in use. A choice that would show nothing cannot be picked.
 - **The filters in use are listed above the results**, each with a way to drop it.
@@ -159,7 +161,7 @@ Select a card anywhere else to open it and see everything recorded about that co
 **The buttons** at the top of the page:
 
 - **Bookmark** and **Lists** (see below).
-- **Show on the shelf map**, for a book on the Pretty Side: opens the map with its cubby open and the book pointed out.
+- **Show on its bookcase**, for any book with a shelf: opens the bookcase it lives in, with its cubby open and the book outlined.
 - **The series**, for a book in one: opens the Series page on it.
 - **Your rating**: one to five stars, on a device set to a reader. Press your rating again to take it away. A device with no reader rates through the reader note below, which has a Rating of its own.
 
@@ -206,7 +208,9 @@ Picks are kept while you change the search, the filters or the page, so copies c
 
 ## Pretty Side
 
-Pretty Side draws the display shelves as the bookcase they are: a grid of cubbies, each with its books standing in it as spines, in the order the shelves were last confirmed. A spine is the copy's spine or cover photo when it has one, and a coloured spine otherwise; a book out on loan is faint. Press a spine to open the book, and a cubby's name to open the cubby as a list underneath. **Show on the shelf map** on a book's page jumps here with its cubby open and the book outlined. A search dims the spines that do not match.
+**Bookcases**, under More, has a bookcase for every shelf area the books name: the Pretty Side first, then the others, the fullest first. Choose one at the top. Everything below applies to each of them.
+
+Pretty Side draws the display shelves as the bookcase they are: a grid of cubbies, each with its books standing in it as spines, in the order the shelves were last confirmed. A spine is the copy's spine or cover photo when it has one, and a coloured spine otherwise; a book out on loan is faint. Press a spine to open the book, and a cubby's name to open the cubby as a list underneath. **Show on its bookcase** on a book's page jumps here with its cubby open and the book outlined. A search dims the spines that do not match.
 
 **Arrange the bookcase** lays it out as yours is built:
 
@@ -214,9 +218,13 @@ Pretty Side draws the display shelves as the bookcase they are: a grid of cubbie
 - Press a cubby, then the place it should go: the two change places.
 - **Add an empty space** stands for a gap the furniture has; move it where the gap is.
 - **New cubby** adds one with a code of your choosing, such as P25. A cubby with nothing in it, or an empty space, can be removed again.
-- **The usual layout** goes back to P01 to P24, four across. **Done** saves, and the arrangement can be undone from the message that follows.
+- **The usual layout** goes back to P01 to P24, four across, for the Pretty Side; for any other area, to the shelf codes its books use, six across. **Done** saves, and the arrangement can be undone from the message that follows.
 
-The layout is part of the library, so every device draws the same bookcase. A cubby that holds books but was never placed is added at the end.
+Each bookcase's layout is part of the library, so every device draws the same ones. A cubby that holds books but was never placed is added at the end.
+
+**Check a cubby.** Open a cubby and choose **Check this cubby**. Press each book you can see on the shelf, on its spine or in the list; **All here** ticks the lot. **Save the check** records what was there, what is out on loan, and what was not seen, as a shelf check in the history, and the cubby says when it was last checked. Shelf inventory, under the collection's name, still does the same from a list.
+
+**Empty a cubby into another.** With a cubby open, **Move everything here to** moves all its books to the cubby you choose, as one change with one Undo.
 
 **The bookcase follows the books.** A cubby holds the copies whose shelf code puts them there now: first the ones the catalog's latest inventory confirmed, in the order they were seen, then any that have been placed there since. A cubby also says how many confirmed copies have since moved away. Observations that were never matched to a copy stay listed as they were.
 
@@ -322,7 +330,7 @@ The change history every device already keeps and shares, in plain words and new
 
 - **Show** narrows the list to shelving, loans, reading, additions and edits, or checks.
 - Copies changed in one step, such as five books lent together, make one line that opens to list them.
-- **Profile** is in four parts, chosen at the top: **You**, **Look**, **Home page** and **This device**.
+- **Profile** is in five parts, chosen at the top: **You**, **Look**, **Home page**, **Bottom bar** and **This device**.
 - **How it looks** on Profile sets a light or dark theme, an accent colour and the text size, and **The home page** chooses its panels and their order. These belong to the reader the device is set to, and follow that reader to every device set to their name; devices with no reader share one set. **Back to the usual look** undoes them.
 - **Profile**, under Settings, gives the device a name, for example "Kitchen tablet" (separately from saying whose device it is). A named device signs the changes made on it, and the name is shown under each of them on every device. The app has no accounts, so this says where a change was made, not who made it. Changes made before a device had a name stay unsigned.
 - Changes that arrived from another device are marked **New** until you have looked at the page. Meanwhile the settings button carries a dot, and Settings says how many there are.
@@ -506,7 +514,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, and the bookcase's layout. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

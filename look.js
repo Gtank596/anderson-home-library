@@ -57,7 +57,9 @@ function saveProfile(changes, reader = bookmarkReader()) {
     profile = { ...old, ...changes, id: 'reader:' + reader, reader };
   for (const key of Object.keys(lookDefaults))
     if (profile[key] === lookDefaults[key]) delete profile[key];
-  for (const key of ['hide', 'order']) if (!profile[key]?.length) delete profile[key];
+  for (const key of ['hide', 'order', 'filterOrder', 'filterHide', 'bar'])
+    if (!profile[key]?.length) delete profile[key];
+  if (profile.view === 'cards') delete profile.view;
   next.profiles = (next.profiles || []).filter((p) => p.reader !== reader);
   if (Object.keys(profile).length > 2) next.profiles.push(profile);
   if (!next.profiles.length) delete next.profiles;
@@ -81,6 +83,7 @@ const profileParts = [
   ['you', 'You'],
   ['look', 'Look'],
   ['home', 'Home page'],
+  ['bar', 'Bottom bar'],
   ['device', 'This device'],
 ];
 let profilePart = 'you';
@@ -168,7 +171,7 @@ function drawLook() {
     )
     .join('');
   // Offered on the two parts it undoes.
-  $('#look-reset').hidden = !profileOf() || !['look', 'home'].includes(profilePart);
+  $('#look-reset').hidden = !profileOf() || !['look', 'home', 'bar'].includes(profilePart);
 }
 $('#look-choices').onclick = (e) => {
   const button = e.target.closest('[data-look]');

@@ -203,6 +203,7 @@ function page(globals = {}, saved = new Map(), realVault = false) {
         querySelectorAll: () => [],
         querySelector: () => null,
         setAttribute() {},
+        toggleAttribute() {},
         getAttribute: () => null,
         showModal() {
           this.open = true;
@@ -931,6 +932,7 @@ var filled=migrateHandoff(begun);`);
     'copy-page.js',
     'adding.js',
     'bookcase.js',
+    'views.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -2346,6 +2348,150 @@ var filled=migrateHandoff(begun);`);
   );
   console.log(
     'PASS: a copy’s page in words, what goes with a book, where a new book belongs, and a bookcase laid out by its owner.',
+  );
+
+  // ---- A bookcase for every shelf area --------------------------------------------------------------
+  now(`var rooms = [
+    { id: 'r1', deleted: false, data: { Title: 'One', 'Shelf Area': 'Main Shelves', 'Shelf Code': 'G10' } },
+    { id: 'r2', deleted: false, data: { Title: 'Two', 'Shelf Area': 'Main Shelves', 'Shelf Code': 'G2' } },
+    { id: 'r3', deleted: false, data: { Title: 'Three', 'Shelf Area': 'Main Shelves', 'Shelf Code': 'G2' }, loan: { borrower: 'Sam', date: '2026-01-01' } },
+    { id: 'r4', deleted: false, data: { Title: 'Four', 'Shelf Area': 'Attic', 'Shelf Code': 'A1' } },
+    { id: 'r5', deleted: false, data: { Title: 'Five', 'Shelf Area': 'Pretty Side', 'Shelf Code': 'P03' } },
+    { id: 'r6', deleted: false, data: { Title: 'Six', 'Shelf Area': 'Nowhere' } },
+    { id: 'r7', collectionId: 'set-puzzles', deleted: false, data: { Title: 'Seven', 'Shelf Area': 'Games', 'Shelf Code': 'X1' } },
+  ]`);
+  // The Pretty Side first, then the fullest; an area needs a shelved book to have a bookcase.
+  assert.equal(now('shelfAreas(rooms).join()'), 'Pretty Side,Main Shelves,Attic');
+  assert.equal(now('shelfAreas([]).join()'), 'Pretty Side');
+  assert.equal(now("areaCodes(rooms, 'Main Shelves').join()"), 'G2,G10');
+  // Another area's bookcase is its own shelf codes until someone arranges it.
+  assert.equal(
+    now("JSON.stringify(usualLayout('Main Shelves', rooms))"),
+    '{"columns":2,"cells":["G2","G10"]}',
+  );
+  assert.equal(
+    now("JSON.stringify(bookcaseLayout(rooms, null, 'Attic'))"),
+    '{"columns":1,"cells":["A1"]}',
+  );
+  assert.equal(
+    now("layoutId('Pretty Side') + ' ' + layoutId('Main Shelves')"),
+    'pretty area:Main Shelves',
+  );
+  assert.equal(
+    now(
+      "JSON.stringify(bookcaseLayout(rooms, { id: 'area:Main Shelves', columns: 3, cells: ['G10', null] }, 'Main Shelves'))",
+    ),
+    '{"columns":3,"cells":["G10",null,"G2"]}',
+  );
+  // Each area's arrangement is saved under its own name, beside the others.
+  now(
+    '(() => { const x = structuredClone(state); x.records.push(...structuredClone(rooms).filter(r => !r.collectionId)); commit(x); })()',
+  );
+  assert.equal(now("saveLayout({ columns: 3, cells: ['G10', null, 'G2'] }, 'Main Shelves')"), true);
+  assert.equal(now("saveLayout({ columns: 5, cells: ['P02', 'P01'] })"), true);
+  assert.equal(
+    now("state.layouts.map(l => l.id + ':' + l.columns).join()"),
+    'area:Main Shelves:3,pretty:5',
+  );
+  assert.equal(
+    now("bookcaseLayout(active(), undefined, 'Main Shelves').columns + bookcaseLayout().columns"),
+    8,
+  );
+  now(
+    "saveLayout(usualLayout('Main Shelves', active()), 'Main Shelves'); saveLayout(usualLayout())",
+  );
+  assert.equal(now('state.layouts'), undefined);
+  // A book dropped on a cubby joins the bookcase it was dropped on.
+  assert.equal(now("moveToCubby('r5', 'G10', 'Main Shelves')"), true);
+  assert.equal(now("homeShelf(state.records.find(r => r.id === 'r5'))"), 'Main Shelves · G10');
+  assert.equal(now("moveToCubby('r5', 'G10', 'Main Shelves')"), false);
+  now('undoLast()');
+
+  // ---- Checking a cubby, and emptying one into another ------------------------------------------------
+  assert.equal(now("cubbyPlace('Main Shelves', 'G2')"), 'Main Shelves · G2');
+  assert.equal(now("cubbyCopies(active(), 'Main Shelves', 'G2').map(r => r.id).join()"), 'r2,r3');
+  // What was seen is here; a copy on loan is on loan; the rest is unconfirmed.
+  assert.equal(now("saveCubbyCheck('Main Shelves', 'G2', ['r2', 'r3', 'r1'])"), true);
+  assert.equal(
+    now(
+      "JSON.stringify((({ location, present, loaned, missing }) => ({ location, present, loaned, missing }))(lastCheck(state.history, 'Main Shelves · G2')))",
+    ),
+    '{"location":"Main Shelves · G2","present":["r2"],"loaned":["r3"],"missing":[]}',
+  );
+  now("saveCubbyCheck('Main Shelves', 'G10', [])");
+  assert.equal(now("lastCheck(state.history, 'Main Shelves · G10').missing.join()"), 'r1');
+  assert.equal(
+    now("saveCubbyCheck('Main Shelves', 'G99', []) || lastCheck(state.history, 'Nowhere')"),
+    null,
+  );
+  // A whole cubby moved, as one change with one undo.
+  assert.equal(now("moveCubby('Main Shelves', 'G2', 'G10')"), 2);
+  assert.equal(
+    now(
+      "cubbyCopies(active(), 'Main Shelves', 'G10').length + ':' + cubbyCopies(active(), 'Main Shelves', 'G2').length",
+    ),
+    '3:0',
+  );
+  assert.equal(
+    now(
+      "moveCubby('Main Shelves', 'G2', 'G10') + moveCubby('Main Shelves', 'G10', 'G10') + moveCubby('Main Shelves', 'G10', '')",
+    ),
+    0,
+  );
+  now('undoLast()');
+  assert.equal(now("cubbyCopies(active(), 'Main Shelves', 'G2').length"), 2);
+
+  // ---- The Collection, the filters and the bottom bar as a reader sets them up -----------------------
+  assert.equal(now("collectionView() + ':' + collectionPageSize()"), 'cards:24');
+  now("saveProfile({ view: 'covers' })");
+  assert.equal(
+    now("collectionView() + ':' + collectionPageSize() + ':' + collectionView('ben')"),
+    'covers:60:cards',
+  );
+  now("saveProfile({ view: 'list' })");
+  assert.equal(now('collectionPageSize()'), 50);
+  // The usual choice is not kept, so a profile with nothing else in it goes.
+  now("saveProfile({ view: 'cards' })");
+  assert.equal(now('state.profiles'), undefined);
+  // Filters in the reader's order, without the ones they left out.
+  assert.equal(now('filterLayout().map(f => f.name).join() === filterFields.join()'), true);
+  now(
+    "saveProfile({ filterOrder: ['Genre', 'Format', 'No such filter'], filterHide: ['Series', 'Shelf Look'] })",
+  );
+  assert.equal(
+    now("filterLayout().map(f => f.name + (f.shown ? '' : '-off')).join()"),
+    'Genre,Format,Series-off,Owned By,Read Status,Shelf Area,Shelf Code,Shelf Look-off',
+  );
+  // The bottom bar: three different pages the library has, or the usual three.
+  assert.equal(now('barFor().join()'), 'catalog,store,loans');
+  now("saveProfile({ bar: ['catalog', 'pretty', 'reading'] })");
+  assert.equal(now('barFor().join()'), 'catalog,pretty,reading');
+  for (const bad of [
+    "['catalog', 'catalog', 'loans']",
+    "['catalog', 'nowhere', 'loans']",
+    "['catalog', 'loans']",
+  ]) {
+    now('saveProfile({ bar: ' + bad + ' })');
+    assert.equal(now('barFor().join()'), 'catalog,store,loans');
+  }
+  assert.equal(
+    now(
+      "Object.keys(barPages).every(page => ['catalog', 'store', 'loans', 'reading', 'pretty', 'bookmarks', 'wishes', 'series', 'review'].includes(page))",
+    ),
+    true,
+  );
+  assert.throws(
+    () =>
+      now(
+        "validateBackup({ ...structuredClone(state), profiles: [{ id: 'reader:ann', reader: 'ann', view: 'mosaic' }] })",
+      ),
+    /profile/,
+  );
+  assert.equal(withCatalog(new Map([[KEY, live.saved.get(KEY)]])).run('storageError'), false);
+  now('saveProfile({ filterOrder: [], filterHide: [], bar: [] })');
+  assert.equal(now('state.profiles'), undefined);
+  console.log(
+    'PASS: a bookcase for every shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses.',
   );
 
   // ---- The page itself ---------------------------------------------------------

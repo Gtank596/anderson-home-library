@@ -13,7 +13,7 @@ const siteTitle = document.title;
 const screens = {
   home: '',
   catalog: 'The collection',
-  pretty: 'Pretty Side',
+  pretty: 'Bookcases',
   store: 'Bookstore mode',
   reading: 'Reading room',
   loans: 'Out on loan',

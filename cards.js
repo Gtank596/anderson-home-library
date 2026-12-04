@@ -389,11 +389,8 @@ function detailMarksInner(r) {
       '<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-' +
       name +
       '"></use></svg>',
-    onMap =
-      !r.collectionId &&
-      !r.loan &&
-      r.data['Shelf Area'] === 'Pretty Side' &&
-      /^P\d\d$/.test(r.data['Shelf Code'] || '');
+    // Every shelf area has a bookcase (bookcase.js), so any shelved book has a place on one.
+    onMap = !r.collectionId && !!r.data['Shelf Area'] && !!r.data['Shelf Code'];
   return (
     '<div class="detail-mark">' +
     bookmarkButton(r, bookmarkedIds().has(r.id), true) +
@@ -405,7 +402,7 @@ function detailMarksInner(r) {
     (onMap
       ? '<button type="button" class="mark-button" data-map>' +
         glyph('shelves') +
-        '<span>Show on the shelf map</span></button>'
+        '<span>Show on its bookcase</span></button>'
       : '') +
     (!r.collectionId && r.data.Series
       ? '<button type="button" class="mark-button" data-series-page="' +
