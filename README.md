@@ -71,18 +71,25 @@ It is the same library either way, with the same saved copies and the same sign-
 
 **The face in the header** shows who the device is set to. Press it to see the readers the library knows, and press one to make the device theirs, or **The whole family** to give it back; **Someone new** adds a reader. It is the same choice as on Profile, one press from any page.
 
-**The search button**, beside the sync status, opens a search of everything you own from any page; so does the `/` key. It lists matches as you type, and Enter opens the Collection with the search applied.
+**The search button**, beside the sync status, opens the search from any page; so does the `/` key. It finds everything the library knows by name, in groups as you type:
+
+- **Copies** from every collection, **series**, the family's **lists**, **saved shelves**, **bookcases** and their cubbies, **wishes**, **readers**, and the app's own **pages**.
+- Each row goes straight to its place: "P08" opens that cubby in its bookcase, a list opens on the Bookmarks page, a reader opens their Reading room, "backup" opens Backups & sharing.
+- Enter opens whatever is named exactly what you typed, or the only kind of thing found; otherwise it opens the Collection with the search applied.
+- A slip of the finger is forgiven in a word of five letters or more: one letter wrong, missing or extra, or two the wrong way round ("Tolkein").
+- Opened with nothing typed, it shows this device's **recent searches** and the copies **lately opened**. Those are kept on this device only, and **Forget them** clears them.
 
 Every page has its own address, so the browser's back button and bookmarks work.
 
 **The home screen is about today**, and about whoever the device belongs to. It shows what applies right now and leaves out what does not. From the top:
 
-- **A search box.** It lists matches from every collection as you type; select one to open it. Enter opens the Collection with the search applied, across all collections when it finds something outside the books.
+- **A search box.** The same search as the button in the header: copies from every collection, series, lists, saved shelves, cubbies, wishes, readers and pages, in groups as you type. When Enter opens the Collection, it is across all collections if the search finds something outside the books.
 - **Since you were last here.** One line saying how many changes arrived from other devices and of what kind. It leads to Latest activity, and goes away once you have looked.
 - **Today's pick.** One book that is on its shelf, with its cover photo or a coloured tile. **Another** moves on to a different one. **I'm reading this** marks it as being read.
 - **Due back.** Loans that are overdue or due within three days, each with a **Returned** button.
 - **Reading now.** What each reader is in the middle of, each with a **Finished** button.
 - **Nearly complete.** Series with at least two volumes on the shelves and one to three missing, the closest to complete first. **Wish for vol. N** puts the first missing volume on the wish list.
+- **This week in the library.** What changed in the last seven days, on any device: how many moves, reading updates, loans and additions, and the latest three lines of the story told in [Latest activity](#latest-activity).
 - **Your shelves.** The shelves you saved, with their running totals (see [The collection](#the-collection)). The built-in shelves are left to the Collection page, since other panels here already cover them.
 - **New on the shelves.** A strip of everything added in the last thirty days, to swipe sideways, in a fresh order on each visit. When nothing is new it becomes **Back on the shelf**: copies returned or moved in the last two weeks.
 
@@ -109,7 +116,7 @@ Everyone else's reading moves to **The family is reading**. The reader is the sa
 | Out on loan            | `#/loans`    | Lend copies and see who has what                                  |
 | Explore                | `#/explore`  | The way to the pages below, each with a line about now            |
 | Wish list              | `#/wishes`   | What the family is looking for, and gift lists                    |
-| Bookmarks              | `#/bookmarks` | Your bookmarks and the family's named lists                      |
+| Bookmarks              | `#/bookmarks` | Your bookmarks, and the family's lists in order with notes       |
 | Series                 | `#/series`   | Every series in reading order, with what is missing               |
 | Year in review         | `#/review`   | A reader's or the family's year; and the library of all time      |
 | Settings               | `#/settings` | The way to the four pages below                                   |
@@ -191,7 +198,11 @@ Picks are kept while you change the search, the filters or the page, so copies c
 **Named lists.** A list holds whatever you put on it, from any collection: "Summer reads", "To donate". Unlike a saved shelf it does not fill itself.
 
 - **Making one.** **New list** on the Bookmarks page, or the **Lists** button on any copy's page, which also makes a list as it adds to it.
-- **Adding and removing.** **Lists** on a copy's page shows every list; press one to put the copy on it, and again to take it off. With **Select**, the same button does it for many copies. On the Bookmarks page a list's cards each have **Remove from list**.
+- **Adding and removing.** **Lists** on a copy's page shows every list; press one to put the copy on it, and again to take it off. With **Select**, the same button does it for many copies. On the Bookmarks page each row of a list has **Take off**, which can be undone.
+- **In order.** A list is shown as numbered rows. Drag a row by its handle to move it, or put the focus on the handle and use the up and down arrow keys. Until someone does, the latest addition is first; afterwards, what is added goes to the end.
+- **A note on any row.** **Add a note** keeps a few words with a copy on that list: "For Grandma", "before the film comes out".
+- **How far along.** The top of a list says how much of it is done ("4 of 9 done by Ann") for the reader the device is set to, or by anyone when it is the family's, and marks which one is **Next**. Done is Finished for a book, and the same thing in every other collection.
+- **To hand over.** **Save as a picture** makes a picture of the list to send, with its first seven copies, their covers and notes. **Print** puts the whole list on paper, with a box to tick beside each.
 - **Whose they are.** Lists belong to the whole family and are shared between devices. Bookmarks stay each reader's own.
 - Removing a list does not touch its books, and can be undone from the message that follows.
 
@@ -337,7 +348,8 @@ Under the cards is everything finished that year. **Save as a picture** download
 The change history every device already keeps and shares, in plain words and newest first: "Lent Tidewater to Sam, due 2026-12-14", "Moved Dune from G04 to P12", "Ann marked Jane Eyre as finished". Select a line to open that copy.
 
 - **Show** narrows the list to shelving, loans, reading, additions and edits, or checks.
-- Copies changed in one step, such as five books lent together, make one line that opens to list them.
+- **Told as a story.** Changes of one kind made in one sitting are one line that opens to list the copies: "Moved 14 copies to Pretty Side · P08", "Ann marked 3 copies as finished". A sitting is one device, one day, with no more than half an hour between one change and the next. A move to another place, a change on another device, or one copy changed twice, keeps a line of its own.
+- **Whose changes.** The faces at the top narrow the page to one reader: their reading, their ratings and notes, what was picked for them and what was lent to them.
 - **Your face**, on Profile under You, is a mark and a colour of your choosing: your initial until you pick one of the pictures. It stands beside your name on Tonight, on a copy's page, in the Reading room, in Latest activity and in the Year in review, on every device.
 - **Profile** is in five parts, chosen at the top: **You**, **Look**, **Home page**, **Bottom bar** and **This device**.
 - **How it looks** on Profile sets a light or dark theme, an accent colour and the text size, and **The home page** chooses its panels and their order. These belong to the reader the device is set to, and follow that reader to every device set to their name; devices with no reader share one set. **Back to the usual look** undoes them.
@@ -527,7 +539,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, and the code for another device. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search (two letters swapped included), backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, the code for another device, the search that finds everything, recent searches, lists in order with their notes and progress, and the activity told as a story. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

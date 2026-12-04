@@ -938,6 +938,7 @@ var filled=migrateHandoff(begun);`);
     'pictures.js',
     'qr-label-code.js',
     'join.js',
+    'finder.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -1769,7 +1770,7 @@ var filled=migrateHandoff(begun);`);
   now("saveProfile({ hide: ['pick'], order: ['series', 'pick', 'no-such-panel'] })");
   assert.equal(
     now("homeLayout().map(p => p.name + (p.shown ? '' : '-off')).join()"),
-    'series,pick-off,review,next,tonight,goal,due,reading,list,picked,shelves,strip',
+    'series,pick-off,review,next,tonight,goal,due,reading,list,picked,shelves,week,strip',
   );
   assert.throws(
     () =>
@@ -2592,6 +2593,205 @@ var filled=migrateHandoff(begun);`);
   );
   console.log(
     'PASS: a face for each reader, the order of a photo run, what is asked when finding a cover, and the code for another device.',
+  );
+
+  // ---- Search that finds everything ----------------------------------------------------------------
+  // The pages are named in navigation.js, which needs a real address bar; these stand in for it.
+  now(
+    "var screens = { home: '', catalog: 'The collection', join: 'Add a device', backup: 'Backups & sharing' }, settingsPages = ['join', 'backup']",
+  );
+  now(
+    "var found = (text) => findEverything(text).map(g => g.title + ': ' + g.rows.map(r => r.title).join(' / ') + (g.more ? ' +' + g.more : '')).join(' | ')",
+  );
+  // A series by its name comes before the copies that merely carry it, and the wish is found too.
+  assert.equal(
+    now("found('starfall')"),
+    'Series: Starfall | Copies: Starfall Omnibus 2 (Vols. 4-6) / Starfall, Vol. 1 / Starfall, Vol. 7 | Wish list: Starfall, Vol. 2',
+  );
+  assert.equal(now("findEverything('starfall')[0].rows[0].go"), 'series');
+  // A cubby by its code, with the bookcase it is in and what it holds.
+  assert.equal(
+    now("JSON.stringify(findEverything('p03')[0].rows[0])"),
+    '{"go":"cubby","value":"P03","area":"Pretty Side","title":"P03","detail":"Cubby in Pretty Side · 2 books","exact":true}',
+  );
+  assert.equal(now("found('p03')"), 'Bookcases: P03 | Copies: Five / Tidewater');
+  assert.equal(now("found('attic')"), 'Bookcases: Attic | Copies: Four');
+  // Lists, saved shelves, wishes, readers and the app's own pages.
+  assert.equal(now("found('beach')"), 'Lists: Beach reads');
+  // (The copies found here are the paperbacks themselves.)
+  assert.match(now("found('paperbacks')"), /^Copies: .* | Saved shelves: Paperbacks out$/);
+  assert.equal(now("found('wanted')"), 'Wish list: Wanted Thing');
+  assert.match(now("found('ann')"), /^Readers: Ann/);
+  assert.equal(now("found('backup')"), 'Pages: Backups & sharing');
+  assert.equal(now("found('qr code')"), 'Pages: Add a device');
+  assert.equal(now("found('x') + found('zzzqqq')"), '');
+  // A slip of the finger still finds it: a letter out, or two the wrong way round.
+  assert.equal(now("near('tolkein', 'tolkien') && near('tolkien', 'tolkein')"), true);
+  assert.equal(now("near('abcdef', 'bacdfe') || near('abcd', 'dcba')"), false);
+  assert.equal(now("found('tidewatre')"), 'Copies: Tidewater');
+  assert.equal(now("found('beahc reads')"), 'Lists: Beach reads');
+  assert.equal(now("homeMatches(lendable(), 'winter vilage').map(r => r.id).join()"), 'item-1');
+  // What this device searched for and opened last: the latest first, each once, six at most.
+  now("noteSearch('  Starfall '); noteSearch('p03'); noteSearch('x'); noteSearch('STARFALL')");
+  assert.equal(now('JSON.stringify(recentSearches())'), '["STARFALL","p03"]');
+  now("for (const n of [1, 2, 3, 4, 5, 6, 7]) noteSearch('search ' + n)");
+  assert.equal(now('recentSearches().length + recentSearches()[0]'), '6search 7');
+  now("noteOpened('r1'); noteOpened('r2'); noteOpened('r1'); noteOpened('gone-copy')");
+  assert.equal(now('JSON.stringify(recentCopies())'), '["gone-copy","r1","r2"]');
+  assert.match(
+    now('recentsMarkup()'),
+    /Recent searches.*data-again="search 7".*Lately opened.*data-value="r1".*data-value="r2".*data-forget/s,
+  );
+  assert.equal(now("recentsMarkup().includes('gone-copy')"), false);
+  now('forgetRecents()');
+  assert.equal(now('recentsMarkup()'), '');
+
+  // ---- Lists in order, with notes and progress -------------------------------------------------------
+  now(
+    "var trip = saveList(null, 'Road trip'); setListed(trip, ['r1', 'r2', 'r3', 'source-row-7'], true)",
+  );
+  const tripOrder = () => now('listCopies(trip, lendable()).map(r => r.id).join()');
+  // Until someone puts it in order, the latest addition first.
+  assert.equal(tripOrder(), 'source-row-7,r3,r2,r1');
+  assert.equal(
+    now("saveListOrder(trip, ['r1', 'r2', 'r3', 'source-row-7', 'not-on-it', 'r1'])"),
+    true,
+  );
+  assert.equal(now('state.lists.find(l => l.id === trip).order.join()'), 'r1,r2,r3,source-row-7');
+  assert.equal(now("saveListOrder(trip, ['r1', 'r2', 'r3', 'source-row-7'])"), false);
+  assert.equal(now("moveInList(trip, 'r1', -1) || moveInList(trip, 'source-row-7', 1)"), false);
+  assert.equal(now("moveInList(trip, 'r3', 1)"), true);
+  assert.equal(tripOrder(), 'r1,r2,source-row-7,r3');
+  // What is added afterwards follows what was put in order, the latest first.
+  now("setListed(trip, ['r4'], true); setListed(trip, ['r5'], true)");
+  assert.equal(tripOrder(), 'r1,r2,source-row-7,r3,r5,r4');
+  // A few words about why a copy is there.
+  assert.equal(now("setListNote(trip, 'r2', '  For Grandma ')"), true);
+  assert.equal(
+    now("setListNote(trip, 'r2', 'For Grandma') || setListNote(trip, 'no-such-copy', 'x')"),
+    false,
+  );
+  assert.equal(
+    now("JSON.stringify(state.listItems.find(i => i.id === trip + '|r2'))"),
+    JSON.stringify({ id: now('trip') + '|r2', list: now('trip'), copy: 'r2', note: 'For Grandma' }),
+  );
+  // How far through it a reader is, or the family, and what comes next.
+  assert.equal(
+    now(
+      "(p => [p.total, p.done, p.next.id, [...p.finished]].join())(listProgress(trip, lendable(), 'Ann'))",
+    ),
+    '6,1,r1,source-row-7',
+  );
+  assert.equal(
+    now("progressWords(listProgress(trip, lendable(), 'Ann'), 'Ann')"),
+    '1 of 6 done by Ann',
+  );
+  assert.equal(
+    now('progressWords(listProgress(trip, lendable()))'),
+    '1 of 6 done by someone in the family',
+  );
+  assert.equal(
+    now("progressWords(listProgress(trip, lendable(), 'Ben'), 'Ben')"),
+    'None of the 6 done by Ben',
+  );
+  assert.equal(
+    now(
+      "[progressWords({ total: 0, done: 0 }), progressWords({ total: 2, done: 2 }, 'Ann'), progressWords({ total: 1, done: 1 }), progressWords({ total: 3, done: 0 })].join('; ')",
+    ),
+    'Nothing on it yet; All 2 done by Ann; Done by someone in the family; None of the 3 done yet',
+  );
+  // The page shows a list as rows in its order, each with its note, and marks what is done.
+  now('listView = trip; drawBookmarks()');
+  assert.match(
+    now("$('#list-rows').innerHTML"),
+    /data-copy="r1".*data-copy="r2".*For Grandma.*data-copy="source-row-7".*data-copy="r3".*data-copy="r5".*data-copy="r4"/s,
+  );
+  assert.match(
+    now("$('#list-rows').innerHTML"),
+    /<li class="list-row is-done" data-copy="source-row-7"/,
+  );
+  assert.match(
+    now("$('#list-head').innerHTML"),
+    /1 of 6 done by Ann.*Next: One.*max="6" value="1"/s,
+  );
+  now("listView = ''");
+  // It is kept with the library, and opens again.
+  assert.equal(withCatalog(new Map([[KEY, live.saved.get(KEY)]])).run('storageError'), false);
+  for (const bad of [
+    "lists: [{ id: trip, name: 'Road trip', order: ['r1', 'r1'] }]",
+    "lists: [{ id: trip, name: 'Road trip', order: 'r1' }]",
+    "listItems: [{ id: trip + '|r1', list: trip, copy: 'r1', note: '' }]",
+    "listItems: [{ id: trip + '|r1', list: trip, copy: 'r1', note: 'x'.repeat(201) }]",
+  ])
+    assert.throws(() => now('validateBackup({ ...structuredClone(state), ' + bad + ' })'), /list/);
+  // Taking a copy off takes it out of the order; a new name keeps the order.
+  assert.equal(now("setListed(trip, ['r2'], false)"), 1);
+  assert.equal(now("saveList(trip, 'Long drive')"), now('trip'));
+  assert.equal(now('state.lists.find(l => l.id === trip).order.join()'), 'r1,source-row-7,r3');
+  assert.equal(now("setListNote(trip, 'r1', 'A') && setListNote(trip, 'r1', '')"), true);
+  assert.equal(now("'note' in state.listItems.find(i => i.id === trip + '|r1')"), false);
+  now('removeList(trip)');
+
+  // ---- The activity told as a story ------------------------------------------------------------------
+  now(`var storyHistory = [
+    { id: 'r1', action: 'move shelf', at: '2031-03-01T10:00:00.000Z', before: 'Main Shelves · G10', after: 'Pretty Side · P08', by: 'Tablet' },
+    { id: 'r2', action: 'move shelf', at: '2031-03-01T10:02:00.000Z', before: 'Main Shelves · G2', after: 'Pretty Side · P08', by: 'Tablet' },
+    { id: 'r3', action: 'move shelf', at: '2031-03-01T10:04:00.000Z', before: 'Main Shelves · G2', after: 'Pretty Side · P08', by: 'Tablet' },
+    { id: 'r4', action: 'move shelf', at: '2031-03-01T10:05:00.000Z', before: 'Attic · A1', after: 'Pretty Side · P09', by: 'Tablet' },
+    { id: 'r5', action: 'move shelf', at: '2031-03-01T10:06:00.000Z', before: 'Pretty Side · P03', after: 'Pretty Side · P08', by: 'Phone' },
+    { id: 'r1', action: 'move shelf', at: '2031-03-01T12:30:00.000Z', before: 'Pretty Side · P08', after: 'Pretty Side · P08', by: 'Tablet' },
+    { id: 'r1', action: 'reader note', at: '2031-03-01T13:00:00.000Z', before: [], after: [{ name: 'Ann', status: 'Finished', note: '' }] },
+    { id: 'r2', action: 'reader note', at: '2031-03-01T13:01:00.000Z', before: [], after: [{ name: 'Ann', status: 'Finished', note: '' }] },
+    { id: 'r3', action: 'reader note', at: '2031-03-01T13:02:00.000Z', before: [{ name: 'Ben', status: 'Reading', note: '' }], after: [{ name: 'Ben', status: 'Reading', note: '', rating: 4 }] },
+    { id: 'r6', action: 'edit', at: '2031-03-01T14:00:00.000Z', before: { Title: 'Six' }, after: { Title: 'Six!' } },
+    { id: 'r6', action: 'edit', at: '2031-03-01T14:01:00.000Z', before: { Title: 'Six!' }, after: { Title: 'Six' } },
+    { id: 'r4', action: 'lend', at: '2031-03-01T15:00:00.000Z', after: { borrower: 'Ben', due: '' } },
+  ]`);
+  now('var storyRows = activityFeed(storyHistory, state.records)');
+  assert.equal(now('storyRows.length'), 12);
+  // Moves to one place in one sitting on one device are one line. Another place, another
+  // device, or a long while later, is a line of its own; so is one copy changed twice.
+  assert.equal(
+    now('JSON.stringify(activityStory(storyRows).map(r => r.text))'),
+    JSON.stringify([
+      'Lent Four to Ben',
+      'Edited Six: Title',
+      'Ben rated Three 4 stars',
+      'Ann marked 2 copies as finished',
+      'Moved One from Pretty Side · P08 to Pretty Side · P08',
+      'Moved Five from Pretty Side · P03 to Pretty Side · P08',
+      'Moved Four from Attic · A1 to Pretty Side · P09',
+      'Moved 3 copies to Pretty Side · P08',
+    ]),
+  );
+  assert.equal(
+    now('(r => [r.ids.join(), r.keys.length, r.by].join(" "))(activityStory(storyRows).at(-1))'),
+    'r3,r2,r1 3 Tablet',
+  );
+  // Told with a shorter sitting, fewer of them belong together.
+  assert.equal(now('activityStory(storyRows, 60000).length'), 10);
+  // The story does not change the rows it is told from.
+  assert.equal(now('storyRows.every(r => r.keys.length === 1 && r.all.length === 1)'), true);
+  // Whose changes they are: a reader's reading, and what was lent to them.
+  assert.equal(
+    now(
+      "['ann', 'ben'].map(k => storyRows.filter(r => r.who.includes(k)).map(r => r.action).join('+')).join()",
+    ),
+    'reader note+reader note,lend+reader note',
+  );
+  // The last seven days, for the home page.
+  assert.equal(
+    now(
+      "(w => [w.rows.length, [...w.counts].join(';'), w.lines.length].join(' | '))(weekSummary(storyHistory, state.records, Date.parse('2031-03-02T00:00:00Z')))",
+    ),
+    '12 | loans,1;catalog,2;reading,3;shelving,6 | 3',
+  );
+  assert.equal(
+    now("weekSummary(storyHistory, state.records, Date.parse('2031-03-20T00:00:00Z')).rows.length"),
+    0,
+  );
+  console.log(
+    'PASS: search that finds everything and forgives a slip, recent searches, lists in order with notes and progress, and the activity told as a story.',
   );
 
   // ---- The page itself ---------------------------------------------------------

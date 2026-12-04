@@ -6,6 +6,11 @@
 // happened to which copy and when. A device that has been given a name also signs the
 // entries it adds (see signHistory in app.js), so the family can tell where a change
 // was made.
+//
+// The page tells it as a story: changes of one kind made in one sitting, on one device,
+// are one line ("Moved 14 copies to Pretty Side · P08") that opens to show the copies.
+// The faces at the top narrow the page to the changes about one reader. The home page
+// has the last seven days in a few lines.
 
 // Which group each kind of entry is filed under on the page.
 const activityGroups = {
@@ -167,6 +172,90 @@ function describeChange(h, title = 'a copy', collectionId = '') {
   }
   return typeof h.action === 'string' ? say(h.action + ': ' + t, 'catalog') : null;
 }
+/**
+ * What a change has in common with others like it made in the same sitting:
+ * { run, many }, where changes with the same `run` belong together and `many(n)` is the
+ * line for n copies. Null for a change that is always worth a line of its own.
+ */
+function runOf(h) {
+  const copies = (n) => n + ' copies';
+  const run = (name, many) => ({ run: name, many });
+  switch (h.action) {
+    case 'add':
+      return run('add', (n) => 'Added ' + copies(n));
+    case 'batch barcode add':
+      return run('barcode', (n) => 'Added ' + copies(n) + ' by barcode');
+    case 'CSV import':
+      return run('csv', (n) => 'Imported ' + copies(n) + ' from a spreadsheet');
+    case 'import':
+      return run('restore', (n) => 'Restored ' + copies(n) + ' from a backup');
+    case 'archive':
+      return run('archive', (n) => 'Archived ' + copies(n));
+    case 'save scanned ISBN':
+      return run('isbn', (n) => 'Saved the ISBNs of ' + copies(n));
+    case 'edit': {
+      const place = placeOf(h.after);
+      return changedFields(h.before, h.after).some((f) => locationFields.includes(f))
+        ? run('move|' + place, (n) => 'Moved ' + copies(n) + ' to ' + place)
+        : run('edit', (n) => 'Edited ' + copies(n));
+    }
+    case 'move shelf':
+      return run('move|' + h.after, (n) => 'Moved ' + copies(n) + ' to ' + h.after);
+    case 'lend': {
+      const who = h.after?.borrower || 'someone';
+      return run('lend|' + who, (n) => 'Lent ' + copies(n) + ' to ' + who);
+    }
+    case 'return': {
+      const who = h.before?.borrower || '';
+      return run('return|' + who, (n) => copies(n) + ' came back' + (who ? ' from ' + who : ''));
+    }
+    case 'reader note': {
+      const was = new Map((h.before || []).map((n) => [readerKey(n.name), n]));
+      for (const entry of h.after || []) {
+        const key = readerKey(entry.name),
+          old = was.get(key);
+        if (entry.status && entry.status !== old?.status)
+          return run(
+            'status|' + key + '|' + entry.status,
+            (n) => entry.name + ' marked ' + copies(n) + ' as ' + entry.status.toLowerCase(),
+          );
+        if (entry.rating && entry.rating !== old?.rating)
+          return run('rated|' + key, (n) => entry.name + ' rated ' + copies(n));
+        if (entry.note && entry.note !== old?.note)
+          return run('noted|' + key, (n) => entry.name + ' left notes on ' + copies(n));
+      }
+      return null;
+    }
+  }
+  return null;
+}
+/** The readers a change is about, as their keys: whose reading it records, who it was lent to. */
+function entryReaders(h) {
+  const keys = (names) => [...new Set(names.map((n) => readerKey(n || '')).filter(Boolean))];
+  switch (h.action) {
+    case 'reader note': {
+      const by = (entries) =>
+        new Map((Array.isArray(entries) ? entries : []).map((n) => [readerKey(n.name), n]));
+      const was = by(h.before),
+        now = by(h.after);
+      return [...new Set([...was.keys(), ...now.keys()])].filter(
+        (key) =>
+          key && JSON.stringify(was.get(key) ?? null) !== JSON.stringify(now.get(key) ?? null),
+      );
+    }
+    case 'reader pick':
+      return keys([h.sender, h.reader]);
+    case 'create reader':
+      return keys([h.reader]);
+    case 'family activity':
+      return keys(String(h.people || '').split(/,|&|\band\b/i));
+    case 'lend':
+      return keys([h.after?.borrower]);
+    case 'return':
+      return keys([h.before?.borrower]);
+  }
+  return [];
+}
 // Several copies changed in one step are shown as one line. How that line reads:
 const manyWords = {
   lend: (n, h) => 'Lent ' + n + ' copies to ' + (h.after?.borrower || 'someone'),
@@ -182,7 +271,9 @@ const manyWords = {
 /**
  * The history as the page shows it, newest first: a list of
  * { at, by, text, group, ids, key } where `ids` are the copies concerned. Entries made in
- * one step (the same moment, kind and device) are gathered into one.
+ * one step (the same moment, kind and device) are gathered into one. Each row also has
+ * what activityStory() goes by: `run` and `many` (see runOf), `all` (every copy's id,
+ * whether or not the copy is still there), `who` (the readers it is about) and `keys`.
  */
 function activityFeed(history, records) {
   const copies = new Map(records.map((r) => [r.id, r]));
@@ -205,6 +296,9 @@ function activityFeed(history, records) {
       (h.action !== 'move shelf' || last.first.after === h.after)
     ) {
       last.ids.push(h.id);
+      last.all.push(h.id);
+      last.keys.push(activityKey(h));
+      last.who = [...new Set([...last.who, ...entryReaders(h)])];
       last.text = manyWords[h.action](last.ids.length, last.first);
       continue;
     }
@@ -218,9 +312,78 @@ function activityFeed(history, records) {
       group: said.group,
       ids: copy ? [h.id] : [],
       key: activityKey(h),
+      ...runOf(h),
+      all: [h.id],
+      who: entryReaders(h),
+      keys: [activityKey(h)],
     });
   }
   return rows.sort((a, b) => b.time - a.time);
+}
+/**
+ * The feed told as a story. Rows that follow one another, of the same run, from the same
+ * device, on the same day and no more than `gap` apart, become one row about all their
+ * copies. The same copy changed again and again is still one copy, and keeps its own line.
+ */
+function activityStory(rows, gap = 30 * 60000) {
+  const story = [];
+  for (const row of rows) {
+    const last = story.at(-1);
+    if (
+      last &&
+      row.run &&
+      last.run === row.run &&
+      last.by === row.by &&
+      localDay(new Date(last.time)) === localDay(new Date(row.time)) &&
+      last.oldest - row.time <= gap
+    ) {
+      last.ids = [...new Set([...last.ids, ...row.ids])];
+      last.all = [...new Set([...last.all, ...row.all])];
+      last.who = [...new Set([...last.who, ...row.who])];
+      last.keys.push(...row.keys);
+      last.oldest = row.time;
+      if (last.all.length > 1) last.text = last.many(last.all.length);
+      continue;
+    }
+    story.push({
+      ...row,
+      ids: [...row.ids],
+      all: [...row.all],
+      keys: [...row.keys],
+      oldest: row.time,
+    });
+  }
+  return story;
+}
+/** The last seven days: { rows, counts, lines }, the counts by group and the story's latest lines. */
+function weekSummary(history, records, now = Date.now()) {
+  const rows = activityFeed(history, records).filter(
+      (row) => row.time > now - 7 * 86400000 && row.time <= now + 60000,
+    ),
+    counts = new Map();
+  for (const row of rows)
+    counts.set(row.group, (counts.get(row.group) || 0) + Math.max(1, row.all.length));
+  return { rows, counts, lines: activityStory(rows).slice(0, 3) };
+}
+/** The home page's "This week in the library", or '' when nothing has changed in a week. */
+function weekBlock() {
+  const { rows, counts, lines } = weekSummary(state.history, state.records);
+  if (!rows.length) return '';
+  const copies = new Map(state.records.map((r) => [r.id, r]));
+  return (
+    '<p class="week-counts">' +
+    esc(
+      Object.keys(arrivalWords)
+        .filter((group) => counts.has(group))
+        .map(
+          (group) => counts.get(group) + ' ' + arrivalWords[group][counts.get(group) === 1 ? 0 : 1],
+        )
+        .join(' · '),
+    ) +
+    '</p><ul class="activity-day">' +
+    lines.map((row) => activityLine(row, false, copies, true)).join('') +
+    '</ul>'
+  );
 }
 /** A short name for one entry, to remember which ones arrived from another device. */
 const activityKey = (h) => h.at + '|' + h.action + '|' + (h.id || '');
@@ -259,7 +422,9 @@ function flashChanged() {
 }
 
 // ---- The page ------------------------------------------------------------------------
-let activityLimit = 60;
+let activityLimit = 60,
+  // The reader the page is narrowed to, as their key; '' for everyone.
+  activityWho = '';
 function dayHeading(time, today) {
   const date = new Date(time),
     day = localDay(date);
@@ -329,27 +494,53 @@ function drawActivity() {
     arrived = arrivedKeys(),
     today = localDay();
   const all = activityFeed(state.history, state.records);
-  const rows = all.filter((row) => !kind || row.group === kind);
+  // The readers the history says something about, each with their face.
+  const names = (typeof readerNames === 'function' ? readerNames() : []).filter((name) =>
+    all.some((row) => row.who.includes(readerKey(name))),
+  );
+  if (activityWho && !names.some((name) => readerKey(name) === activityWho)) activityWho = '';
+  const whose = names.find((name) => readerKey(name) === activityWho) || '';
+  const chip = (key, label) =>
+    '<button type="button" class="chip shelf-chip" data-who="' +
+    esc(key) +
+    '" aria-pressed="' +
+    (key === activityWho) +
+    '">' +
+    label +
+    '</button>';
+  $('#activity-who').hidden = !names.length;
+  $('#activity-who').innerHTML =
+    chip('', 'Everyone') +
+    names.map((name) => chip(readerKey(name), faceHtml(name) + ' ' + esc(name))).join('');
+  const rows = all.filter(
+    (row) => (!kind || row.group === kind) && (!activityWho || row.who.includes(activityWho)),
+  );
+  const lines = activityStory(rows);
   const fresh = all.filter((row) => arrived.has(row.key)).length;
   $('#activity-summary').textContent = !all.length
     ? 'Nothing has been changed yet. Edits, moves, loans and reading notes will be listed here.'
     : rows.length +
       (rows.length === 1 ? ' change' : ' changes') +
       (kind ? ' of this kind' : ' recorded') +
+      (whose ? ' about ' + whose : '') +
       (fresh ? ' · ' + fresh + ' new from other devices' : '') +
       '.';
   let html = '',
     heading = '';
-  for (const row of rows.slice(0, activityLimit)) {
+  for (const row of lines.slice(0, activityLimit)) {
     const day = dayHeading(row.time, today);
     if (day !== heading) {
       html += (heading ? '</ul>' : '') + '<h2>' + esc(day) + '</h2><ul class="activity-day">';
       heading = day;
     }
-    html += activityLine(row, arrived.has(row.key), copies);
+    html += activityLine(
+      row,
+      row.keys.some((key) => arrived.has(key)),
+      copies,
+    );
   }
   $('#activity-list').innerHTML = html + (heading ? '</ul>' : '');
-  $('#activity-more').hidden = rows.length <= activityLimit;
+  $('#activity-more').hidden = lines.length <= activityLimit;
 }
 /**
  * What the Settings page says under Profile and Latest activity, and the dot on the
@@ -369,6 +560,13 @@ function drawSettingsHints() {
       .join(' \u00b7 ') || 'Say who you are and name this device';
 }
 $('#activity-kind').onchange = () => {
+  activityLimit = 60;
+  drawActivity();
+};
+$('#activity-who').onclick = (e) => {
+  const button = e.target.closest('[data-who]');
+  if (!button) return;
+  activityWho = button.dataset.who;
   activityLimit = 60;
   drawActivity();
 };

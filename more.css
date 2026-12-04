@@ -1598,3 +1598,316 @@ body:not(.signing-in) #sync-panel {
     padding-left: 3.2rem;
   }
 }
+
+/* ---- Search: what was found, in groups; and where this device left off ---------------- */
+.find-heading {
+  padding: 0.55rem 0.7rem 0.15rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.find-heading:not(:first-child) {
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--line);
+}
+.home-results .face {
+  float: left;
+  margin: 0.15rem 0.6rem 0 0;
+}
+.find-note {
+  padding: 0.5rem 0.7rem 0.3rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.home-results .find-note button {
+  display: inline;
+  width: auto;
+  padding: 0.1rem 0.3rem;
+  color: var(--accent);
+  text-decoration: underline;
+}
+.search-dialog .home-results {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+/* ---- A list: its progress, and its copies in order -------------------------------------- */
+.list-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin: 0.25rem 0 1rem;
+}
+.list-progress {
+  margin: 0;
+}
+.list-progress span {
+  margin-left: 0.5rem;
+  color: var(--muted);
+}
+.list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+.list-meter {
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--raised);
+  overflow: hidden;
+  appearance: none;
+}
+.list-meter::-webkit-progress-bar {
+  background: var(--raised);
+}
+.list-meter::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--accent);
+}
+.list-meter::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--accent);
+}
+.list-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.list-row {
+  display: grid;
+  grid-template-columns: 2.5rem 1.6rem 3rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.5rem 0.6rem 0;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.list-row.is-next {
+  background: var(--hover-soft);
+}
+.list-row.is-dragging {
+  position: relative;
+  z-index: 1;
+  border-radius: 10px;
+  border-top-color: transparent;
+  background: var(--raised);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.35);
+}
+.list-grip {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: grab;
+  /* The finger moves the row, not the page. */
+  touch-action: none;
+}
+.list-grip .ui-icon {
+  fill: currentColor;
+}
+.is-dragging .list-grip {
+  cursor: grabbing;
+}
+.list-place {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.list-cover .tile {
+  border-radius: 4px;
+}
+/* The title is beside the picture; on a tile this small it would not be read. */
+.list-cover .tile-title,
+.print-sheet .tile-title {
+  display: none;
+}
+.list-text {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+.list-text .copy-link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: Georgia, serif;
+  font-size: 1.05rem;
+}
+.is-done .list-text .copy-link {
+  color: var(--muted);
+}
+.list-text small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+.list-note {
+  margin-top: 0.25rem;
+  padding: 0.1rem 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: Georgia, serif;
+  font-style: italic;
+  text-align: left;
+  white-space: normal;
+}
+.list-note.is-empty {
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-style: normal;
+  text-decoration: underline;
+}
+.list-marks .tag:not(.new-tag) {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.list-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+#list-note-form {
+  display: grid;
+  gap: 0.75rem;
+}
+@media (max-width: 560px) {
+  .list-head {
+    grid-template-columns: 1fr;
+  }
+  .list-actions {
+    grid-row: auto;
+    grid-column: auto;
+  }
+  .list-row {
+    grid-template-columns: 2.25rem 1.2rem 2.5rem 1fr;
+    gap: 0.5rem;
+  }
+  .list-marks {
+    grid-column: 4;
+    justify-content: flex-start;
+  }
+}
+
+/* ---- A list on paper ------------------------------------------------------------------ */
+.print-sheet {
+  display: none;
+}
+@media print {
+  body.printing-sheet > *:not(.print-sheet) {
+    display: none !important;
+  }
+  body.printing-sheet,
+  html:has(body.printing-sheet) {
+    overflow: visible !important;
+    height: auto !important;
+    background: #fff !important;
+  }
+  body.printing-sheet .print-sheet {
+    display: block;
+    color: #000;
+    font-family: Georgia, serif;
+  }
+  .print-sheet h1 {
+    margin: 0 0 0.2rem;
+    font-size: 22pt;
+    font-weight: 400;
+  }
+  .print-sheet p {
+    margin: 0 0 1rem;
+    font-family: system-ui, sans-serif;
+    font-size: 10pt;
+  }
+  .print-sheet ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: place;
+  }
+  .print-sheet li {
+    display: grid;
+    grid-template-columns: 1.6rem 2.4rem 1fr 1.1rem;
+    align-items: center;
+    gap: 0.7rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid #bbb;
+    break-inside: avoid;
+    counter-increment: place;
+  }
+  .print-sheet li::before {
+    content: counter(place) '.';
+    font-family: system-ui, sans-serif;
+    font-size: 10pt;
+    text-align: right;
+  }
+  .print-sheet .tile {
+    border-radius: 2px;
+    font-size: 0.32rem;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .print-sheet li div {
+    display: grid;
+  }
+  .print-sheet strong {
+    font-size: 12pt;
+    font-weight: 400;
+  }
+  .print-sheet li span,
+  .print-sheet em {
+    font-family: system-ui, sans-serif;
+    font-size: 9pt;
+  }
+  .print-sheet em {
+    font-family: Georgia, serif;
+  }
+  .print-sheet .print-tick {
+    width: 1rem;
+    height: 1rem;
+    border: 1px solid #000;
+  }
+}
+
+/* ---- Latest activity: whose changes, and the week on the home page -------------------- */
+#activity-who {
+  margin: 0.75rem 0 0.25rem;
+}
+#activity-who .face {
+  width: 1.4rem;
+  height: 1.4rem;
+  font-size: 0.72rem;
+}
+/* A line about a reader: their face, then the words beside it however long they run. */
+.activity-row .face {
+  float: left;
+  margin: 0.1rem 0.45rem 0 0;
+}
+.activity-row .copy-link {
+  margin: 0;
+}
+/* A long line stays beside the face instead of dropping under it. */
+.activity-row .face + .copy-link {
+  display: block;
+  overflow: hidden;
+}
+.week-counts {
+  margin: 0 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}

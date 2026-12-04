@@ -60,6 +60,7 @@ const homePanelNames = {
   picked: 'Picked for you',
   series: 'Nearly complete',
   shelves: 'Your shelves',
+  week: 'This week in the library',
   strip: 'New on the shelves',
 };
 const norm = (s) =>
@@ -340,6 +341,18 @@ function contained(b) {
 }
 function near(a, b) {
   if (Math.abs(a.length - b.length) > 1) return false;
+  if (a.length === b.length) {
+    // Two neighbouring letters the wrong way round: "Tolkein" for "Tolkien".
+    let at = 0;
+    while (at < a.length && a[at] === b[at]) at++;
+    if (
+      at < a.length - 1 &&
+      a[at] === b[at + 1] &&
+      a[at + 1] === b[at] &&
+      a.slice(at + 2) === b.slice(at + 2)
+    )
+      return true;
+  }
   let i = 0,
     j = 0,
     e = 0;
@@ -379,6 +392,23 @@ function matches(b, q) {
         found.text.includes(token) ||
         (token.length >= 5 &&
           (found.words ||= found.text.split(/[^\p{L}\p{N}]+/u)).some((w) => near(w, token))),
+    );
+}
+/**
+ * Whether every word typed is in a name or a line of text, or within a slip of the finger
+ * of one of its words. The same forgiveness matches() gives a book's own fields.
+ */
+function nameMatches(text, typed) {
+  const found = norm(text);
+  let words = null;
+  return norm(typed)
+    .trim()
+    .split(/\s+/)
+    .every(
+      (token) =>
+        found.includes(token) ||
+        (token.length >= 5 &&
+          (words ||= found.split(/[^\p{L}\p{N}]+/u)).some((w) => near(w, token))),
     );
 }
 // ---- Narrowing the collection --------------------------------------------------
@@ -637,6 +667,8 @@ function detail(id) {
   const r = state.records.find((x) => x.id === id);
   if (!r || typeof drawCopyPage !== 'function') return;
   drawCopyPage(r);
+  // The search starts with the copies this device opened last (finder.js).
+  if (typeof noteOpened === 'function') noteOpened(id);
   if (!$('#detail').open) $('#detail').showModal();
 }
 function edit(id = null, prefill = {}, continuing = false) {
@@ -940,7 +972,19 @@ function validateLists(lists, items) {
   const known =
     lists === undefined
       ? new Set()
-      : uniqueIds(lists, 'list', (l) => typeof l.name === 'string' && !!l.name.trim());
+      : uniqueIds(
+          lists,
+          'list',
+          (l) =>
+            typeof l.name === 'string' &&
+            !!l.name.trim() &&
+            // The order someone put the list in: the copies' ids, each once.
+            (l.order === undefined ||
+              (Array.isArray(l.order) &&
+                l.order.length <= 5000 &&
+                l.order.every((id) => typeof id === 'string' && !!id) &&
+                new Set(l.order).size === l.order.length)),
+        );
   if (items !== undefined)
     uniqueIds(
       items,
@@ -949,7 +993,9 @@ function validateLists(lists, items) {
         typeof i.copy === 'string' &&
         !!i.copy &&
         typeof i.list === 'string' &&
-        i.id === i.list + '|' + i.copy,
+        i.id === i.list + '|' + i.copy &&
+        // A few words about why it is on the list.
+        (i.note === undefined || (typeof i.note === 'string' && !!i.note && i.note.length <= 200)),
     );
   return known;
 }

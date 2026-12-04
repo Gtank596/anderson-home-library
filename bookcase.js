@@ -558,6 +558,21 @@ $('#cubby-open').onclick = (e) => {
     toast('Shelf check saved for ' + openCubby + '.');
   }
 };
+/** Opens an area's bookcase, with one of its cubbies open when one is named. */
+function showCubby(area, code = '') {
+  if ($('#detail').open) $('#detail').close();
+  arranging = checking = null;
+  bookcaseArea = area;
+  openCubby = code;
+  foundCopy = '';
+  navigate('pretty');
+  // With nothing narrowing the page, every book in the cubby is in the picture.
+  applyQuery({ sort: $('#sort').value });
+  if (code)
+    [...$('#shelf-map-grid').querySelectorAll('.cubby')]
+      .find((c) => c.dataset.shelf === code)
+      ?.scrollIntoView({ block: 'center' });
+}
 /** Opens the bookcase a copy lives in, with its cubby open and the copy pointed out. */
 function showOnMap(id) {
   const copy = state.records.find((r) => r.id === id),

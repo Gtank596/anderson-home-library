@@ -182,13 +182,10 @@ function arrivalSummary(history, records, arrived) {
 function homeMatches(records, text, limit = 6) {
   const typed = norm(text).trim();
   if (typed.length < 2) return [];
-  const words = typed.split(/\s+/);
   const leads = (r) => Number(norm(r.data.Title).startsWith(typed));
   return records
     .filter((r) =>
-      r.collectionId
-        ? words.every((w) => norm(Object.values(r.data).join(' ')).includes(w))
-        : matches(r.data, text),
+      r.collectionId ? nameMatches(Object.values(r.data).join(' '), text) : matches(r.data, text),
     )
     .sort(
       (a, b) =>
@@ -569,6 +566,11 @@ function drawToday() {
       panel('Tonight', tonight, ['#/reading', 'More ways to pick in the Reading room']),
     );
 
+  // What changed in the library in the last seven days, on any device (activity.js).
+  const week = typeof weekBlock === 'function' ? weekBlock() : '';
+  if (week)
+    put('week', panel('This week in the library', week, ['#/activity', 'Everything that changed']));
+
   // In December the year is worth looking back on, and in January the one just ended.
   const month = today.slice(5, 7),
     looking = month === '12' ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1;
@@ -665,6 +667,7 @@ $('#today').onclick = (e) => {
 };
 
 // ---- The search box ----------------------------------------------------------------------
+// What the box finds as words are typed, and where each result leads, is in finder.js.
 /** Opens the collection narrowed to a search: every collection, when it finds other items too. */
 function searchEverything(text) {
   const typed = text.trim();
@@ -675,49 +678,6 @@ function searchEverything(text) {
   $('#search-scope').value = elsewhere ? 'all' : 'one';
   applyQuery({ search: typed, sort: $('#sort').value });
 }
-function drawHomeMatches(input = $('#home-query'), box = $('#home-results')) {
-  const text = input.value,
-    all = homeMatches(lendable(), text, Infinity);
-  box.hidden = text.trim().length < 2;
-  if (box.hidden) return;
-  box.innerHTML =
-    all
-      .slice(0, 6)
-      .map(
-        (r) =>
-          '<li><button type="button" data-copy="' +
-          esc(r.id) +
-          '"><strong>' +
-          esc(r.data.Title || 'Untitled') +
-          '</strong><small>' +
-          esc(
-            [
-              r.collectionId ? catalogSchema(r.collectionId)?.name : r.data.Author,
-              r.loan ? 'Out on loan' : homeShelf(r),
-            ]
-              .filter(Boolean)
-              .join(' · '),
-          ) +
-          '</small></button></li>',
-      )
-      .join('') +
-    (all.length > 6
-      ? '<li><button type="button" data-all>See all ' + all.length + ' matches</button></li>'
-      : all.length
-        ? ''
-        : '<li class="home-none">Nothing you own matches that.</li>');
-}
-$('#home-query').oninput = () => drawHomeMatches();
-$('#home-search').onsubmit = (e) => {
-  e.preventDefault();
-  searchEverything($('#home-query').value);
-};
-$('#home-results').onclick = (e) => {
-  const button = e.target.closest('button');
-  if (button?.dataset.copy) detail(button.dataset.copy);
-  else if (button?.hasAttribute('data-all')) searchEverything($('#home-query').value);
-};
-
 // ---- Who this device belongs to (the Profile page) ---------------------------------------------
 $('#whoami-form').onsubmit = (e) => {
   e.preventDefault();
@@ -731,39 +691,3 @@ $('#whoami-form').onsubmit = (e) => {
       : 'The home screen is about the whole family again.',
   );
 };
-
-// ---- Search from every page ----------------------------------------------------------
-// The button in the header, or the / key, opens the same search the home page has.
-function openQuickSearch() {
-  const dialog = $('#search-dialog');
-  if (appLocked || dialog.open || document.querySelector('dialog[open]')) return;
-  $('#quick-query').value = '';
-  $('#quick-results').hidden = true;
-  dialog.showModal();
-  $('#quick-query').focus();
-}
-$('#open-search').onclick = openQuickSearch;
-$('#quick-query').oninput = () => drawHomeMatches($('#quick-query'), $('#quick-results'));
-$('#quick-search').onsubmit = (e) => {
-  e.preventDefault();
-  const text = $('#quick-query').value;
-  if (!text.trim()) return;
-  $('#search-dialog').close();
-  searchEverything(text);
-};
-$('#quick-results').onclick = (e) => {
-  const button = e.target.closest('button');
-  if (!button) return;
-  const text = $('#quick-query').value;
-  $('#search-dialog').close();
-  if (button.dataset.copy) detail(button.dataset.copy);
-  else if (button.hasAttribute('data-all')) searchEverything(text);
-};
-document.addEventListener('keydown', (e) => {
-  // Not while something is being typed, and not with a modifier held.
-  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]'))
-    return;
-  e.preventDefault();
-  openQuickSearch();
-});

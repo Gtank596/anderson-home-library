@@ -77,6 +77,7 @@
     <link rel="preload" as="script" href="faces.js" />
     <link rel="preload" as="script" href="pictures.js" />
     <link rel="preload" as="script" href="join.js" />
+    <link rel="preload" as="script" href="finder.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -176,6 +177,14 @@
         <symbol id="icon-home" viewBox="0 0 24 24">
           <path d="m3 11 9-8 9 8M5 9.5V21h5v-6h4v6h5V9.5" />
         </symbol>
+        <symbol id="icon-grip" viewBox="0 0 24 24">
+          <circle cx="9" cy="6" r="1.1" />
+          <circle cx="15" cy="6" r="1.1" />
+          <circle cx="9" cy="12" r="1.1" />
+          <circle cx="15" cy="12" r="1.1" />
+          <circle cx="9" cy="18" r="1.1" />
+          <circle cx="15" cy="18" r="1.1" />
+        </symbol>
         <symbol id="icon-more" viewBox="0 0 24 24">
           <circle cx="5" cy="12" r="1.2" />
           <circle cx="12" cy="12" r="1.2" />
@@ -216,7 +225,7 @@
         aria-label="Who is using this device"
         hidden
       ></button>
-      <!-- Opens the search that the home page has, from any page (today.js). -->
+      <!-- Opens the search that the home page has, from any page (finder.js). -->
       <button
         type="button"
         class="icon-link"
@@ -253,13 +262,13 @@
           <p id="home-profile-prompt" class="small">
             <a href="#/profile">Tell this device who you are</a> to make this page yours.
           </p>
-          <!-- Answers as you type; Enter opens the collection with the search applied. -->
+          <!-- Answers as you type, with everything the library knows by name (finder.js). -->
           <form id="home-search" class="home-search" role="search">
-            <label class="visually-hidden" for="home-query">Search everything you own</label>
+            <label class="visually-hidden" for="home-query">Search the whole library</label>
             <input
               id="home-query"
               type="search"
-              placeholder="Search everything you own…"
+              placeholder="Search books, series, lists, shelves, pages…"
               enterkeyhint="search"
               autocomplete="off"
             />
@@ -590,7 +599,16 @@
             </select></label
           >
         </div>
+        <!-- The readers the history is about; one press narrows the page to them. -->
+        <div
+          id="activity-who"
+          class="shelf-chips"
+          role="group"
+          aria-label="Whose changes"
+          hidden
+        ></div>
         <p class="small">
+          Changes of one kind made in one sitting are told in one line; open it to see the copies.
           Each change shows the name of the device it was made on, once that device has one.
           <a href="#/profile">Name this device in Profile.</a>
         </p>
@@ -743,6 +761,9 @@
         <p id="bookmark-whose"></p>
         <p id="bookmark-count" role="status"></p>
         <div id="bookmark-cards" class="cards"></div>
+        <!-- One list: how far through it the reader is, then its copies in order. -->
+        <div id="list-head" class="list-head" hidden></div>
+        <ol id="list-rows" class="list-rows" hidden></ol>
       </section>
       <!-- Every series as a row of pictures in reading order (series.js). -->
       <section id="series" hidden>
@@ -1025,6 +1046,8 @@
         <button type="button" data-do="done" class="select-done">Done</button>
       </div>
     </div>
+    <!-- What is put on paper when a list is printed (lists.js); empty the rest of the time. -->
+    <div id="print-sheet" class="print-sheet"></div>
     <!-- Short messages about what just happened (toasts.js). -->
     <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
     <dialog id="search-dialog" class="search-dialog" aria-label="Search everything">
@@ -1034,11 +1057,11 @@
         </svg>
       </button>
       <form id="quick-search" class="home-search" role="search">
-        <label class="visually-hidden" for="quick-query">Search everything you own</label>
+        <label class="visually-hidden" for="quick-query">Search the whole library</label>
         <input
           id="quick-query"
           type="search"
-          placeholder="Search everything you own…"
+          placeholder="Search books, series, lists, shelves, pages…"
           enterkeyhint="search"
           autocomplete="off"
         />
@@ -1077,6 +1100,26 @@
         <button type="button" id="list-delete" hidden>Remove this list</button>
       </form>
       <p id="list-edit-note" class="small" role="status"></p>
+    </dialog>
+    <dialog id="list-note-dialog" aria-labelledby="list-note-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="list-note-heading">A note for this list</h2>
+      <p id="list-note-what" class="small"></p>
+      <form id="list-note-form">
+        <label
+          >Why it is on the list<input
+            name="note"
+            maxlength="200"
+            autocomplete="off"
+            placeholder="For Grandma, before the film comes out…"
+        /></label>
+        <button>Save note</button>
+        <button type="button" id="list-note-clear" hidden>Clear it</button>
+      </form>
     </dialog>
     <dialog id="finished-dialog" aria-labelledby="finished-heading">
       <button class="close" aria-label="Close" title="Close" data-icon-button="only">
