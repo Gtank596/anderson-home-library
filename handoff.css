@@ -1,43 +1,195 @@
+/* The Pretty Side drawn as a bookcase (bookcase.js): a grid of cubbies, each with its
+   books standing in it. How many cubbies go across is the owner's choice, so the grid's
+   columns are set by the script. */
 .shelf-map {
   margin: 0 0 2rem;
   padding: 1.25rem;
-  border: 1px solid var(--line, #d7d0c4);
+  border: 1px solid var(--line);
   border-radius: 16px;
 }
 .shelf-map-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.7rem;
-  align-items: start;
+  gap: 0.45rem;
+  padding: 0.6rem;
+  border-radius: 12px;
+  /* The carcass of the bookcase, behind the cubbies. */
+  background: var(--raised);
 }
 .cubby {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  background: var(--panel, #1d1f28);
-  border: 1px solid var(--line, #383944);
-  border-radius: 10px;
-  padding: 0.8rem;
+  min-height: 5.6rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
 }
-.cubby summary {
-  cursor: pointer;
+.cubby.open,
+.cubby.has-hit {
+  border-color: var(--accent);
+}
+.cubby.open {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.cubby-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-height: 0;
+  padding: 0.3rem 0.45rem 0.15rem;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  color: inherit;
+}
+.cubby-head:hover {
+  background: var(--hover-soft);
+}
+.cubby-code {
+  font-size: 0.78rem;
   font-weight: 700;
-  min-height: 44px;
-  overflow-wrap: anywhere;
+  letter-spacing: 0.04em;
 }
-.cubby summary span {
+.cubby-count {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+/* The books: spines side by side on the cubby's floor. */
+.cubby-spines {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 2px;
+  min-height: 3.4rem;
+  padding: 0 0.3rem 0.3rem;
+  overflow: hidden;
+}
+.spine {
+  position: relative;
+  flex: 0 1 0.85rem;
+  min-width: 4px;
+  height: 3.2rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px 2px 0 0;
+  box-shadow: inset 1px 0 0 #fff2;
+  overflow: hidden;
+  text-decoration: none;
+}
+/* Books are not all one height. */
+.spine:nth-child(3n) {
+  height: 2.9rem;
+}
+.spine:nth-child(4n + 1) {
+  height: 3.05rem;
+}
+.spine img {
   display: block;
-  font-size: 0.8rem;
-  font-weight: 400;
-  margin-top: 0.3rem;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.cubby ol {
+.spine--unknown {
+  border: 1px dashed var(--edge);
+  background: none;
+  box-shadow: none;
+}
+.spine.out {
+  opacity: 0.35;
+}
+.spine.dim {
+  opacity: 0.15;
+}
+.spine.found {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+button.spine:hover {
+  filter: brightness(1.35);
+}
+/* A space the furniture leaves empty. */
+.cubby-gap {
+  min-height: 5.6rem;
+  border: 0;
+  background: none;
+}
+/* While the bookcase is being arranged every place is a button. */
+button.cubby,
+button.cubby-gap {
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+button.cubby-gap {
+  border: 1px dashed var(--edge);
+  color: var(--muted);
+}
+button.cubby.picked,
+button.cubby-gap.picked {
+  border: 1px solid var(--accent);
+  background: var(--hover);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.bookcase-tools {
+  margin: 0.75rem 0;
+}
+.bookcase-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+.bookcase-buttons label {
+  max-width: 9rem;
+}
+.bookcase-across {
+  align-self: center;
+  min-width: 4.5rem;
+  color: var(--text);
+  font-weight: 600;
+  text-align: center;
+}
+.bookcase-done {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+/* The cubby that is open, as a list under the bookcase. */
+.cubby-open {
+  margin-top: 0.9rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+.cubby-open h3 {
+  margin: 0 0 0.5rem;
+}
+.cubby-open h3 small {
+  color: var(--muted);
+  font: 400 0.85rem system-ui;
+}
+.cubby-open ol {
+  margin: 0;
   padding-left: 1.4rem;
 }
-.cubby li {
-  margin-bottom: 1rem;
+.cubby-open li {
+  margin-bottom: 0.6rem;
   overflow-wrap: anywhere;
 }
-.cubby small {
+.cubby-open small {
   display: block;
+  color: var(--muted);
 }
 .placement-link {
   font: inherit;
@@ -47,16 +199,22 @@
   background: none;
   color: inherit;
   text-decoration: underline;
-  min-height: 44px;
+}
+.cubby-open .placement-link {
+  min-height: 32px;
 }
 @media (max-width: 700px) {
-  .shelf-map-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .shelf-map {
     padding: 0.7rem;
   }
-  .cubby {
-    padding: 0.6rem;
+  .shelf-map-grid {
+    gap: 0.3rem;
+    padding: 0.4rem;
+  }
+  .cubby-head {
+    padding: 0.25rem 0.3rem 0.1rem;
+  }
+  .cubby-count {
+    display: none;
   }
 }

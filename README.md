@@ -149,7 +149,14 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 
 Select a card anywhere else to open it and see everything recorded about that copy, its unchanged imported record, its history, and any audits that explicitly reference it.
 
-**On a copy's own page**, under its title:
+**A copy's own page** opens on what matters: its picture, where it lives, its title and author, and the one-press buttons below. Under them:
+
+- **About**: what is recorded about it, the filled-in fields only, with its photos and a way to recommend it.
+- **Reading**: what each reader has said (status, stars, when they finished, their line about it), a place to add or change a reader's note, and lending.
+- **Related**: the rest of its series in order, the author's other books, and the lists it is on. Press any of them to go there.
+- **History** and **Records** are folded away at the bottom, for whoever wants them. History is the copy's changes in plain words, the latest first, with the entries as recorded underneath. Records holds every field, the unchanged imported record, corrections and audits.
+
+**The buttons** at the top of the page:
 
 - **Bookmark** and **Lists** (see below).
 - **Show on the shelf map**, for a book on the Pretty Side: opens the map with its cubby open and the book pointed out.
@@ -185,22 +192,35 @@ Picks are kept while you change the search, the filters or the page, so copies c
 
 **Adding and editing.**
 
-- **Add book** creates a separate physical copy with its own ID.
-- To enter a pile of similar books, expand **Keep fields for the next copy** in the add form, tick the fields to reuse, then choose **Save & add another**. Each save creates a separate copy and clears titles and photos.
+- **Add book** creates a separate physical copy with its own ID. The form opens on six fields: title, author, series and its number, shelf code and ISBN. Everything else is under **More details**.
+- **The form says what the library knows** as you type: that you already own the book (and where), that it fills a gap in a series, or that it is on the wish list.
+- **It suggests the shelf**: where the rest of the series is, whether the series is written in the form or only named in the title, or failing that where the author's other books are. One press fills in the shelf, its area, and the series and volume the title named. A shelf code the library knows brings its area with it.
+- From Bookstore mode, **Add to the library** on the verdict opens the form with the title, author, ISBN and binding filled in, so a new book is a scan and three presses.
+- To enter a pile of books, choose **Save & add another**: the shelf is kept for the next copy. Expand **Keep fields for the next copy** to keep more, or to untick the shelf. Each save creates a separate copy and clears titles and photos.
 - **Edit this copy** changes a copy. Every change is recorded in that copy's history, and the original record stays unchanged.
-- **Archive this copy locally** hides a copy without deleting it. It remains in backups. To bring it back, change its `deleted` flag to `false` in a JSON backup and restore that backup after reviewing the preview.
+- **Archive this copy** hides a copy without deleting it. It remains in backups. To bring it back, change its `deleted` flag to `false` in a JSON backup and restore that backup after reviewing the preview.
 
-**On a copy's page** you can also find its Pretty Side cubby, add cover, spine or sprayed-edge photos, lend it, save a reader's status and note, and recommend it to a named reader.
+**On a copy's page** you can also add cover, spine or sprayed-edge photos, lend it, save a reader's status and note, and recommend it to a named reader.
 
 **Scan ISBN** opens Bookstore mode with the camera on.
 
 ## Pretty Side
 
-Pretty Side shows the 24 display cubbies, P01 to P24. Read cubbies left to right, top to bottom, and open a cubby for its books. **Find my copy** on a book's page jumps here and highlights its cubby.
+Pretty Side draws the display shelves as the bookcase they are: a grid of cubbies, each with its books standing in it as spines, in the order the shelves were last confirmed. A spine is the copy's spine or cover photo when it has one, and a coloured spine otherwise; a book out on loan is faint. Press a spine to open the book, and a cubby's name to open the cubby as a list underneath. **Show on the shelf map** on a book's page jumps here with its cubby open and the book outlined. A search dims the spines that do not match.
 
-**The map follows the books.** A cubby lists the copies whose shelf code puts them there now: first the ones the catalog's latest inventory confirmed, in the order they were seen, then any that have been placed there since. A cubby also says how many confirmed copies have since moved away. Observations that were never matched to a copy stay listed as they were.
+**Arrange the bookcase** lays it out as yours is built:
 
-**Drag a book to move it.** Drag a book, from the list below the map or from an open cubby, onto a cubby. With a mouse, just drag. On a touch screen, press and hold the book until it lifts, then drag; a quick swipe still scrolls the page. Near the top or bottom edge the page scrolls, so a book far down the list can reach the map. The move is saved at once, recorded in the copy's history, and can be undone from the message that follows. Editing a copy's shelf code does the same without dragging.
+- **Fewer across** and **More across** set how many cubbies wide it is, from one to twelve.
+- Press a cubby, then the place it should go: the two change places.
+- **Add an empty space** stands for a gap the furniture has; move it where the gap is.
+- **New cubby** adds one with a code of your choosing, such as P25. A cubby with nothing in it, or an empty space, can be removed again.
+- **The usual layout** goes back to P01 to P24, four across. **Done** saves, and the arrangement can be undone from the message that follows.
+
+The layout is part of the library, so every device draws the same bookcase. A cubby that holds books but was never placed is added at the end.
+
+**The bookcase follows the books.** A cubby holds the copies whose shelf code puts them there now: first the ones the catalog's latest inventory confirmed, in the order they were seen, then any that have been placed there since. A cubby also says how many confirmed copies have since moved away. Observations that were never matched to a copy stay listed as they were.
+
+**Drag a book to move it.** Drag a spine, a book in an open cubby, or a card from the list below, onto a cubby. With a mouse, just drag. On a touch screen, press and hold the book until it lifts, then drag; a quick swipe still scrolls the page. Near the top or bottom edge the page scrolls, so a book far down the list can reach the map. The move is saved at once, recorded in the copy's history, and can be undone from the message that follows. Editing a copy's shelf code does the same without dragging.
 
 ## Bookstore mode
 
@@ -382,7 +402,7 @@ How it behaves:
 - A problem with syncing is said once in a message, and stays on the status at the top of the page until it is solved.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
 - Edits made offline stay on the device and sync when the connection is back.
-- The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, bookmarks, named lists, ratings, reading goals, each reader's look, collections and change history.
+- The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, bookmarks, named lists, ratings, reading goals, the bookcase's layout, each reader's look, collections and change history.
 - **Photos are shared too.** Each photo is a file in the private repository's `photos` folder. A photo added on one device, including a fetched cover, appears on the others after their next sync. When two devices replace the same picture, the shared one is kept on both. Up to twenty photos are sent or fetched per sync; the rest follow.
 - GitHub's file size limit bounds how much history can be shared. Keep downloading backups as usual.
 - Use the same version of the app on every device before syncing.
@@ -486,7 +506,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, and the Tonight suggestions. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search, backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, and the bookcase's layout. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

@@ -134,31 +134,8 @@ function openAttachment(book, matches) {
 }
 function setupCopyDiscovery(copy) {
   if (copy.deleted || copy.historicalOnly) return;
-  const code = String(copy.data['Shelf Code'] || '')
-    .trim()
-    .toUpperCase();
-  const mapped = /^P(0[1-9]|1\d|2[0-4])$/.test(code);
   $('#copy-discovery').innerHTML =
-    (mapped
-      ? '<button id="locate-copy">Find my copy · ' + esc(code) + '</button>'
-      : '<p>Home shelf · ' + esc(homeShelf(copy)) + '</p>') +
     '<div id="copy-photos"></div><details><summary>Recommend to a reader</summary><form id="send-pick"><label>For reader<input name="recipient" list="reader-names" maxlength="80" required></label><label>From<input name="sender" maxlength="80" required></label><label>Personal note<textarea name="message" maxlength="400" required></textarea></label><button>Save to their profile</button><p role="status"></p></form></details>';
-  if (mapped)
-    $('#locate-copy').onclick = () => {
-      $('#detail').close();
-      $('#search').value = '';
-      navigate('pretty');
-      const cubby = document.querySelector('[data-shelf="' + code + '"]');
-      cubby.open = true;
-      cubby.classList.add('located-cubby');
-      const message = document.createElement('p');
-      message.className = 'notice';
-      message.textContent =
-        copy.data.Title + ' · ' + (copy.loan ? 'Out on loan. Home cubby ' : 'Home cubby ') + code;
-      cubby.querySelector('summary').after(message);
-      cubby.querySelector('summary').focus();
-      cubby.scrollIntoView({ block: 'center' });
-    };
   showCopyPhotos(copy.id);
   const form = $('#send-pick');
   form.elements.sender.value = $('#reader-name').value.trim();

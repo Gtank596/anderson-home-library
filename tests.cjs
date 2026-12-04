@@ -928,6 +928,9 @@ var filled=migrateHandoff(begun);`);
     'reading-room.js',
     'shop.js',
     'together.js',
+    'copy-page.js',
+    'adding.js',
+    'bookcase.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -2170,6 +2173,179 @@ var filled=migrateHandoff(begun);`);
   assert.equal(now("knownReaders().includes('Ann') && knownReaders().includes('Cy')"), true);
   console.log(
     'PASS: the verdict on a book in a shop, the wish list in groups, a word for done in every collection, and something for tonight.',
+  );
+
+  // ---- A copy's own page --------------------------------------------------------------------------
+  // About says the fields every book has, the filled-in ones, and not what the top already says.
+  assert.equal(
+    now(
+      "JSON.stringify(keyFacts({ Title: 'T', Author: 'A', Genre: 'Fantasy', Notes: '', Format: 'Hardcover', 'Shelf Code': 'G01', 'Handoff Notes': 'x', ISBN: null }))",
+    ),
+    '[["Genre","Fantasy"],["Format","Hardcover"]]',
+  );
+  // The history in words, the latest first, and only this copy's.
+  now(`var paged = { id: 'pg', deleted: false, data: { Title: 'Paged', Author: 'Moss' } }`);
+  now(`var pageHistory = [
+    { id: 'pg', action: 'lend', at: '2026-03-01T10:00:00.000Z', after: { borrower: 'Sam', date: '2026-03-01' } },
+    { id: 'other', action: 'lend', at: '2026-03-02T10:00:00.000Z', after: { borrower: 'Kit', date: '2026-03-02' } },
+    { id: 'pg', action: 'return', at: '2026-03-09T10:00:00.000Z', by: 'Hall tablet' },
+    { id: 'pg', action: 'something new', at: '2026-03-10T10:00:00.000Z' },
+  ]`);
+  now('var lines = copyTimeline(pageHistory, paged)');
+  assert.equal(now('lines.length'), 3);
+  assert.equal(now('lines.map(l => l.at.slice(0, 10)).join()'), '2026-03-10,2026-03-09,2026-03-01');
+  assert.match(now('lines[2].text'), /Paged/);
+  assert.match(now('lines[2].text'), /Sam/);
+  assert.equal(now('lines[1].by + lines[0].by'), 'Hall tablet');
+  assert.equal(now("copyTimeline(pageHistory, { id: 'none', data: {} }).length"), 0);
+  // Related: the rest of the series in order, then the author's other books, each work once.
+  now(`var kin = [
+    { id: 'k1', data: { Title: 'Tide 1', Author: 'Moss', Series: 'Tides', 'Series #': '1' } },
+    { id: 'k2', data: { Title: 'Tide 2', Author: 'Moss', Series: 'Tides', 'Series #': '2' } },
+    { id: 'k2b', data: { Title: 'Tide 2', Author: 'Moss', Series: 'Tides', 'Series #': '2' } },
+    { id: 'k3', data: { Title: 'Tide 3', Author: 'Moss', Series: 'Tides', 'Series #': '3' } },
+    { id: 'k4', data: { Title: 'Alone', Author: 'moss' } },
+    { id: 'k5', data: { Title: 'Elsewhere', Author: 'Reed' } },
+  ]`);
+  now('var kinNear = relatedCopies(kin, kin[1])');
+  assert.equal(
+    now("kinNear.volumes.map(r => r.id).join() + ' | ' + kinNear.others.map(r => r.id).join()"),
+    'k1,k3 | k4',
+  );
+  assert.equal(
+    now('relatedCopies(kin, kin[5]).volumes.length + relatedCopies(kin, kin[5]).others.length'),
+    0,
+  );
+  // A list the copy is on is offered too.
+  now("var kinList = saveList(null, 'Kin list'); setListed(kinList, ['source-row-4'], true)");
+  assert.equal(
+    now(
+      "relatedCopies(active(), state.records.find(r => r.id === 'source-row-4')).lists.map(l => l.name).join()",
+    ),
+    'Kin list',
+  );
+
+  // ---- Adding a book --------------------------------------------------------------------------------
+  now(`var held = [
+    { id: 'h1', deleted: false, data: { Title: 'Tides 1', Author: 'Moss', Series: 'Tides', 'Series #': '1', 'Shelf Code': 'G12', 'Shelf Area': 'Main Shelves' } },
+    { id: 'h2', deleted: false, data: { Title: 'Tides 2', Author: 'Moss', Series: 'Tides', 'Series #': '2', 'Shelf Code': 'G12', 'Shelf Area': 'Main Shelves' } },
+    { id: 'h3', deleted: false, data: { Title: 'Tides 3', Author: 'Moss', Series: 'Tides', 'Series #': '3', 'Shelf Code': 'P04', 'Shelf Area': 'Pretty Side' } },
+    { id: 'h4', deleted: false, data: { Title: 'Other', Author: 'Reed', 'Shelf Code': 'G20', 'Shelf Area': 'Main Shelves' } },
+    { id: 'h5', deleted: false, data: { Title: 'Unshelved', Author: 'Vale' } },
+  ]`);
+  // With the rest of its series, whether the series is written down or only named in the title.
+  assert.equal(
+    now("JSON.stringify(suggestShelf(held, { Title: 'Anything', Series: 'Tides' }))"),
+    '{"code":"G12","area":"Main Shelves","why":"with the rest of Tides","series":"","number":""}',
+  );
+  assert.equal(
+    now("JSON.stringify(suggestShelf(held, { Title: 'Tides Book 4', Author: 'Moss' }))"),
+    '{"code":"G12","area":"Main Shelves","why":"with the rest of Tides","series":"Tides","number":"4"}',
+  );
+  // Failing a series, with the author's other books; failing that, nowhere.
+  assert.equal(
+    now(
+      "suggestShelf(held, { Title: 'New', Author: ' reed ' }).code + suggestShelf(held, { Title: 'New', Author: ' reed ' }).why",
+    ),
+    'G20with reed’s other books',
+  );
+  assert.equal(
+    now(
+      "suggestShelf(held, { Title: 'New', Author: 'Vale' }) || suggestShelf(held, { Title: 'New' })",
+    ),
+    null,
+  );
+  assert.equal(now("areaOfCode(held, 'P04') + areaOfCode(held, 'Z99')"), 'Pretty Side');
+  assert.equal(now("commonest(['b', 'a', 'b', 'a', '']) + commonest([])"), 'a');
+  // The form says so when the book is already owned, or fills a gap.
+  assert.equal(
+    now("addingVerdict(shop, wants, { Title: 'Owned Story' })"),
+    'You already own this: 2 copies · G01, out on loan. Saving adds another copy.',
+  );
+  assert.equal(
+    now("addingVerdict(shop, wants, { Title: 'Tides Book 4' })"),
+    'It fills a gap: volume 4 of Tides.',
+  );
+  assert.equal(
+    now("addingVerdict(shop, wants, { Title: 'Wanted Thing' })"),
+    'This is on the wish list.',
+  );
+  assert.equal(
+    now(
+      "addingVerdict(shop, wants, { Title: 'Nothing Like It' }) + addingVerdict(shop, wants, {})",
+    ),
+    '',
+  );
+  // The essentials first; every other field is still in the form, under "More details".
+  now("var formHtml = editFieldsMarkup({ Title: 'A <b>', Notes: 'n' }, true)");
+  assert.equal(now("fields.every(f => formHtml.includes('name=\"' + esc(f) + '\"'))"), true);
+  assert.equal(
+    now(
+      'formHtml.indexOf(\'name="ISBN"\') < formHtml.indexOf(\'id="edit-more"\') && formHtml.indexOf(\'name="Genre"\') > formHtml.indexOf(\'id="edit-more"\')',
+    ),
+    true,
+  );
+  assert.equal(now("formHtml.includes('<b>') || formHtml.includes('edit-more\" open')"), false);
+  assert.equal(now('editFieldsMarkup({}, false).includes(\'class="edit-more" open\')'), true);
+
+  // ---- The bookcase ----------------------------------------------------------------------------------
+  assert.equal(
+    now("usualLayout().columns + ':' + usualLayout().cells.length + ':' + usualLayout().cells[23]"),
+    '4:24:P24',
+  );
+  assert.equal(
+    now("validLayout(usualLayout()) && validLayout({ columns: 3, cells: ['A', null, 'B'] })"),
+    true,
+  );
+  assert.equal(
+    now(
+      "[{ columns: 0, cells: [] }, { columns: 13, cells: [] }, { columns: 2, cells: ['A', 'A'] }, { columns: 2, cells: [''] }, { columns: 2 }, null].some(validLayout)",
+    ),
+    false,
+  );
+  // A cubby that holds books but has no place yet is added at the end.
+  now(`var cased = [
+    { id: 'c1', data: { 'Shelf Area': 'Pretty Side', 'Shelf Code': 'P02' } },
+    { id: 'c2', data: { 'Shelf Area': 'Pretty Side', 'Shelf Code': 'P31' } },
+    { id: 'c3', data: { 'Shelf Area': 'Main Shelves', 'Shelf Code': 'G01' } },
+  ]`);
+  assert.equal(now('bookcaseLayout(cased, null).cells.slice(-2).join()'), 'P24,P31');
+  assert.equal(
+    now(
+      "JSON.stringify(bookcaseLayout(cased, { id: 'pretty', columns: 2, cells: ['P02', null, 'P01'] }))",
+    ),
+    '{"columns":2,"cells":["P02",null,"P01","P31"]}',
+  );
+  assert.equal(now("bookcaseLayout(cased, { id: 'pretty', columns: 99, cells: [] }).columns"), 4);
+  assert.equal(
+    now("JSON.stringify(swapCells({ columns: 2, cells: ['A', 'B', null] }, 0, 2).cells)"),
+    '[null,"B","A"]',
+  );
+  assert.equal(
+    now("JSON.stringify(swapCells({ columns: 2, cells: ['A'] }, 0, 3).cells)"),
+    '[null,null,null,"A"]',
+  );
+  // Saving keeps an arrangement for every device, tidied; the usual one is not kept at all.
+  assert.equal(now("saveLayout({ columns: 6, cells: ['P02', null, 'P01', null, null] })"), true);
+  assert.equal(
+    now('JSON.stringify(state.layouts)'),
+    '[{"id":"pretty","columns":6,"cells":["P02",null,"P01"]}]',
+  );
+  assert.equal(now('bookcaseLayout().columns'), 6);
+  now('undoLast()');
+  assert.equal(now('state.layouts'), undefined);
+  now("saveLayout({ columns: 5, cells: ['P01'] })");
+  assert.equal(now('saveLayout(usualLayout()) && state.layouts'), undefined);
+  assert.equal(now('saveLayout({ columns: 0, cells: [] })'), false);
+  assert.throws(
+    () =>
+      now(
+        "validateBackup({ ...structuredClone(state), layouts: [{ id: 'pretty', columns: 4, cells: ['P01', 'P01'] }] })",
+      ),
+    /bookcase layout/,
+  );
+  console.log(
+    'PASS: a copy’s page in words, what goes with a book, where a new book belongs, and a bookcase laid out by its owner.',
   );
 
   // ---- The page itself ---------------------------------------------------------

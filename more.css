@@ -868,3 +868,212 @@ body:has(#select-bar:not([hidden])) .toasts {
 #review-all .stats {
   margin-top: 1rem;
 }
+
+/* ---- A copy's own page ---------------------------------------------------------------- */
+.copy-hero {
+  display: flex;
+  gap: 1.2rem;
+  align-items: flex-start;
+  margin-bottom: 0.5rem;
+}
+.copy-hero-cover {
+  flex: none;
+  width: 7.5rem;
+}
+.copy-hero-text {
+  min-width: 0;
+  flex: 1;
+}
+.copy-hero-text .eyebrow {
+  margin: 0 2.8rem 0.2rem 0;
+  text-transform: uppercase;
+}
+.copy-hero h2 {
+  margin: 0 0 0.2rem;
+  font:
+    clamp(1.5rem, 3.6vw, 2.1rem) / 1.2 Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.copy-by {
+  margin: 0 0 0.8rem;
+}
+.copy-part {
+  margin-top: 1.4rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+.copy-part > h3,
+.copy-fold > summary {
+  color: var(--accent);
+  font: 600 0.75rem/1.4 system-ui;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.copy-part > h3 {
+  margin: 0 0 0.7rem;
+}
+.copy-part h4 {
+  margin: 1rem 0 0.4rem;
+  color: var(--muted);
+  font: 600 0.85rem system-ui;
+}
+.copy-facts {
+  grid-template-columns: minmax(6.5rem, 30%) 1fr;
+  gap: 0.45rem 0.8rem;
+  margin: 0;
+}
+.reader-lines {
+  margin: 0 0 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+.reader-lines li {
+  margin-bottom: 0.5rem;
+}
+.reader-lines p {
+  margin: 0.1rem 0 0;
+}
+.copy-inline {
+  margin: 0.6rem 0;
+}
+.copy-inline summary,
+.copy-fold > summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+.copy-inline summary {
+  color: var(--accent);
+}
+/* History and records: there for whoever opens them, out of the way for everyone else. */
+.copy-fold {
+  margin-top: 0.4rem;
+  border-top: 1px solid var(--line);
+}
+.copy-part + .copy-fold {
+  margin-top: 1.4rem;
+}
+.copy-fold > summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: 1.1rem;
+  letter-spacing: 0;
+}
+.copy-fold[open] > summary::after {
+  content: '−';
+}
+.copy-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.copy-fold > summary {
+  list-style: none;
+}
+.timeline {
+  margin: 0.3rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: 0.8rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.timeline time {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+.timeline small {
+  display: block;
+  color: var(--muted);
+}
+.copy-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.4rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 480px) {
+  .copy-hero {
+    gap: 0.9rem;
+  }
+  .copy-hero-cover {
+    width: 5.2rem;
+  }
+  .timeline li {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+}
+
+/* ---- Adding a book --------------------------------------------------------------------- */
+.edit-hint,
+.edit-suggest,
+.edit-more {
+  grid-column: 1 / -1;
+}
+.edit-hint {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: var(--notice);
+  color: var(--text);
+}
+.edit-more > summary {
+  cursor: pointer;
+  min-height: 40px;
+  color: var(--accent);
+}
+.edit-more-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 0.6rem;
+}
+.edit-more-fields > * {
+  min-width: 0;
+}
+.edit-more-fields label:has(textarea) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 650px) {
+  .edit-more-fields {
+    grid-template-columns: 1fr;
+  }
+}
+#copy-discovery {
+  margin-top: 0.8rem;
+}
+/* On a phone the buttons take the page's full width, under the picture and the title. */
+@media (max-width: 560px) {
+  .copy-hero {
+    display: grid;
+    grid-template-columns: 5.2rem minmax(0, 1fr);
+    gap: 0 0.9rem;
+    align-items: start;
+  }
+  .copy-hero-text {
+    display: contents;
+  }
+  .copy-hero-cover {
+    grid-row: 1 / span 3;
+    width: auto;
+  }
+  .copy-hero .detail-marks {
+    grid-column: 1 / -1;
+    margin-top: 0.9rem;
+  }
+  .copy-hero .mark-button,
+  .copy-hero .bookmark--words {
+    min-height: 36px;
+    padding: 0.2rem 0.75rem 0.2rem 0.6rem;
+    font-size: 0.9rem;
+  }
+}

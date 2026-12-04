@@ -70,6 +70,9 @@
     <link rel="preload" as="script" href="reading-room.js" />
     <link rel="preload" as="script" href="shop.js" />
     <link rel="preload" as="script" href="together.js" />
+    <link rel="preload" as="script" href="copy-page.js" />
+    <link rel="preload" as="script" href="adding.js" />
+    <link rel="preload" as="script" href="bookcase.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -329,12 +332,16 @@
         </button>
       </div>
       <section id="shelf-map" class="shelf-map" hidden>
-        <h2>Pretty Side · P01–P24</h2>
+        <h2>The bookcase</h2>
         <p id="shelf-map-note"></p>
         <p id="shelf-map-move" class="small" role="status">
           To move a book, drag it onto a cubby. On a touch screen, press and hold it first.
         </p>
+        <!-- Arranging the bookcase: how many across, and what sits where (bookcase.js). -->
+        <div id="bookcase-tools" class="bookcase-tools"></div>
         <div id="shelf-map-grid" class="shelf-map-grid"></div>
+        <!-- The cubby that is open, as a list. -->
+        <div id="cubby-open" class="cubby-open" aria-live="polite" hidden></div>
       </section>
       <section id="catalog" hidden>
         <!-- Saved shelves: named filters with a running count (smart-shelves.js). -->
@@ -1217,7 +1224,9 @@
         </svg>
       </button>
       <h2 id="editor-title">Edit this physical copy</h2>
-      <p>Changes are recorded in local history. The original source stays unchanged.</p>
+      <p class="small">
+        Changes are recorded in the copy’s history. The original source stays unchanged.
+      </p>
       <form id="edit-form">
         <div id="edit-fields"></div>
         <details id="book-keep" class="stack-options">

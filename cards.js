@@ -464,6 +464,8 @@ function refreshDetailMarks() {
   if (record) box.innerHTML = detailMarksInner(record);
 }
 $('#detail-body').onclick = (e) => {
+  // Another copy, or a list, from the Related section (copy-page.js).
+  if (typeof relatedClick === 'function' && relatedClick(e)) return;
   const button = e.target.closest('button'),
     id = button?.closest('.detail-marks')?.dataset.for;
   if (!id) return;

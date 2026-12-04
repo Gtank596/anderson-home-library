@@ -41,7 +41,7 @@ const KEY = 'anderson-library-v1';
  * the wishes and the collections. Each is shared between devices thing by thing, and a
  * backup's are merged in the same way.
  */
-const sharedParts = ['shelves', 'bookmarks', 'lists', 'listItems', 'goals', 'profiles'];
+const sharedParts = ['shelves', 'bookmarks', 'lists', 'listItems', 'goals', 'profiles', 'layouts'];
 // How the library can be made to look, and the panels of the home page by name.
 const lookChoices = {
   theme: ['dark', 'light'],
@@ -183,6 +183,7 @@ function validateBackup(x) {
   validateLists(x.lists, x.listItems);
   validateGoals(x.goals);
   validateProfiles(x.profiles);
+  validateLayouts(x.layouts);
   validateCatalogs(x);
   const seen = new Set();
   for (const r of x.records) {
@@ -243,7 +244,7 @@ function validateBackup(x) {
 // The last change that offered an undo: { label, before, after }, both whole states.
 let undoChange = null;
 /** The parts of the library an undo puts back. The history and the sync bookkeeping stay. */
-const undoParts = ['records', 'wishes', 'collections', 'shelves'];
+const undoParts = ['records', 'wishes', 'collections', 'shelves', 'layouts'];
 /**
  * Takes back the last change that offered an undo. It still applies after the change has
  * been shared, as long as nothing else has changed the library since.
@@ -616,93 +617,36 @@ function related(b) {
       .map((a) => ({ section, ...a })),
   );
 }
+/** Opens a copy's own page. The page itself is drawn by copy-page.js. */
 function detail(id) {
   const r = state.records.find((x) => x.id === id);
-  if (!r) return;
-  if (r.collectionId) {
-    showItemDetail(r);
-    return;
-  }
-  const b = r.data;
-  const src = original.find((x) => sourceId(x) === id);
-  $('#detail-body').innerHTML =
-    `<p class="eyebrow">ONE PHYSICAL VOLUME · ${esc(id)}</p><h2>${esc(b.Title)}</h2>${typeof detailMarks === 'function' && !r.historicalOnly && !r.deleted ? detailMarks(r) : ''}${r.historicalOnly ? '<p class="notice">Historical identity only; excluded from the physical-copy count. Which current copy it corresponds to is unresolved.</p>' : ''}${dl(b)}${contained(
-      b,
-    )
-      .map(
-        (a) => `<div class="notice"><h3>Contained works · part of this volume</h3>${dl(a)}</div>`,
-      )
-      .join(
-        '',
-      )}<div id="copy-discovery"></div><div id="loan-controls"></div><h3>Reader notes</h3>${(r.readers || []).map((n) => '<p>' + esc(n.name) + ' · ' + esc(n.status || 'Status unrecorded') + (n.rating ? ' · ' + '★'.repeat(n.rating) : '') + ' ' + esc(n.note) + '</p>').join('')}<form id="reader-form"><label>Reader<input name="reader" list="reader-names" maxlength="80" required></label><label>Reading status<select name="status"><option value="">Unrecorded</option><option>Want to read</option><option>Unread</option><option>Reading</option><option>Finished</option></select></label><label>Rating<select name="rating"><option value="">Not rated</option><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select></label><label>Family recommendation<input name="note" maxlength="280"></label><button>Save reader note</button></form><button id="edit-copy">Edit this copy</button> <button id="remove-copy">Archive this copy locally</button>${src ? `<details class="history-row"><summary>Unchanged imported record</summary>${dl(src)}</details>` : ''}${HANDOFF.identityGroups
-      .filter((g) => g.currentIds.includes(id) || g.historicalIds.includes(id))
-      .map(
-        (g) =>
-          `<h3>Unresolved historical identity</h3><p>${esc(g.individualMatch)}</p>${g.historicalIds.map((h) => `<details class="history-row"><summary>${esc(h)} · historical record</summary>${dl(state.records.find((r) => r.id === h)?.data || {})}</details>`).join('')}`,
-      )
-      .join('')}<h3>Handoff corrections</h3>${
-      HANDOFF.changes
-        .filter((c) => c['Copy ID'] === id)
-        .map((c) => dl(c))
-        .join('') || '<p>No changes to an original record.</p>'
-    }<h3>Local change history</h3>${
-      state.history
-        .filter((h) => h.id === id)
-        .map(
-          (h) =>
-            `<details class="history-row"><summary>${esc(h.at)} · ${esc(h.action)}</summary><pre>${esc(JSON.stringify(h, null, 2))}</pre></details>`,
-        )
-        .join('') || '<p>No local changes.</p>'
-    }${
-      related(b).length
-        ? '<h3>Audits explicitly referencing this source row</h3>' +
-          related(b)
-            .map((a) => dl(a))
-            .join('')
-        : ''
-    }<p class="small">Other historical corrections are searchable in Corrections & archives. Shelf or title similarities are not treated as proof that an audit belongs to this copy.</p>`;
-  if (typeof setupCopyDiscovery === 'function') setupCopyDiscovery(r);
-  if (typeof setupLoan === 'function') setupLoan(r);
-  if (typeof readerForm === 'function') readerForm(id);
-  $('#edit-copy').onclick = () => {
-    $('#detail').close();
-    edit(id);
-  };
-  $('#remove-copy').onclick = () => {
-    if (
-      confirm(
-        'Archive this physical copy in this browser? The original and change history remain preserved.',
-      )
-    ) {
-      const next = structuredClone(state);
-      next.records.find((x) => x.id === id).deleted = true;
-      next.history.push({ id, at: new Date().toISOString(), action: 'archive', before: b });
-      if (commit(next, 'archiving of ' + (b.Title || 'this copy'), 'Copy archived.')) {
-        $('#detail').close();
-        options();
-        render();
-      }
-    }
-  };
+  if (!r || typeof drawCopyPage !== 'function') return;
+  drawCopyPage(r);
   if (!$('#detail').open) $('#detail').showModal();
 }
 function edit(id = null, prefill = {}, continuing = false) {
   editing = id;
   const r = id ? state.records.find((x) => x.id === id).data : prefill;
   $('#editor-title').textContent = id ? 'Edit this physical copy' : 'Add a separate physical copy';
-  $('#edit-fields').innerHTML = fields
-    .map(
-      (f, i) =>
-        `<label>${esc(f)}${['Notes', 'Edition / Cover'].includes(f) ? `<textarea name="${esc(f)}">${esc(r[f])}</textarea>` : `<input name="${esc(f)}" value="${esc(r[f])}" ${f === 'Title' ? 'required' : ''}>`}</label>`,
-    )
-    .join('');
+  // The few fields that matter first, the rest behind "More details" (adding.js).
+  $('#edit-fields').innerHTML =
+    typeof editFieldsMarkup === 'function'
+      ? editFieldsMarkup(r, !id)
+      : fields
+          .map((f) => `<label>${esc(f)}<input name="${esc(f)}" value="${esc(r[f])}"></label>`)
+          .join('');
   if (!continuing)
     setupStack(
       'book',
       fields.map((id) => ({ id, label: id, type: 'text' })),
       !!id,
     );
+  // The next copy usually goes on the same shelf, so that much is kept unless unticked.
+  if (!id && !continuing)
+    for (const box of $('#book-keep').querySelectorAll('input'))
+      if (['Shelf Code', 'Shelf Area'].includes(box.value)) box.checked = true;
   $('#book-stack-status').textContent = continuing ? 'Copy saved. Ready for the next book.' : '';
+  if (typeof drawAddHints === 'function') drawAddHints();
   if (!$('#editor').open) $('#editor').showModal();
 }
 $('#edit-form').onsubmit = (e) => {
@@ -1030,6 +974,25 @@ function validateProfiles(items) {
         ) &&
         names(p.hide) &&
         names(p.order),
+    );
+}
+/**
+ * How a bookcase is laid out (see bookcase.js): how many cubbies across, and which cubby,
+ * or an empty space, is in each place.
+ */
+function validateLayouts(items) {
+  if (items !== undefined)
+    uniqueIds(
+      items,
+      'bookcase layout',
+      (l) =>
+        Number.isInteger(l.columns) &&
+        l.columns >= 1 &&
+        l.columns <= 12 &&
+        Array.isArray(l.cells) &&
+        l.cells.length <= 400 &&
+        l.cells.every((c) => c === null || (typeof c === 'string' && !!c.trim())) &&
+        new Set(l.cells.filter(Boolean)).size === l.cells.filter(Boolean).length,
     );
 }
 /** A copy's rating: the average of its readers' stars, and how many rated it. */

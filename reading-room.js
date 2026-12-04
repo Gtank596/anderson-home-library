@@ -164,7 +164,7 @@ function finishedLine(r, reader) {
   const when = finishedWhen(r.id, reader);
   return (
     '<button type="button" class="mark-button mark-quiet" data-when>' +
-    esc(when ? 'Finished ' + finishedWords(when) : 'Say when you finished it') +
+    esc(when ? doneWords(r).done + ' ' + finishedWords(when) : 'Say when you finished it') +
     '</button>'
   );
 }

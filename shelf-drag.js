@@ -140,10 +140,9 @@ function moveToCubby(id, code) {
     if (!code || !moveToCubby(id, code)) return;
     // The book is shown in its new cubby, and pointed out there.
     noteChanged([id]);
+    openCubby = code;
     options();
     render();
-    const cubby = document.querySelector('.cubby[data-shelf="' + code + '"]');
-    if (cubby) cubby.open = true;
     flashChanged();
   });
   document.addEventListener('pointercancel', (e) => {

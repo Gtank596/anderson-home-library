@@ -183,6 +183,7 @@ $('#store-verdict').onclick = (e) => {
       Title: $('#store-title').value.trim(),
       Author: $('#store-author').value.trim(),
       ISBN: canonicalISBN($('#store-isbn').value),
+      Format: (typeof filledEdition !== 'undefined' && filledEdition?.binding) || '',
     });
 };
 

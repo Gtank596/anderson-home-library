@@ -144,31 +144,8 @@ function renderHandoff() {
     HANDOFF.placements.length +
     ' placements' +
     (HANDOFF.revision ? ' confirmed ' + HANDOFF.revision : '') +
-    '. Read cubbies left to right, top to bottom. Open a cubby for its books. Unmatched observations stay separate from the physical-copy count.';
-  const query = $('#search').value;
-  const grid = $('#shelf-map-grid');
-  // Redrawing must not close the cubbies someone has open.
-  const open = new Set([...grid.querySelectorAll('details[open]')].map((d) => d.dataset.shelf));
-  const records = active();
-  grid.innerHTML = Array.from({ length: 24 }, (_, i) => {
-    const code = 'P' + String(i + 1).padStart(2, '0');
-    const { rows, copies, unmatched, left } = cubbyContents(code, records);
-    const shown = rows.filter(
-      ({ placement, record }) =>
-        !query ||
-        (placement && norm(Object.values(placement).join(' ')).includes(norm(query))) ||
-        (record && matches(record.data, query)),
-    );
-    return `<details class="cubby" data-shelf="${code}"${open.has(code) ? ' open' : ''}><summary>${code} <span>${copies} ${copies === 1 ? 'copy' : 'copies'}${unmatched ? ' · ' + unmatched + ' unmatched' : ''}</span></summary><ol>${
-      shown
-        .map(({ placement: x, record }) => {
-          const title = record?.data.Title || x.title;
-          return `<li ${x?.sequence ? `value="${x.sequence}"` : ''}>${record ? `<button class="placement-link" data-copy="${esc(record.id)}">${esc(title)}</button>` : `<strong>${esc(title)}</strong>`}<small>${esc(x?.binding || (record ? binding(record.data) : ''))}${record?.loan ? ' · out on loan' : ''}${!x ? ' · placed here since the shelves were last confirmed' : x.sequence === null ? ' · within-cubby order unconfirmed' : ''}${x?.edition_or_cover ? ' · ' + esc(x.edition_or_cover) : ''}</small>${x?.review ? `<p class="small">${esc(x.review)}</p>` : ''}</li>`;
-        })
-        .join('') || `<li>${query ? 'No search matches' : 'Nothing here'}</li>`
-    }</ol>${left ? `<p class="small">${left} ${left === 1 ? 'copy' : 'copies'} confirmed here ${left === 1 ? 'has' : 'have'} since moved.</p>` : ''}</details>`;
-  }).join('');
-  grid.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => detail(b.dataset.copy)));
+    '. Press a cubby to open it, and a spine to open the book. Unmatched observations stay separate from the physical-copy count.';
+  if (typeof drawBookcase === 'function') drawBookcase(active(), $('#search').value);
   $('#handoff-review').innerHTML = HANDOFF.review
     .map(
       (r) =>
@@ -179,25 +156,4 @@ function renderHandoff() {
     ? '<h3>Browser edits preserved</h3><p>These personal values differ from the handoff. Review them before editing a copy.</p>' +
       state.handoffConflicts.map((r) => dl(r)).join('')
     : '';
-}
-
-/** Opens the Pretty Side with a copy's cubby open and pointed out. */
-function showOnMap(id) {
-  const copy = state.records.find((r) => r.id === id),
-    code = copy?.data['Shelf Code'];
-  if (!copy || !code) return;
-  if ($('#detail').open) $('#detail').close();
-  navigate('pretty');
-  // With nothing narrowing the page, the cubby lists everything in it.
-  applyQuery({ sort: $('#sort').value });
-  const cubby = [...$('#shelf-map-grid').querySelectorAll('.cubby')].find(
-    (c) => c.dataset.shelf === code,
-  );
-  if (!cubby) return;
-  cubby.open = true;
-  cubby.classList.add('found');
-  for (const link of cubby.querySelectorAll('[data-copy]'))
-    if (link.dataset.copy === id) link.classList.add('found');
-  cubby.scrollIntoView({ block: 'center' });
-  toast((copy.data.Title || 'This copy') + ' is in ' + code + '.');
 }
