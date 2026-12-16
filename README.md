@@ -268,7 +268,7 @@ A book found there that belongs elsewhere can be moved in without leaving the ch
 
 **Empty a cubby into another.** With a cubby open, **Move everything here to** moves all its books to the cubby you choose, as one change with one Undo.
 
-**The bookcase follows the books.** A cubby holds the copies whose shelf code puts them there now: first the ones the catalog's latest inventory confirmed, in the order they were seen, then any that have been placed there since. A cubby also says how many confirmed copies have since moved away. Observations that were never matched to a copy stay listed as they were.
+**The bookcase follows the books.** A cubby holds the copies whose shelf code puts them there now: first the ones the catalog's latest inventory confirmed, in the order they were seen, then any that have been placed there since. A cubby also says how many confirmed copies have since moved away. Where the inventory saw two copies of one title without telling them apart, the copies that are there stand in those places. Any other observation that was never matched to a copy stays listed as it was.
 
 **Drag a book to move it.** Drag a spine, a book in an open cubby, or a card from the list below, onto a cubby. With a mouse, just drag. On a touch screen, press and hold the book until it lifts, then drag; a quick swipe still scrolls the page. Near the top or bottom edge the page scrolls, so a book far down the list can reach the map. The move is saved at once, recorded in the copy's history, and can be undone from the message that follows. Editing a copy's shelf code does the same without dragging.
 

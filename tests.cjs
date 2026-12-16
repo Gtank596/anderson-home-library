@@ -1303,6 +1303,25 @@ var filled=migrateHandoff(begun);`);
     ),
     '[0,1,0]',
   );
+  // Two copies of one title, seen side by side without knowing which was which, stand in the
+  // two places; neither place is drawn empty beside them. One that has moved has left.
+  now(
+    "var twins = (codes) => codes.map((code, i) => ({ id: 'twin' + i, data: { Title: 'The North’s Edge', 'Shelf Area': 'Pretty Side', 'Shelf Code': code } })), seen = HANDOFF.placements.length; for (const sequence of [1, 2]) HANDOFF.placements.push({ position: 'P20', sequence, title: \"The North's Edge\" })",
+  );
+  assert.equal(
+    now(
+      "JSON.stringify((({rows,copies,unmatched,left})=>[rows.map(r=>r.placement?.sequence+r.record.id),copies,unmatched,left])(cubbyContents('P20',twins(['P20','P20']))))",
+    ),
+    '[["1twin0","2twin1"],2,0,0]',
+  );
+  now("state.records.push(...twins(['P20', 'P19']))");
+  assert.equal(
+    now(
+      "JSON.stringify((({copies,unmatched,left})=>[copies,unmatched,left])(cubbyContents('P20',active())))",
+    ),
+    '[1,0,1]',
+  );
+  now('state.records.splice(-2); HANDOFF.placements.length = seen');
   // Dropping a book on a cubby records the move; dropping it where it already is does nothing.
   assert.equal(now("moveToCubby('source-row-2','P02')"), false);
   assert.equal(now("moveToCubby('source-row-5','P03')"), false);

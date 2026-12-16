@@ -114,6 +114,10 @@ function migrateHandoff(saved, previous = null, force = false) {
  * while its own shelf code says so, so a book moved in the app leaves its old cubby and
  * joins its new one. Each row is { placement, record }: an observation that was never
  * matched to a copy has no record, and a copy that arrived since has no placement.
+ *
+ * With two copies of one title side by side, the catalog may not say which was seen in
+ * which place. The copies of that title that are here stand in those places, and a place
+ * left over because a copy has since moved is counted with the others that have left.
  */
 function cubbyContents(code, records) {
   const here = new Map(records.filter((r) => r.data['Shelf Code'] === code).map((r) => [r.id, r]));
@@ -126,6 +130,22 @@ function cubbyContents(code, records) {
       rows.push({ placement, record: here.get(placement.copy_id) });
       here.delete(placement.copy_id);
     } else left++;
+  }
+  const name = (title) =>
+    norm(title)
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  for (const row of [...rows]) {
+    if (row.record) continue;
+    const same = (r) => name(r.data.Title) === name(row.placement.title),
+      copy = [...here.values()].find(same);
+    if (copy) {
+      row.record = copy;
+      here.delete(copy.id);
+    } else if (active().some(same)) {
+      rows.splice(rows.indexOf(row), 1);
+      left++;
+    }
   }
   for (const record of [...here.values()].sort((x, y) =>
     String(x.data.Title).localeCompare(String(y.data.Title), undefined, { numeric: true }),
