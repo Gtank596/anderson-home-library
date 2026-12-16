@@ -1911,3 +1911,131 @@ body:not(.signing-in) #sync-panel {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+/* ---- The Collection's pages, by number ------------------------------------------------
+   It floats just above the bottom bar while the cards scroll, so turning several pages
+   never means going back down for it, and settles under the last row. */
+.pager {
+  position: sticky;
+  z-index: 5;
+  bottom: calc(var(--tabbar) + 0.6rem + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 1.25rem auto;
+  padding: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+}
+.pager[hidden] {
+  display: none;
+}
+/* The bar for several picked cards takes that place while it is up. */
+main.selecting .pager {
+  position: static;
+}
+.page-numbers {
+  display: flex;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.pager button,
+.pager .page-gap {
+  flex: none;
+  width: 2.75rem;
+  min-width: 0;
+  height: 2.75rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  text-align-last: center;
+}
+.pager select.page-gap.page-gap {
+  appearance: none;
+  /* A menu that looks like the numbers beside it: no arrow, in either theme. */
+  background-image: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pager .page-gap option {
+  background: var(--panel);
+  color: var(--text);
+  text-align: left;
+}
+.pager button:hover:not(:disabled),
+.pager .page-gap:hover {
+  background: var(--hover);
+}
+.pager [aria-current='page'] {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+}
+.pager [aria-current='page']:hover {
+  background: var(--accent);
+}
+.resultbar {
+  scroll-margin-top: 0.75rem;
+}
+@media (max-width: 480px) {
+  /* Nine places across a phone: as wide as they can be, and full height for a finger. */
+  .pager,
+  .page-numbers {
+    gap: 0;
+  }
+  .pager button,
+  .pager .page-gap {
+    flex: 0 1 2.35rem;
+    width: 2.35rem;
+  }
+}
+
+/* ---- Titles that fit their card -------------------------------------------------------
+   Each title has the same room, two smaller lines deep, and a long one shrinks into it
+   (fitTitles in cards.js), so one long title no longer makes a whole row taller. */
+.cards:not(.cards--covers, .cards--list) .card h3 {
+  display: flex;
+  align-items: center;
+  height: 2.2rem;
+  margin: 0;
+  overflow: hidden;
+  line-height: 1.15;
+}
+/* So that a genre running to two lines still ends level with the picture. */
+.cards:not(.cards--covers, .cards--list) .book-card p {
+  margin: 0;
+  line-height: 1.45;
+}
+.card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (max-width: 480px) {
+  /* The bookmark sits a little lower here; a long title stops short of it. */
+  .cards:not(.cards--covers, .cards--list) .card h3 {
+    padding-right: 1.3rem;
+  }
+}
+.card h3.fit-1 {
+  font-size: 1.08rem;
+}
+.card h3.fit-2 {
+  font-size: 0.95rem;
+}
+.card h3.fit-3 {
+  font-size: 0.85rem;
+}

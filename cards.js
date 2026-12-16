@@ -234,9 +234,9 @@ function cardShell(r, info, { kind, key, picture, where, title, body, tags }) {
     (selecting
       ? 'data-pick="' + esc(r.id) + '" aria-pressed="' + picked + '"'
       : 'data-open="' + esc(r.id) + '"') +
-    '>' +
+    '><span class="card-title">' +
     esc(title) +
-    '</button></h3>' +
+    '</span></button></h3>' +
     body +
     (rating.count ? '<span class="card-stars">' + esc(ratingWords(r, true)) + '</span>' : '') +
     (status.line ? '<p class="card-loan">' + status.line + '</p>' : '') +
@@ -498,3 +498,32 @@ $('#detail-body').onclick = (e) => {
     openSeries(d.seriesPage);
   }
 };
+
+// ---- Titles that fit ---------------------------------------------------------------------
+// Every card keeps the same room for its title, so a long one does not make its whole row
+// taller. A title too long for one line is set a little smaller, until two lines of it fit
+// in that room; the very longest end in an ellipsis. The stylesheet has the sizes (fit-1
+// to fit-3 in more.css).
+const titleSteps = ['fit-1', 'fit-2', 'fit-3'];
+function fitTitles() {
+  let titles = [
+    ...document.querySelectorAll('.cards:not(.cards--covers, .cards--list) .card h3'),
+  ].filter((h) => h.clientHeight);
+  for (const h of titles) h.classList.remove(...titleSteps);
+  for (const [i, step] of titleSteps.entries()) {
+    // All are measured before any is changed, so the page is laid out once for each size.
+    titles = titles.filter(
+      (h) => (h.querySelector('.card-title') || h).scrollHeight > h.clientHeight + 1,
+    );
+    for (const h of titles) {
+      if (i) h.classList.remove(titleSteps[i - 1]);
+      h.classList.add(step);
+    }
+  }
+}
+if (typeof MutationObserver === 'function') {
+  // Cards are drawn in several places; wherever new ones appear, their titles are fitted
+  // before they are seen.
+  new MutationObserver(fitTitles).observe($('main'), { childList: true, subtree: true });
+  window.addEventListener('resize', () => requestAnimationFrame(fitTitles));
+}

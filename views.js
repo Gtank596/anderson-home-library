@@ -48,6 +48,97 @@ $('#view-switch').onclick = (e) => {
   render();
 };
 
+// ---- Pages by number ------------------------------------------------------------------------
+/**
+ * What stands between the arrows, for page `at` of `pages` (both counted from 0): page
+ * numbers, and { from, to } for a run left out. There are always seven places when there
+ * are more than seven pages, so nothing moves under the finger from one page to the next.
+ */
+function pageSlots(at, pages) {
+  const run = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i),
+    last = pages - 1;
+  if (pages <= 7) return run(0, last);
+  if (at < 4) return [...run(0, 4), { from: 5, to: last - 1 }, last];
+  if (at > last - 4) return [0, { from: 1, to: last - 5 }, ...run(last - 4, last)];
+  return [0, { from: 1, to: at - 2 }, at - 1, at, at + 1, { from: at + 2, to: last - 1 }, last];
+}
+/** What is on a page, from its first copy to its last: "P08 to P11". '' when sorted by rating. */
+function pageSpan(records, sort) {
+  const field = { shelf: 'Shelf Code', title: 'Title', author: 'Author' }[sort];
+  if (!field || !records.length) return '';
+  const name = (r) =>
+    String(r.data[field] ?? '')
+      .trim()
+      .slice(0, 14)
+      .trim() || (sort === 'shelf' ? 'no shelf code' : 'not recorded');
+  const from = name(records[0]),
+    to = name(records.at(-1));
+  return from === to ? from : from + ' to ' + to;
+}
+function drawPager(result, perPage, sort) {
+  const pages = Math.max(1, Math.ceil(result.length / perPage)),
+    span = (n) => pageSpan(result.slice(n * perPage, (n + 1) * perPage), sort);
+  $('#pager').hidden = pages < 2;
+  $('#prev').disabled = page === 0;
+  $('#next').disabled = page >= pages - 1;
+  $('#page').innerHTML = pageSlots(page, pages)
+    .map((slot) => {
+      if (typeof slot !== 'number')
+        // The pages left out: a menu of them, each with what is on it.
+        return (
+          '<select class="page-gap" aria-label="Go to a page from ' +
+          (slot.from + 1) +
+          ' to ' +
+          (slot.to + 1) +
+          '" title="More pages"><option value="" selected hidden>…</option>' +
+          Array.from({ length: slot.to - slot.from + 1 }, (_, i) => slot.from + i)
+            .map((n) => {
+              const on = span(n);
+              return (
+                '<option value="' + n + '">' + (n + 1) + (on ? ' · ' + esc(on) : '') + '</option>'
+              );
+            })
+            .join('') +
+          '</select>'
+        );
+      return (
+        '<button type="button" data-page="' +
+        slot +
+        '" aria-label="Page ' +
+        (slot + 1) +
+        ' of ' +
+        pages +
+        '"' +
+        (slot === page ? ' aria-current="page"' : '') +
+        ' title="' +
+        esc(span(slot)) +
+        '">' +
+        (slot + 1) +
+        '</button>'
+      );
+    })
+    .join('');
+}
+/** Shows another page of copies, from its top. */
+function goToPage(n) {
+  page = Math.max(0, n);
+  render();
+  const bar = $('#count').closest('.resultbar');
+  if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start' });
+  // The numbers were drawn afresh; the keyboard stays where it was among them.
+  if (document.activeElement === document.body)
+    $('#page').querySelector('[aria-current]')?.focus({ preventScroll: true });
+}
+$('#prev').onclick = () => goToPage(page - 1);
+$('#next').onclick = () => goToPage(page + 1);
+$('#page').onclick = (e) => {
+  const n = e.target.closest('[data-page]')?.dataset.page;
+  if (n !== undefined) goToPage(Number(n));
+};
+$('#page').onchange = (e) => {
+  if (e.target.value !== '') goToPage(Number(e.target.value));
+};
+
 // ---- Filters you choose and arrange ---------------------------------------------------------
 /**
  * The Collection's filters for a reader, in their order: [{ name, shown }]. A filter the

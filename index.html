@@ -425,10 +425,9 @@
               ></div>
               <label
                 >Sort<select id="sort">
-                  <option value="source">Original shelf order</option>
+                  <option value="shelf">Shelf code</option>
                   <option value="title">Title A–Z</option>
                   <option value="author">Author A–Z</option>
-                  <option value="shelf">Shelf code</option>
                   <option value="rating">Highest rated</option>
                 </select></label
               >
@@ -436,18 +435,24 @@
             <!-- What is narrowing the list right now, each with a way to drop it. -->
             <div id="active-filters" class="active-filters" hidden></div>
             <div id="cards" class="cards"></div>
-            <div class="pager">
-              <button id="prev" aria-label="Previous" title="Previous" data-icon-button="only">
+            <!-- The pages by number; it stays in reach while the cards scroll (views.js). -->
+            <nav id="pager" class="pager" aria-label="Pages of copies" hidden>
+              <button
+                id="prev"
+                aria-label="Previous page"
+                title="Previous page"
+                data-icon-button="only"
+              >
                 <svg class="ui-icon" aria-hidden="true" focusable="false">
                   <use href="#icon-previous"></use>
                 </svg></button
-              ><span id="page"></span
-              ><button id="next" aria-label="Next" title="Next" data-icon-button="only">
+              ><span id="page" class="page-numbers"></span
+              ><button id="next" aria-label="Next page" title="Next page" data-icon-button="only">
                 <svg class="ui-icon" aria-hidden="true" focusable="false">
                   <use href="#icon-next"></use>
                 </svg>
               </button>
-            </div>
+            </nav>
           </section>
         </div>
       </section>

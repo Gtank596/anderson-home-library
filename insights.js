@@ -212,5 +212,5 @@ $('#insight-charts').onclick = (e) => {
   if (!row) return;
   navigate('catalog');
   if (selectedSet !== 'books') chooseCollection('books');
-  applyQuery({ sort: 'source', fields: { [row.dataset.open]: row.dataset.value } });
+  applyQuery({ fields: { [row.dataset.open]: row.dataset.value } });
 };

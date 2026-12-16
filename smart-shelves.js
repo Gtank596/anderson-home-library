@@ -109,7 +109,13 @@ $('#active-filters').onclick = (e) => {
 };
 
 // ---- Saved shelves -------------------------------------------------------------------
-const shelfQuery = (parts) => ({ search: '', quality: '', sort: 'source', fields: {}, ...parts });
+const shelfQuery = (parts) => ({
+  search: '',
+  quality: '',
+  sort: sortOrders[0],
+  fields: {},
+  ...parts,
+});
 // Shelves every library has. They are shown only while they hold something.
 const builtInShelves = [
   { id: 'builtin-bookmarked', name: 'Bookmarked', query: shelfQuery({ quality: 'bookmarked' }) },

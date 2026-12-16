@@ -484,13 +484,6 @@ aside label {
 .detail-mark {
   margin: 0 0 1rem;
 }
-.pager {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 1.2rem;
-  padding: 2rem;
-}
 #backup-page button,
 #sync-panel button,
 .import-button {
@@ -909,6 +902,8 @@ button[data-icon-button='only'] {
 }
 #collection-switch {
   position: relative;
+  /* Its menu opens over the search and everything else below it, and under the bottom bar. */
+  z-index: 6;
   margin: 1rem 0;
 }
 #collection-menu {

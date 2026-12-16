@@ -480,6 +480,28 @@ function addedDates() {
 function queryContext() {
   return { today: localDay(), added: addedDates(), bookmarks: bookmarkedIds() };
 }
+// The ways to sort, the usual one first. A shelf saved with an order that is no longer
+// offered (the original shelf order) is shown in the usual one.
+const sortOrders = ['shelf', 'title', 'author', 'rating'];
+const sortOf = (name) => (sortOrders.includes(name) ? name : sortOrders[0]);
+/** Puts copies in one of those orders. A copy with nothing recorded there comes last. */
+function sortCopies(records, sort) {
+  if (sort === 'rating')
+    // The best rated first; a copy nobody has rated comes after every one that has been.
+    return records.sort(
+      (a, b) =>
+        copyRating(b).average - copyRating(a).average || copyRating(b).count - copyRating(a).count,
+    );
+  const by = (a, b, field) => {
+    const x = String(a.data[field] ?? '').trim(),
+      y = String(b.data[field] ?? '').trim();
+    return Number(!x) - Number(!y) || x.localeCompare(y, undefined, { numeric: true });
+  };
+  // Within one shelf the copies keep the order they were recorded in, which is how they stand.
+  if (sort === 'shelf')
+    return records.sort((a, b) => by(a, b, 'Shelf Code') || by(a, b, 'Shelf Area'));
+  return records.sort((a, b) => by(a, b, sort === 'title' ? 'Title' : 'Author'));
+}
 /** How the collection is being narrowed right now, read from the page. */
 function currentQuery() {
   const fields = {};
@@ -488,7 +510,7 @@ function currentQuery() {
   return {
     search: $('#search').value || '',
     quality: $('#quality').value || '',
-    sort: $('#sort').value || 'source',
+    sort: sortOf($('#sort').value),
     fields,
   };
 }
@@ -496,7 +518,7 @@ function currentQuery() {
 function applyQuery(query) {
   $('#search').value = query.search || '';
   $('#quality').value = query.quality || '';
-  $('#sort').value = query.sort || 'source';
+  $('#sort').value = sortOf(query.sort);
   for (const s of $('#filters').querySelectorAll('select'))
     s.value = query.fields?.[s.dataset.field] || '';
   page = 0;
@@ -591,19 +613,7 @@ function render() {
   // The menus say how many copies each choice would show, and saved shelves their totals.
   if (typeof drawFilterCounts === 'function') drawFilterCounts(pool, query, context);
   if (typeof drawShelfChips === 'function') drawShelfChips(pool, query, context);
-  const sort = query.sort;
-  if (sort === 'rating')
-    // The best rated first; a copy nobody has rated comes after every one that has been.
-    result.sort(
-      (a, b) =>
-        copyRating(b).average - copyRating(a).average || copyRating(b).count - copyRating(a).count,
-    );
-  else if (sort !== 'source') {
-    const f = { title: 'Title', author: 'Author', shelf: 'Shelf Code' }[sort];
-    result.sort((a, b) =>
-      String(a.data[f] ?? '').localeCompare(String(b.data[f] ?? ''), undefined, { numeric: true }),
-    );
-  }
+  sortCopies(result, query.sort);
   page = Math.min(page, Math.max(0, Math.ceil(result.length / perPage) - 1));
   $('#count').textContent =
     `${result.length} physical ${result.length === 1 ? 'copy' : 'copies'}${view === 'pretty' ? ' in ' + shownArea : ''}`;
@@ -624,9 +634,7 @@ function render() {
         ? '<button type="button" class="row-action" data-clear>Clear the filters</button>'
         : '') +
       '</div>';
-  $('#page').textContent = `Page ${page + 1} of ${Math.max(1, Math.ceil(result.length / perPage))}`;
-  $('#prev').disabled = page === 0;
-  $('#next').disabled = (page + 1) * perPage >= result.length;
+  if (typeof drawPager === 'function') drawPager(result, perPage, query.sort);
   if (typeof drawFilterBar === 'function') drawFilterBar();
   if (view === 'home' && typeof drawToday === 'function') drawToday();
   if (view === 'activity' && typeof drawActivity === 'function') drawActivity();
@@ -810,14 +818,6 @@ $('#quality').onchange = () => {
   render();
 };
 $('#clear').onclick = () => applyQuery({ sort: $('#sort').value });
-$('#prev').onclick = () => {
-  page--;
-  render();
-};
-$('#next').onclick = () => {
-  page++;
-  render();
-};
 $('#add').onclick = () => edit();
 $('#audit-section').innerHTML = Object.keys(audits)
   .map((k) => `<option>${esc(k)}</option>`)

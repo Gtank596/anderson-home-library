@@ -195,7 +195,7 @@ function page(globals = {}, saved = new Map(), realVault = false) {
   const el = (selector) => {
     if (!nodes.has(selector))
       nodes.set(selector, {
-        value: selector === '#sort' ? 'source' : '',
+        value: selector === '#sort' ? 'shelf' : '',
         innerHTML: '',
         textContent: '',
         dataset: {},
@@ -1549,7 +1549,10 @@ var filled=migrateHandoff(begun);`);
   assert.equal(now("drawn.includes('<b>bold</b>')"), false);
   assert.match(now('drawn'), /^<article class="card book-card" data-id="n">/);
   assert.match(now('drawn'), /<span class="location">G01 · Main Shelves<\/span>/);
-  assert.match(now('drawn'), /class="card-open" data-open="n">A &lt;b&gt;bold&lt;\/b&gt; title</);
+  assert.match(
+    now('drawn'),
+    /class="card-open" data-open="n"><span class="card-title">A &lt;b&gt;bold&lt;\/b&gt; title</,
+  );
   assert.match(now('drawn'), /data-bookmark="n" aria-pressed="true"/);
   assert.match(
     now("bookCard(onCard({ id: 'm', loan: { borrower: 'Sam', date: '2026-02-01' } }), info)"),
@@ -2792,6 +2795,76 @@ var filled=migrateHandoff(begun);`);
   );
   console.log(
     'PASS: search that finds everything and forgives a slip, recent searches, lists in order with notes and progress, and the activity told as a story.',
+  );
+
+  // ---- Sorting, and pages by number ------------------------------------------------------------------
+  now(
+    "var copy = (id, code, area, title = id) => ({ id, data: { Title: title, 'Shelf Code': code, 'Shelf Area': area } })",
+  );
+  // By shelf code unless someone chooses otherwise: numbers as numbers, one area at a time, and
+  // within a shelf the order the copies were recorded in. No shelf recorded comes last.
+  assert.equal(
+    now(
+      "sortCopies([copy('lost', '', ''), copy('b', 'G10', 'Main'), copy('a', 'G2', 'Main'), copy('second', 'G2', 'Attic', 'Z'), copy('third', 'G2', 'Attic', 'A')], 'shelf').map(r => r.id).join()",
+    ),
+    'second,third,a,b,lost',
+  );
+  assert.equal(
+    now(
+      "sortCopies([copy('1', '', '', ''), copy('2', '', '', 'Zebra'), copy('3', '', '', 'Apple')], 'title').map(r => r.id).join()",
+    ),
+    '3,2,1',
+  );
+  // A shelf saved in the original shelf order, which is no longer offered, opens by shelf code.
+  now("applyQuery({ search: '', quality: '', sort: 'source', fields: {} })");
+  assert.equal(now("currentQuery().sort + ' ' + $('#sort').value"), 'shelf shelf');
+  now("applyQuery({ sort: 'title' })");
+  assert.equal(now('currentQuery().sort'), 'title');
+  now('applyQuery({})');
+  // Between the arrows: every page when there are few; otherwise always seven places, with the
+  // first and last page, the ones beside this one, and the rest behind an ellipsis.
+  now(
+    "var slots = (at, pages) => pageSlots(at, pages).map(s => typeof s === 'number' ? (s === at ? '[' + (s + 1) + ']' : s + 1) : (s.from + 1) + '-' + (s.to + 1)).join(' ')",
+  );
+  assert.equal(now('slots(0, 1)'), '[1]');
+  assert.equal(now('slots(2, 7)'), '1 2 [3] 4 5 6 7');
+  assert.equal(now('slots(0, 24)'), '[1] 2 3 4 5 6-23 24');
+  assert.equal(now('slots(3, 24)'), '1 2 3 [4] 5 6-23 24');
+  assert.equal(now('slots(4, 24)'), '1 2-3 4 [5] 6 7-23 24');
+  assert.equal(now('slots(19, 24)'), '1 2-18 19 [20] 21 22-23 24');
+  assert.equal(now('slots(20, 24)'), '1 2-19 20 [21] 22 23 24');
+  // However many pages there are, each is reachable from each, once.
+  assert.equal(
+    now(
+      '[8, 9, 10, 24].every(pages => Array.from({ length: pages }, (_, at) => pageSlots(at, pages)).every(s => s.length === 7 && s.flatMap(x => typeof x === "number" ? [x] : Array.from({ length: x.to - x.from + 1 }, (_, i) => x.from + i)).join() === Array.from({ length: pages }, (_, i) => i).join()))',
+    ),
+    true,
+  );
+  // The menu behind an ellipsis says what is on each page.
+  assert.equal(
+    now("pageSpan([copy('a', 'P08', 'x'), copy('b', 'P11', 'x')], 'shelf')"),
+    'P08 to P11',
+  );
+  assert.equal(
+    now("pageSpan([copy('a', 'P08', 'x'), copy('b', '', '')], 'shelf')"),
+    'P08 to no shelf code',
+  );
+  assert.equal(
+    now("pageSpan([copy('a', 'P08', 'x')], 'shelf') + pageSpan([copy('a', 'P08', 'x')], 'rating')"),
+    'P08',
+  );
+  now(
+    "page = 5; drawPager(Array.from({ length: 240 }, (_, i) => copy('c' + i, 'S' + (i + 1), '<x>')), 24, 'shelf')",
+  );
+  assert.match(
+    now("$('#page').innerHTML"),
+    /data-page="0".*<option value="1">2 · S25 to S48<\/option>.*data-page="5" aria-label="Page 6 of 10" aria-current="page" title="S121 to S144">6</s,
+  );
+  now("drawPager([copy('a', 'P08', 'x')], 24, 'shelf')");
+  assert.equal(now("$('#pager').hidden"), true);
+  now('page = 0');
+  console.log(
+    'PASS: copies sorted by shelf code unless asked otherwise, and the pages of the Collection by number.',
   );
 
   // ---- The page itself ---------------------------------------------------------
