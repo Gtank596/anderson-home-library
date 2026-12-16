@@ -218,14 +218,17 @@ function misplace(ids) {
   }
   return commit(next);
 }
-/** The copies their shelf's latest check did not find, and that have not turned up since. */
+/**
+ * The copies their shelf's latest check did not find, and that have not turned up since,
+ * with any still listed on a shelf that does not exist.
+ */
 function notFoundYet(records, history, area) {
-  return bookcaseLayout(records, undefined, area)
-    .cells.filter(Boolean)
-    .flatMap((code) => {
-      const missing = new Set(lastCheck(history, cubbyPlace(area, code))?.missing || []);
-      return cubbyCopies(records, area, code).filter((r) => missing.has(r.id) && !r.loan);
-    });
+  const { cells, strays } = bookcaseLayout(records, undefined, area);
+  return cells.filter(Boolean).flatMap((code) => {
+    if (strays.includes(code)) return cubbyCopies(records, area, code).filter((r) => !r.loan);
+    const missing = new Set(lastCheck(history, cubbyPlace(area, code))?.missing || []);
+    return cubbyCopies(records, area, code).filter((r) => missing.has(r.id) && !r.loan);
+  });
 }
 
 // ---- The shelf in hand --------------------------------------------------------------------------
@@ -277,10 +280,13 @@ function chooseShelf(area = '') {
   // The fullest bookcase other than the Pretty Side has the most to do.
   if (!areas.includes(shelveArea)) shelveArea = areas[1] || areas[0];
   setShelveStage('choose');
-  const codes = bookcaseLayout(books, undefined, shelveArea).cells.filter(Boolean),
+  const codes = realShelves(books, shelveArea),
+    { strays } = bookcaseLayout(books, undefined, shelveArea),
     checks = new Map(codes.map((c) => [c, lastCheck(state.history, cubbyPlace(shelveArea, c))])),
     done = codes.filter((c) => checks.get(c)).length,
     lost = notFoundYet(books, state.history, shelveArea);
+  const astray = strays.map((c) => [c, cubbyCopies(books, shelveArea, c).length]),
+    strayed = astray.reduce((n, [, count]) => n + count, 0);
   $('#shelve-title').textContent = 'Which shelf?';
   $('#shelve-count').textContent = done + ' of ' + codes.length + ' checked';
   $('#shelve-choose').innerHTML =
@@ -317,7 +323,16 @@ function chooseShelf(area = '') {
         );
       })
       .join('') +
-    '</div><form id="shelve-new" class="shelve-type"><label>A shelf that is not here yet<input name="code" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="G38"></label><button>Start it</button></form>' +
+    '</div>' +
+    (strayed
+      ? '<p class="small">' +
+        strayed +
+        (strayed === 1 ? ' book is' : ' books are') +
+        ' still listed on shelves that are not here (' +
+        esc(astray.map(([c, n]) => c + ': ' + n).join(', ')) +
+        '). Each moves to its real shelf when you scan it.</p>'
+      : '') +
+    '<form id="shelve-new" class="shelve-type"><label>A shelf that is not here yet<input name="code" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="G38"></label><button>Start it</button></form>' +
     (lost.length
       ? '<details class="shelve-lost"><summary>Not found on any shelf yet: ' +
         lost.length +
@@ -336,7 +351,9 @@ function chooseShelf(area = '') {
   $('#shelve-new').onsubmit = (e) => {
     e.preventDefault();
     const code = e.target.elements.code.value.trim().toUpperCase();
-    if (code) startShelf(shelveArea, code);
+    if (!code) return;
+    addShelf(shelveArea, code);
+    startShelf(shelveArea, code);
   };
 }
 const shortDay = (at) =>
@@ -767,7 +784,7 @@ $('#shelve-finish').onclick = () => shelfDone();
 // ---- Shelf done, and the next ---------------------------------------------------------------------------------
 /** The shelf that comes after one in its bookcase, or ''. */
 function nextShelf(area, code) {
-  const codes = bookcaseLayout(active(), undefined, area).cells.filter(Boolean);
+  const codes = realShelves(active(), area);
   return codes[codes.indexOf(code) + 1] || '';
 }
 function shelfDone() {

@@ -262,6 +262,7 @@ Each bookcase's layout is part of the library, so every device draws the same on
 - A book with no barcode is under **Still to find**: press it there, or type its title. A hand-held barcode scanner can type into the same box.
 - **Shelf done** lists what should have been there and was not scanned. Those can be left: each moves by itself when it turns up on a later shelf. Or put them in **Misplaced**. Saving records the shelf check and goes on to the next shelf.
 - The list of shelves shows which have been checked, and what has **not been found on any shelf yet**.
+- Once a bookcase has been arranged, its shelves are the ones you set out, empty ones included. Books still listed on a shelf that is not among them are shown apart, under the bookcase, until they are scanned or moved.
 - A shelf left half done carries on where it was, for a day. Changes are shared with the family once for each shelf, when it is done.
 
 **Check a cubby.** Open a cubby and choose **Check this cubby**. Press each book you can see on the shelf, on its spine or in the list; **All here** ticks the lot. **Save the check** records what was there, what is out on loan, and what was not seen, as a shelf check in the history, and the cubby says when it was last checked. Shelf inventory, under the collection's name, still does the same from a list.

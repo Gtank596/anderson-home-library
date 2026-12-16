@@ -69,18 +69,33 @@ function validLayout(layout) {
 }
 /**
  * The layout to draw for an area: the one saved with the library, or the usual one,
- * followed by any cubby of that area that holds books and has no place in it yet.
- * `saved` may be given; null means "as if nothing were saved".
+ * followed by any cubby of that area that holds books and has no place in it yet. Once
+ * someone has said what shelves there are, those last ones are `strays`: books listed on a
+ * shelf the bookcase does not have. They are kept apart from the real ones wherever the
+ * bookcase is shown. `saved` may be given; null means "as if nothing were saved".
  */
 function bookcaseLayout(records = active(), saved, area = prettyArea) {
   if (saved === undefined) saved = (state.layouts || []).find((l) => l.id === layoutId(area));
   const base = validLayout(saved) ? saved : usualLayout(area, records),
     cells = [...base.cells],
-    placed = new Set(cells.filter(Boolean));
+    placed = new Set(cells.filter(Boolean)),
+    more = areaCodes(records, area).filter((code) => !placed.has(code));
   return {
     columns: base.columns,
-    cells: [...cells, ...areaCodes(records, area).filter((code) => !placed.has(code))],
+    cells: [...cells, ...more],
+    strays: base === saved ? more : [],
   };
+}
+/** The shelves a bookcase really has, in order. */
+function realShelves(records, area) {
+  const { cells, strays } = bookcaseLayout(records, undefined, area);
+  return cells.filter((code) => code && !strays.includes(code));
+}
+/** Gives a shelf a place at the end of a bookcase whose shelves have been set out. */
+function addShelf(area, code) {
+  const saved = (state.layouts || []).find((l) => l.id === layoutId(area));
+  if (!saved || saved.cells.includes(code)) return;
+  saveLayout({ columns: saved.columns, cells: [...saved.cells, code] }, area);
 }
 /** Saves a layout for every device. The usual one is not kept: it is what is drawn anyway. */
 function saveLayout(layout, area = prettyArea) {
@@ -268,7 +283,28 @@ function drawBookcase(all, query) {
       layout.cells.filter(Boolean).length +
       (layout.cells.filter(Boolean).length === 1 ? ' cubby' : ' cubbies') +
       '. Press a cubby to open it, and a spine to open the book.';
+  // Books listed on a shelf this bookcase does not have, under it and not among its shelves.
+  const strays = (!arranging && layout.strays) || [];
+  $('#shelf-strays').hidden = !strays.length;
+  $('#shelf-strays').innerHTML = strays.length
+    ? '<span>Listed on shelves that are not here:</span>' +
+      strays
+        .map(
+          (code) =>
+            '<button type="button" class="chip" data-stray="' +
+            esc(code) +
+            '" aria-pressed="' +
+            (code === openCubby) +
+            '">' +
+            esc(code) +
+            ' <span class="chip-count">' +
+            cubbyCopies(records, bookcaseArea, code).length +
+            '</span></button>',
+        )
+        .join('')
+    : '';
   grid.innerHTML = layout.cells
+    .filter((code) => !strays.includes(code))
     .map((code, i) => {
       if (arranging)
         return (
@@ -320,7 +356,9 @@ function drawOpenCubby(records, hit, typed, layout) {
   const { rows, copies, unmatched, left } = cubbyContents(openCubby, records),
     shown = rows.filter(hit),
     last = lastCheck(state.history, cubbyPlace(bookcaseArea, openCubby)),
-    others = layout.cells.filter((code) => code && code !== openCubby);
+    others = layout.cells.filter(
+      (code) => code && code !== openCubby && !layout.strays?.includes(code),
+    );
   const typing = document.activeElement?.id === 'cubby-find';
   // How many of the books here have no picture yet (pictures.js).
   const bare =
@@ -531,15 +569,17 @@ $('#bookcase-tools').onclick = (e) => {
   if (e.target.closest('[data-shelving]')) return openShelving(bookcaseArea);
   if (e.target.closest('[data-labels]')) {
     // Every cubby of this bookcase, in the order they stand in it.
-    const places = bookcaseLayout(active(), undefined, bookcaseArea)
-      .cells.filter(Boolean)
-      .map((code) => cubbyPlace(bookcaseArea, code));
+    const places = realShelves(active(), bookcaseArea).map((code) =>
+      cubbyPlace(bookcaseArea, code),
+    );
     return printShelfLabels(places, places);
   }
   const action = e.target.closest('button[data-arrange]')?.dataset.arrange;
   if (!action) return;
   if (action === 'start') {
-    arranging = bookcaseLayout(active(), undefined, bookcaseArea);
+    // Only its real shelves are arranged; any other can be given a place as a new cubby.
+    const { columns, cells, strays } = bookcaseLayout(active(), undefined, bookcaseArea);
+    arranging = { columns, cells: cells.filter((code) => !strays.includes(code)) };
     pickedCell = -1;
     openCubby = '';
   } else if (action === 'cancel') arranging = null;
@@ -593,6 +633,14 @@ $('#shelf-map-grid').onclick = (e) => {
     openCubby = openCubby === head.dataset.cubby ? '' : head.dataset.cubby;
     render();
   }
+};
+$('#shelf-strays').onclick = (e) => {
+  const code = e.target.closest('[data-stray]')?.dataset.stray;
+  if (!code) return;
+  foundCopy = '';
+  checking = null;
+  openCubby = openCubby === code ? '' : code;
+  render();
 };
 $('#cubby-open').onclick = (e) => {
   const button = e.target.closest('button');

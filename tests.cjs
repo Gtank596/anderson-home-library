@@ -2435,7 +2435,7 @@ var filled=migrateHandoff(begun);`);
     now(
       "JSON.stringify(bookcaseLayout(cased, { id: 'pretty', columns: 2, cells: ['P02', null, 'P01'] }))",
     ),
-    '{"columns":2,"cells":["P02",null,"P01","P31"]}',
+    '{"columns":2,"cells":["P02",null,"P01","P31"],"strays":["P31"]}',
   );
   assert.equal(now("bookcaseLayout(cased, { id: 'pretty', columns: 99, cells: [] }).columns"), 4);
   assert.equal(
@@ -2490,7 +2490,7 @@ var filled=migrateHandoff(begun);`);
   );
   assert.equal(
     now("JSON.stringify(bookcaseLayout(rooms, null, 'Attic'))"),
-    '{"columns":1,"cells":["A1"]}',
+    '{"columns":1,"cells":["A1"],"strays":[]}',
   );
   assert.equal(
     now("layoutId('Pretty Side') + ' ' + layoutId('Main Shelves')"),
@@ -2500,7 +2500,7 @@ var filled=migrateHandoff(begun);`);
     now(
       "JSON.stringify(bookcaseLayout(rooms, { id: 'area:Main Shelves', columns: 3, cells: ['G10', null] }, 'Main Shelves'))",
     ),
-    '{"columns":3,"cells":["G10",null,"G2"]}',
+    '{"columns":3,"cells":["G10",null,"G2"],"strays":["G2"]}',
   );
   // Each area's arrangement is saved under its own name, beside the others.
   now(
@@ -3478,6 +3478,22 @@ var filled=migrateHandoff(begun);`);
     'Misplaced|Misplaced',
   );
   assert.equal(now("nextShelf('Pretty Side', 'P03') + nextShelf('Pretty Side', 'P24')"), 'P04');
+  // Once someone has said what shelves there are, an empty one stays and one that does not
+  // exist is kept apart: not walked to, and its books wait to turn up.
+  now("saveLayout({ columns: 3, cells: ['G1', 'G2', 'G3'] }, 'Main Shelves')");
+  now(
+    "state.records.find(r => r.id === 'r1').data['Shelf Area'] = 'Main Shelves'; state.records.find(r => r.id === 'r1').data['Shelf Code'] = 'G10'",
+  );
+  assert.equal(now("realShelves(active(), 'Main Shelves').join()"), 'G1,G2,G3');
+  assert.equal(now("bookcaseLayout(active(), undefined, 'Main Shelves').strays.join()"), 'G10');
+  assert.equal(now("nextShelf('Main Shelves', 'G2') + nextShelf('Main Shelves', 'G3')"), 'G3');
+  assert.equal(
+    now("notFoundYet(active(), state.history, 'Main Shelves').some(r => r.id === 'r1')"),
+    true,
+  );
+  now("addShelf('Main Shelves', 'G4'); addShelf('Main Shelves', 'G4')");
+  assert.equal(now("realShelves(active(), 'Main Shelves').join()"), 'G1,G2,G3,G4');
+  assert.equal(now("bookcaseLayout(active(), null, 'Main Shelves').strays.length"), 0);
   // A shelf is shared once it is done, not at every book.
   now("shelveStage = 'scan'; shelveShareUntil = 0");
   assert.equal(now('shelveHoldsSync()'), true);
