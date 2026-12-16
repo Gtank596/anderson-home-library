@@ -206,6 +206,8 @@ async function commitArchive(next, photos) {
   if (!photos.length) return commit(next);
   const db = await photoReady;
   if (!db) throw Error('Photo storage is unavailable.');
+  // Their copies are saved a moment later, so a sync meanwhile leaves these alone.
+  for (const [key] of photos) photosFresh.set(key, Date.now());
   await storePhotos(db, photos);
   if (!commit(next)) return false;
   for (const [key, blob] of photos) {

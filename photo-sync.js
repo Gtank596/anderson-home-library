@@ -4,8 +4,13 @@
 // Each photo is one file in the repository's `photos` folder. A sync compares
 // three lists of fingerprints: the photos on this device, the files in the
 // folder, and what the two held the last time they agreed. From those it works
-// out which photos to send and which to fetch. The app never deletes a photo,
-// so a photo missing on one side is simply copied across.
+// out which photos to send and which to fetch. A photo missing on one side is
+// copied across, with one exception: a photo of something from another collection
+// that no copy uses any more, because a new one took its place, is taken out of the
+// folder and off every device. (A book's photo keeps its name when it is replaced, so
+// the new one simply takes over the file.) GitHub keeps what a file used to be in the
+// repository's history all the same, so a new photo waits two minutes before it is
+// sent: one taken again straight away never gets there.
 //
 // While nothing has changed on either side, a sync asks GitHub for nothing extra.
 const photoFolder = 'photos';
@@ -61,24 +66,47 @@ function photoPlan(local, remote, base) {
   return { upload: upload.sort(), download: download.sort() };
 }
 
+/** The photos that copies from other collections use, archived copies included. */
+function itemPhotosInUse(records) {
+  const used = new Set();
+  for (const r of records)
+    if (r.collectionId)
+      for (const value of Object.values(r.data || {}))
+        if (typeof value === 'string' && value.startsWith('item-photo/')) used.add(value);
+  return used;
+}
+/** Whether a photo has been replaced and nothing uses it. A book's photo never is. */
+const isSparePhoto = (key, used) => key.startsWith('item-photo/') && !used.has(key);
+
 // A new session compares once; after that, only when something changed.
 let photosDirty = true;
 const photoShas = new Map();
+// The photos saved on this device and not sent yet, with when each was saved.
+const photosFresh = new Map();
+const photoWait = 120000;
+const photoIsFresh = (key, now = Date.now()) => now - (photosFresh.get(key) ?? 0) < photoWait;
 /** Called whenever a photo is saved on this device. */
 function photosChanged(key) {
   photosDirty = true;
-  if (key) photoShas.delete(key);
-  else photoShas.clear();
+  if (key) {
+    photoShas.delete(key);
+    photosFresh.set(key, Date.now());
+  } else photoShas.clear();
   if (typeof syncStateChanged === 'function') syncStateChanged();
 }
 const storePhoto = (db, key, blob) => storePhotos(db, [[key, blob]]);
 /**
  * Brings this device's photos and the repository's `photos` folder into step.
- * `api` reaches the repository ({ repo, get(path), put(path, body) }); `listing` is the
- * repository's top-level file list, already fetched by the sync; `say` reports progress.
+ * `api` reaches the repository ({ repo, get(path), put(path, body), remove(path, body) });
+ * `listing` is the repository's top-level file list, already fetched by the sync; `say`
+ * reports progress; `now` sends new photos without their usual wait.
  * Resolves to { sent, fetched, more }, or null when there was nothing to compare.
+ *
+ * It runs once the catalog is in step, and the file list is older than that catalog. So
+ * every photo in the folder was already in use by the catalog this device has just read,
+ * unless it has been replaced since.
  */
-async function syncPhotos(api, listing, say) {
+async function syncPhotos(api, listing, say, now = false) {
   const db = await photoReady;
   if (!db) return null;
   const folder = Array.isArray(listing)
@@ -107,11 +135,44 @@ async function syncPhotos(api, listing, say) {
     blobs.set(photoFileName(key), blob);
   }
 
+  // What has been replaced goes from the folder and from this device, and is never sent.
+  const used = itemPhotosInUse(state.records),
+    spare = (name) => isSparePhoto(photoKeyFromFile(name), used);
+  let removed = 0,
+    left = 0;
+  for (const name of Object.keys(remote).filter(spare)) {
+    if (removed < photoBatch) {
+      await api.remove('/contents/' + photoFolder + '/' + name, {
+        message: 'Remove a replaced library photo',
+        sha: remote[name],
+      });
+      removed++;
+    } else left++;
+    delete remote[name];
+  }
+  const gone = Object.keys(local).filter(spare);
+  for (const name of gone) delete local[name];
+  // One saved a moment ago may belong to a copy that is just being saved.
+  await dropPhotos(
+    db,
+    gone.map(photoKeyFromFile).filter((key) => !photoIsFresh(key)),
+  );
+
   const plan = photoPlan(local, remote, base.files);
+  const waiting = plan.upload.filter((name) => !now && photoIsFresh(photoKeyFromFile(name)));
+  plan.upload = plan.upload.filter((name) => !waiting.includes(name));
   const total = plan.upload.length + plan.download.length;
   const files = {};
+  // A photo has been shared, unless it was taken again while that was happening.
+  const shared = (name) => {
+    const key = photoKeyFromFile(name);
+    if (photoShas.get(key) === local[name]) photosFresh.delete(key);
+  };
   for (const name of Object.keys(local))
-    if (local[name] === remote[name]) files[name] = local[name];
+    if (local[name] === remote[name]) {
+      files[name] = local[name];
+      shared(name);
+    }
   let step = 0,
     sent = 0,
     fetched = 0;
@@ -138,16 +199,22 @@ async function syncPhotos(api, listing, say) {
       ...(remote[name] ? { sha: remote[name] } : {}),
     });
     files[name] = local[name];
+    shared(name);
     sent++;
   }
-  const more = sent + fetched < total;
+  const more = sent + fetched < total || left > 0 || waiting.length > 0;
+  // A replacement that has not been sent yet is measured against what it replaces next
+  // time too; without that, the old picture would come back over it.
+  for (const name of [...waiting, ...plan.upload, ...plan.download])
+    if (!files[name] && base.files[name]) files[name] = base.files[name];
   // After sending, the folder's own fingerprint has changed; the next sync reads it afresh.
   await writeDeviceNote('photo-sync', {
     repo: api.repo,
-    tree: sent || more ? null : (folder?.sha ?? null),
+    tree: sent || removed || more ? null : (folder?.sha ?? null),
     files,
   });
-  photosDirty = more;
+  // A photo saved while this was running is still to be sent.
+  photosDirty = more || photosFresh.size > 0;
   if (fetched) render();
   return { sent, fetched, more };
 }

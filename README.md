@@ -449,6 +449,8 @@ How it behaves:
 - Edits made offline stay on the device and sync when the connection is back.
 - The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, bookmarks, named lists, ratings, reading goals, the bookcase's layout, each reader's look, collections and change history.
 - **Photos are shared too.** Each photo is a file in the private repository's `photos` folder. A photo added on one device, including a fetched cover, appears on the others after their next sync. When two devices replace the same picture, the shared one is kept on both. Up to twenty photos are sent or fetched per sync; the rest follow.
+- **Photos are kept small.** Every picture, taken or fetched, is reduced to at most 1,000 pixels on its longer side and saved as a JPEG.
+- **A photo taken again replaces the old one**, in the `photos` folder and on every device. GitHub still keeps the old picture in the repository's history, as it does with every file. So a new photo waits two minutes before it is sent, and one you take again in that time never reaches GitHub at all. **Sync now** sends it at once.
 - GitHub's file size limit bounds how much history can be shared. Keep downloading backups as usual.
 - Use the same version of the app on every device before syncing.
 

@@ -50,7 +50,8 @@
     for (const part of sharedParts) if (!same(mine[part], base[part])) count++;
     // A shelf check or an activity adds to the history without changing a copy.
     if (!count && mine.history.length !== base.history.length) count = 1;
-    return count;
+    // New photos count as one. (photo-sync.js, which keeps them, loads after this file.)
+    return count + (typeof photosFresh !== 'undefined' && photosFresh.size ? 1 : 0);
   }
   function updateSyncChip() {
     const chip = $('#sync-chip');
@@ -83,12 +84,20 @@
     busy,
     error: lastError,
     last: lastSynced || devicePref('lastSync') || '',
-    waiting: waitingLines(
-      snapshot(state.records, state.history, state.wishes, state.collections, state),
-      state.syncBase || empty(),
-      state.records,
-      (id) => defaults.get(id),
-    ),
+    waiting: [
+      ...waitingLines(
+        snapshot(state.records, state.history, state.wishes, state.collections, state),
+        state.syncBase || empty(),
+        state.records,
+        (id) => defaults.get(id),
+      ),
+      ...(photosFresh.size
+        ? [
+            (photosFresh.size === 1 ? 'A new photo' : photosFresh.size + ' new photos') +
+              ', kept here for two minutes in case you take it again',
+          ]
+        : []),
+    ],
   });
   globalThis.syncNow = () => {
     if (session) sync(true);
@@ -539,9 +548,15 @@
             repo: s.repo,
             get: async (url) => check(await request(s, url)),
             put: async (url, body) => check(await request(s, url, 'PUT', body)),
+            // Another device may have removed it first, or changed it; the next sync looks again.
+            remove: async (url, body) => {
+              const response = await request(s, url, 'DELETE', body);
+              if (![404, 409, 422].includes(response.status)) await check(response);
+            },
           },
           listing,
           notice,
+          manual,
         );
         if (shared?.fetched)
           toast(

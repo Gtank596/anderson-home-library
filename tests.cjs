@@ -863,7 +863,96 @@ var filled=migrateHandoff(begun);`);
     plan({ a: '1', b: '2', c: '9' }, { b: '2', c: '3', d: '4' }, { c: '3' }),
     planned(['a', 'c'], ['d']),
   );
-  console.log('PASS: photo file names, Git fingerprints, and which photos to send or fetch.');
+  // A device and a repository, each just a list of photos, to sync one with the other.
+  const shed = vm.createContext({
+    atob,
+    btoa,
+    TextEncoder,
+    TextDecoder,
+    Blob,
+    console,
+    crypto: crypto.webcrypto,
+    URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
+  });
+  vm.runInContext(
+    `var held = new Map(), kept = {}, log = [], note = null, photoUrls = new Map(), render = () => {};
+    var state = { records: [{ id: 'item-1', collectionId: 'set-movies', data: { cover: 'item-photo/new', other: 'item-photo/second' } }, { id: 'item-2', collectionId: 'set-movies', deleted: true, data: { cover: 'item-photo/archived' } }, { id: 'b', data: { Title: 'item-photo/not-one' } }] };
+    var photoReady = Promise.resolve({});
+    var readPhotos = async () => [...held].map(([k, text]) => [k, new Blob([text])]);
+    var storePhotos = async (db, all) => { for (const [k, blob] of all) held.set(k, await blob.text()); };
+    var dropPhotos = async (db, keys) => { for (const k of keys) { held.delete(k); photosFresh.delete(k); } };
+    var readDeviceNote = async () => note, writeDeviceNote = async (name, value) => { note = value; };
+    var photoDataURL = async (blob) => 'data:,' + btoa(await blob.text());
+    var sha = (text) => gitBlobSha(new TextEncoder().encode(text));
+    var nameOf = (path) => photoKeyFromFile(path.split('/').at(-1));
+    var api = {
+      repo: 'r',
+      get: async (path) => path.includes('/trees/')
+        ? { tree: await Promise.all(Object.entries(kept).map(async ([k, text]) => ({ type: 'blob', path: photoFileName(k), sha: await sha(text) }))) }
+        : { encoding: 'base64', content: btoa((await Promise.all(Object.values(kept).map(async (t) => [await sha(t), t]))).find(([s]) => path.endsWith(s))[1]) },
+      put: async (path, body) => { kept[nameOf(path)] = atob(body.content); log.push('put ' + nameOf(path)); },
+      remove: async (path, body) => { if (await sha(kept[nameOf(path)]) !== body.sha) throw Error('sha'); delete kept[nameOf(path)]; log.push('remove ' + nameOf(path)); },
+    };
+    var turn = 0;
+    var go = async (now) => { log.length = 0; await syncPhotos(api, [{ name: 'photos', type: 'dir', sha: 'tree' + turn++ }], () => {}, now); return log.join(); };`,
+    shed,
+  );
+  vm.runInContext(fs.readFileSync('photo-sync.js', 'utf8'), shed);
+  const inShed = (code) => vm.runInContext(code, shed);
+  const places = () =>
+    inShed("[...held.keys()].sort().join() + ' | ' + Object.keys(kept).sort().join()");
+  // A replaced photo goes from the folder and the device, whichever still has it. One that a
+  // copy uses stays, an archived copy's included, and so does every photo of a book.
+  inShed(
+    "kept = { 'item-photo/old': '1', 'item-photo/archived': '2', 'b/Cover': '3' }; held = new Map([['item-photo/old', '1'], ['item-photo/new', '4'], ['b/Cover', '3']])",
+  );
+  assert.equal(await inShed('go()'), 'remove item-photo/old,put item-photo/new');
+  assert.equal(
+    places(),
+    'b/Cover,item-photo/archived,item-photo/new | b/Cover,item-photo/archived,item-photo/new',
+  );
+  // A device that has not caught up cannot bring it back for good.
+  inShed("kept['item-photo/old'] = '1'");
+  assert.equal(await inShed('go()'), 'remove item-photo/old');
+  assert.equal(inShed("held.has('item-photo/old')"), false);
+  // A new photo waits a while, so that one taken again at once is the only one ever sent.
+  inShed("held.set('b/Cover', 'blurred'); photosChanged('b/Cover')");
+  assert.equal(await inShed('go()'), '');
+  inShed("held.set('b/Cover', 'sharp'); photosChanged('b/Cover')");
+  assert.equal(await inShed('go()'), '');
+  assert.equal(
+    inShed("held.get('b/Cover') + ' ' + kept['b/Cover'] + ' ' + photosFresh.size"),
+    'sharp 3 1',
+  );
+  inShed("photosFresh.set('b/Cover', Date.now() - 200000)");
+  assert.equal(await inShed('go()'), 'put b/Cover');
+  assert.equal(inShed("kept['b/Cover'] + ' ' + photosFresh.size"), 'sharp 0');
+  // Asked to sync now, it does not wait.
+  inShed("held.set('b/Spine', 's'); photosChanged('b/Spine')");
+  assert.equal(await inShed('go(true)'), 'put b/Spine');
+  // A photo saved a moment before its copy is neither sent nor thrown away.
+  inShed("held.set('item-photo/second-to-be', 't'); photosChanged('item-photo/second-to-be')");
+  assert.equal(await inShed('go(true)'), '');
+  assert.equal(inShed("held.has('item-photo/second-to-be')"), true);
+  // More replacements than one sync sends: none is lost to the picture it replaces.
+  inShed(
+    "for (let i = 0; i < 25; i++) { const k = 'book' + String(i).padStart(2, '0') + '/Cover'; held.set(k, 'old'); kept[k] = 'old'; }",
+  );
+  await inShed('go(true)');
+  inShed(
+    "for (const k of held.keys()) if (k.startsWith('book')) { held.set(k, 'new'); photosChanged(k); }",
+  );
+  await inShed('go(true)');
+  await inShed('go(true)');
+  assert.equal(
+    inShed(
+      "[held.values(), Object.values(kept)].map((all) => [...all].filter((t) => t === 'new').length).join()",
+    ),
+    '25,25',
+  );
+  console.log(
+    'PASS: photo file names, Git fingerprints, which photos to send or fetch, and a replaced photo going from everywhere.',
+  );
 
   // ---- Other collections -----------------------------------------------------
   const customFixture = run("templateSchema('blank')");

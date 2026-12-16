@@ -95,9 +95,11 @@ async function saveCardPhoto(id, file) {
     copy = next.records.find((r) => r.id === id),
     field = copy && catalogSchema(copy.collectionId)?.cover;
   if (!field) throw Error('This copy has no card photo.');
+  const old = copy.data[field];
   copy.data[field] = key;
   next.history.push({ id, action: 'edit item', at: new Date().toISOString() });
   if (!commit(next)) throw Error('The library could not be saved.');
+  await dropReplaced([old]);
 }
 /** Saves the picture just taken for the copy in hand, and moves on to the next. */
 async function photoRunTake(input, type) {

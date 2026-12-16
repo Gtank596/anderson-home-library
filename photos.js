@@ -56,6 +56,24 @@ async function storePhotos(db, entries) {
     tx.onabort = tx.onerror = () => reject(tx.error || Error('Photos could not be saved.'));
   });
 }
+/** Takes photos off this device. */
+async function dropPhotos(db, keys) {
+  if (!keys.length) return;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction('photos', 'readwrite'),
+      store = tx.objectStore('photos');
+    for (const key of keys) store.delete(key);
+    tx.oncomplete = resolve;
+    tx.onabort = tx.onerror = () => reject(tx.error || Error('A photo could not be removed.'));
+  });
+  for (const key of keys) {
+    const url = photoUrls.get(key);
+    photoUrls.delete(key);
+    if (url) URL.revokeObjectURL(url);
+    if (typeof photoShas !== 'undefined') photoShas.delete(key);
+    if (typeof photosFresh !== 'undefined') photosFresh.delete(key);
+  }
+}
 /** Seals any photo still stored readable, from before this device was sealed. */
 async function sealStoredPhotos() {
   const db = await photoReady;

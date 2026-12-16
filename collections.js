@@ -523,6 +523,17 @@ async function saveItemPhoto(file) {
   if (typeof photosChanged === 'function') photosChanged(key);
   return key;
 }
+/** Takes photos that have just been replaced off this device, unless another copy uses them. */
+async function dropReplaced(keys) {
+  const used = itemPhotosInUse(state.records),
+    db = await photoReady;
+  // The new photo is saved by now; one left behind goes with the next sync instead.
+  if (db)
+    await dropPhotos(
+      db,
+      keys.filter((key) => typeof key === 'string' && isSparePhoto(key, used)),
+    ).catch(() => {});
+}
 function openItemEditor(schema, record = null, prefill = {}, continuing = false, barcode = null) {
   const form = $('#custom-item-form'),
     dialog = $('#custom-editor'),
@@ -575,6 +586,9 @@ function openItemEditor(schema, record = null, prefill = {}, continuing = false,
         };
         next.records.push(copy);
       }
+      const replaced = visible
+        .filter((f) => f.type === 'photo' && values[f.id])
+        .map((f) => copy.data[f.id]);
       Object.assign(copy.data, values);
       if (barcode) copy.barcode = barcode;
       next.history.push({
@@ -583,6 +597,7 @@ function openItemEditor(schema, record = null, prefill = {}, continuing = false,
         at: new Date().toISOString(),
       });
       if (commit(next)) {
+        await dropReplaced(replaced);
         render();
         if (!record && e.submitter?.id === 'item-another') {
           openItemEditor(schema, null, stackValues('item', values), true);
