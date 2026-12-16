@@ -118,8 +118,8 @@ function batchScan(schema) {
     collection = schema?.name || 'Books',
     validate = books ? canonicalISBN : retailCode;
   openWorkbench(
-    'Scan a stack · ' + collection,
-    '<form id="stack-code"><label>' +
+    'Add new items by barcode · ' + collection,
+    '<p class="small">Every scan here adds a new copy. To record where books you already have are kept, use <strong>Shelve by scanning</strong>.</p><form id="stack-code"><label>' +
       (books ? 'ISBN' : 'UPC or EAN') +
       '<input name="code" required></label><button>Add to batch</button> <button type="button" id="stack-camera">Start camera</button></form><video id="stack-video" class="scan-video" muted playsinline hidden></video><p id="stack-feedback" role="status"></p><div id="stack-review"></div><button id="stack-save" disabled>Save batch</button>',
   );

@@ -408,9 +408,9 @@ function drawOpenCubby(records, hit, typed, layout) {
         '"></label><div id="cubby-found" class="bookcase-buttons"></div>' +
         '<div class="bookcase-buttons"><button type="button" class="chip bookcase-done" data-check="save">Save the check · ' +
         checking.seen.size +
-        ' here</button><button type="button" class="chip" data-check="all">All here</button><button type="button" class="chip" data-check="cancel">Cancel</button></div>'
+        ' here</button><button type="button" class="chip" data-check="all">All here</button><button type="button" class="chip" data-shelve>Scan barcodes instead</button><button type="button" class="chip" data-check="cancel">Cancel</button></div>'
       : copies
-        ? '<div class="bookcase-buttons"><button type="button" class="chip" data-check="start">Check this cubby</button>' +
+        ? '<div class="bookcase-buttons"><button type="button" class="chip bookcase-done" data-shelve>Shelve by scanning</button><button type="button" class="chip" data-check="start">Check this cubby</button>' +
           '<button type="button" class="chip" data-pictures="run">Photograph it' +
           (bare ? ' · ' + bare + ' to do' : '') +
           '</button><button type="button" class="chip" data-pictures="find">Find covers</button><button type="button" class="chip" data-label>Print its label</button>' +
@@ -420,7 +420,7 @@ function drawOpenCubby(records, hit, typed, layout) {
               '</select></label><button class="chip">Move</button></form>'
             : '') +
           '</div>'
-        : '<div class="bookcase-buttons"><button type="button" class="chip" data-label>Print its label</button></div>');
+        : '<div class="bookcase-buttons"><button type="button" class="chip bookcase-done" data-shelve>Shelve by scanning</button><button type="button" class="chip" data-label>Print its label</button></div>');
   const find = checking && $('#cubby-find');
   if (find) {
     find.oninput = () => {
@@ -477,7 +477,7 @@ function drawBookcaseTools(layout) {
   const tools = $('#bookcase-tools');
   if (!arranging) {
     tools.innerHTML =
-      '<button type="button" class="chip chip--plain" data-arrange="start">Arrange the bookcase</button> <button type="button" class="chip chip--plain" data-labels>Print every label</button>';
+      '<button type="button" class="chip chip--plain" data-shelving>Shelve by scanning</button> <button type="button" class="chip chip--plain" data-arrange="start">Arrange the bookcase</button> <button type="button" class="chip chip--plain" data-labels>Print every label</button>';
     return;
   }
   const picked = pickedCell >= 0 ? layout.cells[pickedCell] : undefined,
@@ -528,6 +528,7 @@ $('#bookcase-areas').onclick = (e) => {
   render();
 };
 $('#bookcase-tools').onclick = (e) => {
+  if (e.target.closest('[data-shelving]')) return openShelving(bookcaseArea);
   if (e.target.closest('[data-labels]')) {
     // Every cubby of this bookcase, in the order they stand in it.
     const places = bookcaseLayout(active(), undefined, bookcaseArea)
@@ -599,7 +600,10 @@ $('#cubby-open').onclick = (e) => {
   const d = button.dataset;
   if (d.seen) tickSeen(d.seen);
   else if (d.label !== undefined) printShelfLabels(cubbyPlace(bookcaseArea, openCubby));
-  else if (d.bring) {
+  else if (d.shelve !== undefined) {
+    checking = null;
+    openShelving(bookcaseArea, openCubby);
+  } else if (d.bring) {
     // It belongs here from now on, and has just been seen here.
     if (!moveToCubby(d.bring, openCubby, bookcaseArea)) return;
     checking.seen.add(d.bring);

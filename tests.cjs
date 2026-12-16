@@ -1029,6 +1029,7 @@ var filled=migrateHandoff(begun);`);
     'join.js',
     'finder.js',
     'sync-panel.js',
+    'shelve.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -3364,6 +3365,127 @@ var filled=migrateHandoff(begun);`);
   assert.ok(mean(eye.evenLight(blackBook, bright)) < 30);
   console.log(
     'PASS: the camera finds a cover or one spine among others, snips it flat, and says what would spoil the photo.',
+  );
+
+  // ---- Shelving by scanning --------------------------------------------------------------------------
+  const likeness = (a, b) =>
+    now('titleLikeness(' + JSON.stringify(a) + ',' + JSON.stringify(b) + ')');
+  assert.equal(likeness('the martian', 'The Martian: A Novel'), 3);
+  assert.equal(likeness('Eldest (Inheritance, Book 2)', 'Eldest'), 3);
+  assert.equal(likeness('The Final Empire', 'Mistborn: The Final Empire'), 2);
+  assert.equal(likeness('The Way of Kings', 'The Way of Kings — Part One'), 2);
+  assert.equal(likeness('Keeper of the Lost Citeis', 'Keeper of the Lost Cities'), 1);
+  assert.equal(likeness('Dune', 'Emma') + likeness('', 'Emma'), 0);
+  assert.equal(
+    now(
+      "[sameAuthor('J. R. R. Tolkien', 'Tolkien, J.R.R.'), sameAuthor('Nora Roberts', 'Shannon Messenger'), sameAuthor('', 'Anyone')].join()",
+    ),
+    'true,false,',
+  );
+  now(
+    "var shelfBook = (id, Title, Author, code, more = {}) => ({ id, data: { Title, Author, 'Shelf Area': 'Main', 'Shelf Code': code, Format: 'Paperback', ...more } })",
+  );
+  now(
+    "var ours = [shelfBook('martian', 'The Martian', 'Andy Weir', 'G1'), shelfBook('pb', 'Flashback', 'Shannon Messenger', 'G1'), shelfBook('hc', 'Flashback', 'Shannon Messenger', 'G1', { Format: 'Hardcover' }), shelfBook('sky1', 'Skyward', 'Brandon Sanderson', 'G2'), shelfBook('sky2', 'Skyward', 'Brandon Sanderson', 'G2'), shelfBook('ashes', 'An Inheritance of Ashes', 'Leah Bobet', 'G3'), shelfBook('known', 'Emma', 'Jane Austen', 'G3', { ISBN: '9780306406157' })]",
+  );
+  const scan = (title, author, code, more = '{}', seen = '[]', isbn = '9781861972712') =>
+    now(
+      "(m => m.is + ':' + m.copies.map(r => r.id).join())(shelveMatch(ours, '" +
+        isbn +
+        "', " +
+        (title
+          ? '{ title: ' +
+            JSON.stringify(title) +
+            ', author: ' +
+            JSON.stringify(author) +
+            ', ...' +
+            more +
+            ' }'
+          : 'null') +
+        ", { area: 'Main', code: '" +
+        code +
+        "' }, new Set(" +
+        seen +
+        ')))',
+    );
+  // On its own shelf or any other, a title we have once is that copy.
+  assert.equal(scan('The Martian', 'Andy Weir', 'G1'), 'sure:martian');
+  assert.equal(scan('Martian', '', 'G9'), 'sure:martian');
+  // A paperback and a hardcover: asked, unless the binding is known or one is already scanned.
+  assert.equal(scan('Flashback', 'Shannon Messenger', 'G1'), 'ask:pb,hc');
+  assert.equal(
+    scan('Flashback', 'Shannon Messenger', 'G1', "{ binding: 'Mass Market Paperback' }"),
+    'sure:pb',
+  );
+  assert.equal(scan('Flashback', 'Shannon Messenger', 'G1', '{}', "['pb']"), 'sure:hc');
+  assert.equal(scan('Flashback', 'Shannon Messenger', 'G1', '{}', "['pb', 'hc']"), 'again:');
+  // Two copies nothing tells apart on this shelf: either will do. Found on another, it asks.
+  assert.equal(scan('Skyward', 'Brandon Sanderson', 'G2'), 'sure:sky1');
+  assert.equal(scan('Skyward', 'Brandon Sanderson', 'G1'), 'ask:sky1,sky2');
+  // A book of the same name by someone else, or one word in common, is not ours.
+  assert.equal(scan('Flashback', 'Dan Simmons', 'G1'), 'none:');
+  assert.equal(scan('Inheritance', 'Christopher Paolini', 'G3'), 'none:');
+  // By its ISBN at once. The same book shown again is not a second copy of it.
+  assert.equal(scan('', '', 'G1', '{}', '[]', '9780306406157'), 'sure:known');
+  assert.equal(scan('', '', 'G1', '{}', "['known']", '9780306406157'), 'again:');
+  // Ours under another ISBN: asked, not offered as a new book.
+  assert.equal(scan('Emma', 'Jane Austen', 'G1'), 'ask:known');
+  assert.equal(scan('', '', 'G1'), 'none:');
+  // Shelving a copy moves it and keeps its ISBN; taking that back leaves no trace.
+  now('var stateThen = JSON.stringify([state.records, state.history])');
+  now("var change = shelveCopy('r1', '9780306406157', 'Attic', 'A1')");
+  assert.equal(
+    now(
+      "(r => [homeShelf(r), r.data.ISBN, state.history.at(-1).action, change.from].join())(state.records.find(r => r.id === 'r1'))",
+    ),
+    'Attic · A1,9780306406157,move shelf,Main Shelves · G10',
+  );
+  assert.equal(now('takeBack(change)'), true);
+  assert.equal(now('JSON.stringify([state.records, state.history]) === stateThen'), true);
+  // Where it already was, only the ISBN is new, and one it has is never replaced.
+  now("shelveCopy('r1', '9780306406157', 'Main Shelves', 'G10')");
+  assert.equal(
+    now('JSON.stringify(state.history) === JSON.stringify(JSON.parse(stateThen)[1])'),
+    true,
+  );
+  now("shelveCopy('r1', '9781861972712', 'Main Shelves', 'G10')");
+  assert.equal(now("state.records.find(r => r.id === 'r1').data.ISBN"), '9780306406157');
+  // A new book, added only when asked for, and taken back whole.
+  now("var fresh = shelveNew({ Title: 'Brand New', ISBN: '9781861972712' }, 'Attic', 'A1')");
+  assert.equal(
+    now('homeShelf(state.records.at(-1)) + state.history.at(-1).action'),
+    'Attic · A1add',
+  );
+  now('takeBack(fresh)');
+  assert.equal(
+    now(
+      "state.records.some(r => r.data.Title === 'Brand New') || state.history.some(h => h.after?.Title === 'Brand New')",
+    ),
+    false,
+  );
+  // What a shelf's check did not find, until it turns up somewhere or goes to Misplaced. One
+  // out on loan (r3, beside r2) is not missing.
+  now("saveCubbyCheck('Main Shelves', 'G2', ['r2'])");
+  assert.equal(
+    now("notFoundYet(active(), state.history, 'Main Shelves').map(r => r.id).join()"),
+    'r1',
+  );
+  now("shelveCopy('r1', '', 'Attic', 'A1')");
+  assert.equal(now("notFoundYet(active(), state.history, 'Main Shelves').length"), 0);
+  now("misplace(['r1'])");
+  assert.equal(
+    now("homeShelf(state.records.find(r => r.id === 'r1')) + '|' + state.history.at(-1).after"),
+    'Misplaced|Misplaced',
+  );
+  assert.equal(now("nextShelf('Pretty Side', 'P03') + nextShelf('Pretty Side', 'P24')"), 'P04');
+  // A shelf is shared once it is done, not at every book.
+  now("shelveStage = 'scan'; shelveShareUntil = 0");
+  assert.equal(now('shelveHoldsSync()'), true);
+  now('shelveShareUntil = Date.now() + 45000');
+  assert.equal(now('shelveHoldsSync()'), false);
+  now("shelveStage = ''");
+  console.log(
+    'PASS: scanning a shelf: which copy a barcode is, when to ask, what it records and takes back, and what has not turned up.',
   );
 
   // ---- The page itself ---------------------------------------------------------

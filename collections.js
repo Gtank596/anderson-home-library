@@ -129,11 +129,13 @@ function renderCollections() {
     '<button type="button" data-create>' +
     collectionGlyph('plus') +
     ' Create collection</button>' +
-    '<button data-move-stack>' +
+    '<button type="button" data-shelving>' +
+    collectionGlyph('scan') +
+    ' Shelve by scanning</button><button data-move-stack>' +
     collectionGlyph('shelves') +
     ' Move a stack</button><button data-scan-stack>' +
-    collectionGlyph('scan') +
-    ' Scan a stack</button><button data-inventory>' +
+    collectionGlyph('plus') +
+    ' Add new items by barcode</button><button data-inventory>' +
     collectionGlyph('shelves') +
     ' Shelf inventory</button><button data-csv>' +
     collectionGlyph('plus') +
@@ -255,7 +257,10 @@ $('#custom-chips').onclick = (e) => {
 $('#collection-options').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.hasAttribute('data-move-stack')) moveStack();
+  if (b.hasAttribute('data-shelving')) {
+    $('#collection-menu').open = false;
+    openShelving();
+  } else if (b.hasAttribute('data-move-stack')) moveStack();
   else if (b.hasAttribute('data-scan-stack')) batchScan(catalogSchema(selectedSet));
   else if (b.hasAttribute('data-inventory')) shelfInventory();
   else if (b.hasAttribute('data-csv')) importCollectionCSV(catalogSchema(selectedSet));

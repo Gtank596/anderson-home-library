@@ -81,6 +81,7 @@
     <link rel="preload" as="script" href="join.js" />
     <link rel="preload" as="script" href="finder.js" />
     <link rel="preload" as="script" href="sync-panel.js" />
+    <link rel="preload" as="script" href="shelve.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -1225,6 +1226,56 @@
         <button type="button" id="photo-run-back">Back</button>
       </div>
       <p id="photo-run-status" role="status"></p>
+    </dialog>
+    <!-- Shelving by scanning, a shelf at a time (shelve.js). -->
+    <dialog id="shelve" class="camera shelve" aria-labelledby="shelve-title">
+      <div class="camera-top">
+        <div>
+          <h2 id="shelve-title"></h2>
+          <p id="shelve-count" class="small" role="status"></p>
+        </div>
+        <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+          <svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#icon-close"></use>
+          </svg>
+        </button>
+      </div>
+      <div id="shelve-choose" class="shelve-stage" hidden></div>
+      <div id="shelve-scan" class="shelve-stage" hidden>
+        <div class="shelve-view">
+          <video id="shelve-video" playsinline muted></video>
+          <span class="shelve-line" aria-hidden="true"></span>
+          <div id="shelve-camera-off" hidden>
+            <p>The camera is not available.</p>
+            <button type="button" id="shelve-again" class="chip">Try again</button>
+          </div>
+        </div>
+        <div class="shelve-told">
+          <p id="shelve-result" role="status"></p>
+          <button type="button" id="shelve-undo" class="chip" hidden>Not that one</button>
+        </div>
+        <div id="shelve-ask" class="shelve-ask" role="status" hidden></div>
+        <form id="shelve-type" class="shelve-type">
+          <label
+            >No barcode?<input
+              name="text"
+              type="search"
+              placeholder="Type its title, or the ISBN"
+              autocomplete="off"
+              enterkeyhint="done"
+          /></label>
+        </form>
+        <div id="shelve-typed"></div>
+        <div id="shelve-left"></div>
+        <div class="shelve-foot">
+          <button type="button" id="shelve-finish" class="chip camera-main">Shelf done</button>
+          <button type="button" id="shelve-sound" class="chip" aria-pressed="true">Sound</button>
+          <button type="button" id="shelve-light" class="chip" aria-pressed="false" hidden>
+            Light
+          </button>
+        </div>
+      </div>
+      <div id="shelve-done" class="shelve-stage" hidden></div>
     </dialog>
     <!-- The library's own camera (camera.js). -->
     <dialog id="camera" class="camera" aria-labelledby="camera-title">

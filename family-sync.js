@@ -5,9 +5,12 @@
   const catalogFile = 'anderson-library-catalog.json';
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const defaults = new Map(HANDOFF.records.map((r) => [r.id, r]));
-  // A sync waits while something is being filled in. The panel about syncing is no reason to.
+  // A sync waits while something is being filled in. The panel about syncing is no reason to,
+  // and while shelving by scanning a whole shelf is shared at once (shelve.js).
   const dialogInTheWay = () =>
-    [...document.querySelectorAll('dialog[open]')].some((d) => d.id !== 'sync-dialog');
+    [...document.querySelectorAll('dialog[open]')].some((d) =>
+      d.id === 'shelve' ? shelveHoldsSync() : d.id !== 'sync-dialog',
+    );
   const notice = (message) => {
     $('#sync-status').textContent = message;
   };
