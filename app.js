@@ -1009,7 +1009,9 @@ function validateGoals(items) {
         typeof g.reader === 'string' &&
         !!g.reader &&
         Number.isInteger(g.year) &&
-        g.id === g.reader + '|' + g.year &&
+        // A goal for books, or for another collection, which it then names.
+        (g.set === undefined || /^set-[\w-]+$/.test(g.set)) &&
+        g.id === g.reader + '|' + g.year + (g.set ? '|' + g.set : '') &&
         Number.isInteger(g.target) &&
         g.target >= 1 &&
         g.target <= 1000,

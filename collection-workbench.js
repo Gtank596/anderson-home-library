@@ -137,24 +137,41 @@ function inventoryLocationKey(r) {
         /^(storage location|stored at|shelf( code)?|cabinet|location)$/i.test(f.label)),
   )?.id;
 }
+/**
+ * Checks what is in a place. A cubby is checked in its bookcase; this is for everywhere
+ * else, such as a cabinet of games.
+ */
 function shelfInventory(initial = '') {
+  const cubbies = bookcasePlaces(),
+    cubby = cubbies.get(initial);
+  if (cubby) {
+    if (workDialog.open) workDialog.close();
+    return checkCubby(cubby.area, cubby.code);
+  }
   const copies = lendable(),
     locations = [...new Set(copies.map(homeShelf))]
-      .filter((s) => !['Location unrecorded', 'Shelf unrecorded'].includes(s))
+      .filter((s) => !['Location unrecorded', 'Shelf unrecorded'].includes(s) && !cubbies.has(s))
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   openWorkbench(
     'Shelf inventory',
-    '<label>Shelf or cabinet<select id="inv-place">' +
+    '<p>A shelf in a bookcase is checked there: open a cubby and choose Check this cubby. <button type="button" id="inv-bookcases">Open the bookcases</button></p><label' +
+      (locations.length ? '' : ' hidden') +
+      '>Any other shelf or cabinet<select id="inv-place">' +
       locations.map((s) => optionTag(s, s, initial)).join('') +
       '</select></label><button id="shelf-labels">Print QR labels</button><div id="inv-rows"></div>',
   );
+  $('#inv-bookcases').onclick = () => {
+    workDialog.close();
+    navigate('pretty');
+  };
   const place = $('#inv-place'),
     rows = $('#inv-rows');
   function draw() {
     const location = place.value,
       expected = lendable().filter((r) => homeShelf(r) === location);
     if (!expected.length) {
-      rows.textContent = 'Record a storage location on a copy to start a shelf check.';
+      rows.textContent =
+        'A cabinet or box is listed here once something in it has that storage location recorded.';
       return;
     }
     const last = state.history

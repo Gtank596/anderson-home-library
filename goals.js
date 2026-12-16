@@ -1,7 +1,8 @@
 'use strict';
-// Reading goals: how many books a reader means to finish in a year, and how far along
-// they are. A book counts in the year its reader marked it Finished, as the library's
-// history records it; a book marked Finished and then unmarked does not count.
+// Goals: how many books a reader means to finish in a year, and how many films, puzzles,
+// games or anything else from the other collections, and how far along they are. Something
+// counts in the year its reader marked it done, as the library's history records it;
+// something marked done and then unmarked does not count.
 
 /**
  * When each reader finished each copy: [{ record, reader, key, at, day, exact }], oldest
@@ -70,22 +71,68 @@ function finishedIn(history, records, year, reader = '') {
 function booksFinishedIn(history, records, year, reader = '') {
   return finishedIn(history, records, year, reader).filter((f) => !f.record.collectionId);
 }
-/** A reader's goal for a year: a number of books, or 0 when they have none. */
-function goalOf(reader, year) {
-  return (state.goals || []).find((g) => g.id === readerKey(reader) + '|' + year)?.target || 0;
+// A goal for books is kept under the reader and the year; one for another collection also
+// names the collection.
+const goalId = (reader, year, set = '') => readerKey(reader) + '|' + year + (set ? '|' + set : '');
+/** A reader's goal for a year, for books or for another collection; 0 when they have none. */
+function goalOf(reader, year, set = '') {
+  return (state.goals || []).find((g) => g.id === goalId(reader, year, set))?.target || 0;
 }
-/** Sets a reader's goal for a year; 0 takes it away. */
-function setGoal(reader, year, target) {
-  const key = readerKey(reader);
-  if (!key || !Number.isInteger(year) || !Number.isInteger(target) || target < 0 || target > 1000)
+/**
+ * Sets several of a reader's goals for a year at once, by collection id ('' for books);
+ * a target of 0 takes one away. Returns whether that changed anything.
+ */
+function setGoals(reader, year, targets) {
+  const key = readerKey(reader),
+    wanted = Object.entries(targets);
+  if (
+    !key ||
+    !Number.isInteger(year) ||
+    wanted.some(([, t]) => !Number.isInteger(t) || t < 0 || t > 1000)
+  )
     return false;
-  if (goalOf(reader, year) === target) return false;
-  const next = structuredClone(state),
-    id = key + '|' + year;
-  next.goals = (next.goals || []).filter((g) => g.id !== id);
-  if (target) next.goals.push({ id, reader: key, year, target });
+  const changed = wanted.filter(([set, target]) => goalOf(reader, year, set) !== target);
+  if (!changed.length) return false;
+  const next = structuredClone(state);
+  for (const [set, target] of changed) {
+    const id = goalId(reader, year, set);
+    next.goals = (next.goals || []).filter((g) => g.id !== id);
+    if (target) next.goals.push({ id, reader: key, year, target, ...(set ? { set } : {}) });
+  }
   if (!next.goals.length) delete next.goals;
   return commit(next);
+}
+const setGoal = (reader, year, target, set = '') => setGoals(reader, year, { [set]: target });
+/** What can have a goal: books, then every other collection: [{ set, name }]. */
+const goalKinds = () => [
+  { set: '', name: 'Books' },
+  ...catalogSchemas(state.collections).map((s) => ({ set: s.id, name: s.name })),
+];
+/** What a goal counts, and the word for having done it: { things: 'films', done: 'watched' }. */
+function goalWords(set) {
+  const words = doneWords(set ? { collectionId: set } : {});
+  return { things: words.things, done: words.done.toLowerCase() };
+}
+/**
+ * Where a reader stands with each goal they have for a year, books first:
+ * [{ set, target, done, things, word }].
+ */
+function goalsOf(reader, year) {
+  if (!(state.goals || []).some((g) => g.reader === readerKey(reader) && g.year === year))
+    return [];
+  const all = finishedIn(state.history, lendable(), year, reader);
+  return goalKinds()
+    .map(({ set }) => {
+      const words = goalWords(set);
+      return {
+        set,
+        target: goalOf(reader, year, set),
+        done: all.filter((f) => (f.record.collectionId || '') === set).length,
+        things: words.things,
+        word: words.done,
+      };
+    })
+    .filter((g) => g.target);
 }
 /**
  * Where a reader stands against a goal on a given day: { done, target, share, expected,
@@ -111,11 +158,11 @@ function goalProgress(done, target, today) {
   };
 }
 /** A ring that fills as the goal is met, with the count in its middle. */
-function goalRing(done, target) {
+function goalRing(done, target, things = 'books') {
   const share = target ? Math.min(100, (done / target) * 100) : 0;
   return (
     '<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="' +
-    esc(done + ' of ' + target + ' books') +
+    esc(done + ' of ' + target + ' ' + things) +
     '"><circle class="ring-track" cx="50" cy="50" r="42" pathLength="100"></circle>' +
     (share
       ? '<circle class="ring-mark" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="' +
@@ -129,44 +176,95 @@ function goalRing(done, target) {
     '</text></svg>'
   );
 }
-/** The ring and a line about the pace, for a reader with a goal this year; '' without. */
+/** A ring and a line about the pace for each goal a reader has this year; '' without one. */
 function goalBlock(reader, today) {
   const year = Number(today.slice(0, 4)),
-    target = goalOf(reader, year);
-  if (!target) return '';
-  const done = booksFinishedIn(state.history, lendable(), year, reader).length,
-    progress = goalProgress(done, target, today);
+    goals = goalsOf(reader, year);
+  if (!goals.length) return '';
   return (
-    '<div class="goal">' +
-    goalRing(done, target) +
-    '<div><p class="goal-line">' +
-    esc(done + ' of ' + target + ' books finished in ' + year) +
-    '</p><p class="small">' +
-    esc(progress.words) +
-    '</p></div></div>'
+    '<div class="goals">' +
+    goals
+      .map(
+        (g) =>
+          '<div class="goal">' +
+          goalRing(g.done, g.target, g.things) +
+          '<div><p class="goal-line">' +
+          esc(g.done + ' of ' + g.target + ' ' + g.things + ' ' + g.word + ' in ' + year) +
+          '</p><p class="small">' +
+          esc(goalProgress(g.done, g.target, today).words) +
+          '</p></div></div>',
+      )
+      .join('') +
+    '</div>'
   );
 }
+/**
+ * How a year's goals came out, for the Year in review: [[name, words], ...], for one
+ * reader, or with no reader given for everyone who had one.
+ */
+function goalResults(year, reader = '', today = localDay()) {
+  const over = year < Number(today.slice(0, 4)),
+    keys = (state.goals || []).filter((g) => g.year === year).map((g) => g.reader);
+  return knownReaders()
+    .filter(
+      (name) =>
+        keys.includes(readerKey(name)) && (!reader || readerKey(name) === readerKey(reader)),
+    )
+    .flatMap((name) =>
+      goalsOf(name, year).map((g) => [
+        (reader ? '' : name + ' · ') + g.things[0].toUpperCase() + g.things.slice(1),
+        g.done +
+          ' of ' +
+          g.target +
+          ' ' +
+          g.word +
+          (g.done >= g.target
+            ? ' · goal reached'
+            : over
+              ? ' · ' + (g.target - g.done) + ' short'
+              : ''),
+      ]),
+    );
+}
 
-// ---- Setting a goal (the Profile page) ------------------------------------------------
+// ---- Setting goals (the Profile page) --------------------------------------------------
 function drawGoalForm() {
   const reader = devicePref('reader') || '',
-    year = new Date().getFullYear();
+    year = new Date().getFullYear(),
+    fields = $('#goal-fields');
   $('#goal-form').hidden = !reader;
   $('#goal-none').hidden = !!reader;
-  $('#goal-label').textContent = 'Books to finish in ' + year;
-  if (document.activeElement !== $('#goal-target'))
-    $('#goal-target').value = (reader && goalOf(reader, year)) || '';
+  $('#goal-year').textContent = year;
+  // Not while one of them is being filled in.
+  if (!fields.contains(document.activeElement))
+    fields.innerHTML = goalKinds()
+      .map(
+        ({ set, name }) =>
+          '<label>' +
+          esc(name + ' ' + goalWords(set).done) +
+          '<input type="number" min="0" max="1000" step="1" inputmode="numeric" data-goal="' +
+          esc(set) +
+          '" value="' +
+          ((reader && goalOf(reader, year, set)) || '') +
+          '"></label>',
+      )
+      .join('');
   $('#goal-now').innerHTML = reader ? goalBlock(reader, localDay()) : '';
 }
 $('#goal-form').onsubmit = (e) => {
   e.preventDefault();
-  const reader = devicePref('reader') || '',
-    target = Number($('#goal-target').value || 0);
-  if (!Number.isInteger(target) || target < 0 || target > 1000) {
-    toast('A goal is a whole number of books, up to 1000.');
+  const targets = Object.fromEntries(
+    [...$('#goal-fields').querySelectorAll('[data-goal]')].map((input) => [
+      input.dataset.goal,
+      Number(input.value || 0),
+    ]),
+  );
+  if (Object.values(targets).some((t) => !Number.isInteger(t) || t < 0 || t > 1000)) {
+    toast('A goal is a whole number, up to 1000.');
     return;
   }
-  if (setGoal(reader, new Date().getFullYear(), target))
-    toast(target ? 'Goal saved. It is on your home page.' : 'Goal removed.');
+  const any = Object.values(targets).some(Boolean);
+  if (setGoals(devicePref('reader') || '', new Date().getFullYear(), targets))
+    toast(any ? 'Goals saved. They are on your home page.' : 'Goals removed.');
   render();
 };

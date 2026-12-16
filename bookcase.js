@@ -116,6 +116,25 @@ function cubbyCopies(records, area, code) {
     (r) => !r.collectionId && r.data['Shelf Area'] === area && r.data['Shelf Code'] === code,
   );
 }
+/**
+ * Every cubby by the name a location or a printed label has for it: Map("Pretty Side ·
+ * P08" -> { area, code }). A place that also holds something from another collection is
+ * left out, since the check here goes by books alone.
+ */
+function bookcasePlaces() {
+  const books = active(),
+    others = new Set(
+      lendable()
+        .filter((r) => r.collectionId)
+        .map(homeShelf),
+    ),
+    places = new Map();
+  for (const area of shelfAreas(books))
+    for (const code of bookcaseLayout(books, undefined, area).cells)
+      if (code && !others.has(cubbyPlace(area, code)))
+        places.set(cubbyPlace(area, code), { area, code });
+  return places;
+}
 /** The last check of a cubby, as the history has it, or null. */
 function lastCheck(history, place) {
   return history.filter((h) => h?.action === 'shelf check' && h.location === place).at(-1) || null;
@@ -302,10 +321,11 @@ function drawOpenCubby(records, hit, typed, layout) {
     shown = rows.filter(hit),
     last = lastCheck(state.history, cubbyPlace(bookcaseArea, openCubby)),
     others = layout.cells.filter((code) => code && code !== openCubby);
+  const typing = document.activeElement?.id === 'cubby-find';
   // How many of the books here have no picture yet (pictures.js).
   const bare =
     typeof hasPicture === 'function'
-      ? rows.filter((r) => r.record && !hasPicture(r.record.id)).length
+      ? rows.filter((r) => r.record && !hasPicture(r.record)).length
       : 0;
   const row = ({ placement: x, record }) => {
     const title = record?.data.Title || x.title,
@@ -383,21 +403,37 @@ function drawOpenCubby(records, hit, typed, layout) {
         ' since moved.</p>'
       : '') +
     (checking
-      ? '<div class="bookcase-buttons"><button type="button" class="chip bookcase-done" data-check="save">Save the check · ' +
+      ? '<label class="cubby-find">Found one that belongs elsewhere?<input type="search" id="cubby-find" placeholder="Its title, to move it here" autocomplete="off" value="' +
+        esc(checking.find || '') +
+        '"></label><div id="cubby-found" class="bookcase-buttons"></div>' +
+        '<div class="bookcase-buttons"><button type="button" class="chip bookcase-done" data-check="save">Save the check · ' +
         checking.seen.size +
         ' here</button><button type="button" class="chip" data-check="all">All here</button><button type="button" class="chip" data-check="cancel">Cancel</button></div>'
       : copies
         ? '<div class="bookcase-buttons"><button type="button" class="chip" data-check="start">Check this cubby</button>' +
           '<button type="button" class="chip" data-pictures="run">Photograph it' +
           (bare ? ' · ' + bare + ' to do' : '') +
-          '</button><button type="button" class="chip" data-pictures="find">Find covers</button>' +
+          '</button><button type="button" class="chip" data-pictures="find">Find covers</button><button type="button" class="chip" data-label>Print its label</button>' +
           (others.length
             ? '<form id="cubby-move" class="bookcase-buttons"><label>Move everything here to<select name="to">' +
               others.map((code) => '<option>' + esc(code) + '</option>').join('') +
               '</select></label><button class="chip">Move</button></form>'
             : '') +
           '</div>'
-        : '');
+        : '<div class="bookcase-buttons"><button type="button" class="chip" data-label>Print its label</button></div>');
+  const find = checking && $('#cubby-find');
+  if (find) {
+    find.oninput = () => {
+      checking.find = find.value;
+      drawCubbyFound();
+    };
+    drawCubbyFound();
+    // The page may be drawn again while a title is being typed, as when a sync comes in.
+    if (typing) {
+      find.focus();
+      find.setSelectionRange(find.value.length, find.value.length);
+    }
+  }
   const move = $('#cubby-move');
   if (move)
     move.onsubmit = (e) => {
@@ -410,12 +446,38 @@ function drawOpenCubby(records, hit, typed, layout) {
       render();
     };
 }
+/** Books that are somewhere else and match a few words, for a check that turns one up. */
+function booksElsewhere(records, area, code, typed) {
+  if (typed.trim().length < 2) return [];
+  return records.filter(
+    (r) =>
+      !r.loan &&
+      (r.data['Shelf Code'] !== code || r.data['Shelf Area'] !== area) &&
+      matches(r.data, typed),
+  );
+}
+function drawCubbyFound() {
+  const typed = checking.find || '',
+    found = booksElsewhere(active(), bookcaseArea, openCubby, typed).slice(0, 6);
+  $('#cubby-found').innerHTML =
+    found
+      .map(
+        (r) =>
+          '<button type="button" class="chip" data-bring="' +
+          esc(r.id) +
+          '">Move here: ' +
+          esc((r.data.Title || 'Untitled') + ' · ' + homeShelf(r)) +
+          '</button>',
+      )
+      .join('') ||
+    (typed.trim().length < 2 ? '' : '<p class="small">No book elsewhere matches that.</p>');
+}
 /** The buttons over the bookcase: "Arrange", or while arranging, what can be done. */
 function drawBookcaseTools(layout) {
   const tools = $('#bookcase-tools');
   if (!arranging) {
     tools.innerHTML =
-      '<button type="button" class="chip chip--plain" data-arrange="start">Arrange the bookcase</button>';
+      '<button type="button" class="chip chip--plain" data-arrange="start">Arrange the bookcase</button> <button type="button" class="chip chip--plain" data-labels>Print every label</button>';
     return;
   }
   const picked = pickedCell >= 0 ? layout.cells[pickedCell] : undefined,
@@ -466,6 +528,13 @@ $('#bookcase-areas').onclick = (e) => {
   render();
 };
 $('#bookcase-tools').onclick = (e) => {
+  if (e.target.closest('[data-labels]')) {
+    // Every cubby of this bookcase, in the order they stand in it.
+    const places = bookcaseLayout(active(), undefined, bookcaseArea)
+      .cells.filter(Boolean)
+      .map((code) => cubbyPlace(bookcaseArea, code));
+    return printShelfLabels(places, places);
+  }
   const action = e.target.closest('button[data-arrange]')?.dataset.arrange;
   if (!action) return;
   if (action === 'start') {
@@ -529,7 +598,14 @@ $('#cubby-open').onclick = (e) => {
   if (!button) return;
   const d = button.dataset;
   if (d.seen) tickSeen(d.seen);
-  else if (d.copy) detail(d.copy);
+  else if (d.label !== undefined) printShelfLabels(cubbyPlace(bookcaseArea, openCubby));
+  else if (d.bring) {
+    // It belongs here from now on, and has just been seen here.
+    if (!moveToCubby(d.bring, openCubby, bookcaseArea)) return;
+    checking.seen.add(d.bring);
+    checking.find = '';
+    render();
+  } else if (d.copy) detail(d.copy);
   else if (d.pictures) {
     // The books of this cubby, in the order they stand in it.
     const here = cubbyContents(
@@ -572,6 +648,14 @@ function showCubby(area, code = '') {
     [...$('#shelf-map-grid').querySelectorAll('.cubby')]
       .find((c) => c.dataset.shelf === code)
       ?.scrollIntoView({ block: 'center' });
+}
+/** Opens a cubby with its check begun, as scanning its label does. */
+function checkCubby(area, code) {
+  showCubby(area, code);
+  if (!cubbyCopies(active(), area, code).length) return;
+  checking = { code, seen: new Set() };
+  render();
+  $('#cubby-open').scrollIntoView({ block: 'start' });
 }
 /** Opens the bookcase a copy lives in, with its cubby open and the copy pointed out. */
 function showOnMap(id) {

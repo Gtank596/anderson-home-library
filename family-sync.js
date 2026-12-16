@@ -5,6 +5,9 @@
   const catalogFile = 'anderson-library-catalog.json';
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const defaults = new Map(HANDOFF.records.map((r) => [r.id, r]));
+  // A sync waits while something is being filled in. The panel about syncing is no reason to.
+  const dialogInTheWay = () =>
+    [...document.querySelectorAll('dialog[open]')].some((d) => d.id !== 'sync-dialog');
   const notice = (message) => {
     $('#sync-status').textContent = message;
   };
@@ -31,7 +34,8 @@
     // The problem last told to the reader, so the same one is not repeated at every check.
     announced = '',
     unreachable = false,
-    followUp = 0;
+    followUp = 0,
+    lastSynced = '';
   /** How many things this device holds that the shared file, as last seen, does not. */
   function waitingChanges() {
     const mine = snapshot(state.records, state.history, state.wishes, state.collections, state);
@@ -68,8 +72,27 @@
     chip.hidden = false;
     chip.dataset.state = stateName;
     chip.textContent = text;
-    chip.title = lastError || 'Open Backups & sharing';
+    chip.title = lastError || 'What is waiting, and when this device last synced';
+    // The same, opened up (sync-panel.js).
+    if ($('#sync-dialog').open && typeof drawSyncPanel === 'function') drawSyncPanel();
   }
+  /** How things stand, for the panel behind the chip. */
+  globalThis.syncStanding = () => ({
+    signedIn: !!session,
+    unreachable,
+    busy,
+    error: lastError,
+    last: lastSynced || devicePref('lastSync') || '',
+    waiting: waitingLines(
+      snapshot(state.records, state.history, state.wishes, state.collections, state),
+      state.syncBase || empty(),
+      state.records,
+      (id) => defaults.get(id),
+    ),
+  });
+  globalThis.syncNow = () => {
+    if (session) sync(true);
+  };
   // Called by commit() in app.js whenever something is saved on this device.
   globalThis.syncStateChanged = () => {
     updateSyncChip();
@@ -217,7 +240,7 @@
     });
   }
   async function sync(manual = false) {
-    if (!session || busy || storageError || document.querySelector('dialog[open]')) return;
+    if (!session || busy || storageError || dialogInTheWay()) return;
     busy = true;
     updateSyncChip();
     const s = session,
@@ -275,7 +298,7 @@
         const catalog = JSON.parse(text);
         if (!validCatalog(catalog))
           throw Error('The catalog file in the repository is not in the expected format.');
-        if (document.querySelector('dialog[open]') || session !== s) return;
+        if (dialogInTheWay() || session !== s) return;
         await writeStoredCatalog({
           sha: entry.sha,
           source: s.repo,
@@ -315,7 +338,7 @@
             new TextDecoder().decode(Uint8Array.from(atob(info.content), (c) => c.charCodeAt(0))),
           )
         : empty();
-      if (document.querySelector('dialog[open]') || session !== s) return;
+      if (dialogInTheWay() || session !== s) return;
       if (!info && state.syncBase)
         throw Error(
           'The shared file is missing. Restore it in the private repository before syncing.',
@@ -348,7 +371,9 @@
           ? 'Shelf ' + (item?.name || id)
           : part === 'lists'
             ? 'List ' + (item?.name || id)
-            : part + ' ' + id;
+            : part === 'goals' && item
+              ? item.reader + '’s ' + item.year + ' goal for ' + goalWords(item.set).things
+              : part + ' ' + id;
       // Merges this device's catalog with the shared one. `resolve` is asked about every
       // value that both sides changed since the last sync, always in the same order.
       const merge = (resolve) => {
@@ -409,7 +434,9 @@
         return mine;
       });
       if (conflicts.length && !manual)
-        throw Error('Two devices changed ' + conflicts[0].label + '. Choose Sync now to review.');
+        throw Error(
+          'Two devices changed ' + conflicts[0].label + '. Choose which version to keep.',
+        );
       const decisions = [];
       for (const [i, conflict] of conflicts.entries()) {
         const choice = await askConflict(conflict, i + 1, conflicts.length);
@@ -499,6 +526,10 @@
       }
       lastError = announced = '';
       unreachable = false;
+      lastSynced = new Date().toISOString();
+      // Remembered for the next time the library is opened; once a minute is often enough.
+      if (!(Date.now() - Date.parse(devicePref('lastSync')) < 60000))
+        setDevicePref('lastSync', lastSynced);
       // Photos are shared after the catalog. Trouble with them is reported, but the
       // catalog sync above has already succeeded.
       let photoNote = '';

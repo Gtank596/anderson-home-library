@@ -939,6 +939,7 @@ var filled=migrateHandoff(begun);`);
     'qr-label-code.js',
     'join.js',
     'finder.js',
+    'sync-panel.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -2550,11 +2551,11 @@ var filled=migrateHandoff(begun);`);
   // The books with no picture come first.
   assert.equal(
     now(
-      "photoQueue([{ id: 'a' }, { id: 'b' }, { id: 'c' }], (id) => id === 'a').map(r => r.id).join()",
+      "photoQueue([{ id: 'a' }, { id: 'b' }, { id: 'c' }], (r) => r.id === 'a').map(r => r.id).join()",
     ),
     'b,c,a',
   );
-  assert.equal(now("hasPicture('no-such-copy')"), false);
+  assert.equal(now("hasPicture({ id: 'no-such-copy' })"), false);
   // What Open Library is asked: the title and the author, and nothing else about the copy.
   now(
     "var asked = new URL(coverSearchUrl({ Title: ' Tides & Co ', Author: 'Moss', ISBN: '9780306406157', Notes: 'private', 'Shelf Code': 'G01' }))",
@@ -2865,6 +2866,170 @@ var filled=migrateHandoff(begun);`);
   now('page = 0');
   console.log(
     'PASS: copies sorted by shelf code unless asked otherwise, and the pages of the Collection by number.',
+  );
+
+  // ---- Goals for anything ----------------------------------------------------------------------------
+  now(
+    "(() => { const x = structuredClone(state); for (const n of [1, 2, 3]) x.records.push({ id: 'item-film' + n, collectionId: 'set-movies', deleted: false, data: { Title: 'Film ' + n } }); commit(x); })()",
+  );
+  now('var thisYear = Number(localDay().slice(0, 4))');
+  assert.equal(
+    now("setGoals('Ann', thisYear, { '': 10, 'set-movies': 2, 'set-puzzles': 0 })"),
+    true,
+  );
+  assert.equal(now("setGoals('Ann', thisYear, { '': 10, 'set-movies': 2 })"), false);
+  assert.equal(
+    now(
+      "setGoals('Ann', thisYear, { '': 10, 'set-movies': 2.5 }) || setGoals('', thisYear, { '': 3 })",
+    ),
+    false,
+  );
+  // The goal for books is kept as it always was; another names its collection.
+  assert.equal(
+    now(
+      "JSON.stringify(state.goals.map(g => [g.id.replace(String(thisYear), 'Y'), g.target, g.set || '']))",
+    ),
+    '[["ann|Y",10,""],["ann|Y|set-movies",2,"set-movies"]]',
+  );
+  assert.equal(
+    now(
+      "goalOf('Ann', thisYear) + '/' + goalOf('Ann', thisYear, 'set-movies') + '/' + goalOf('Ben', thisYear, 'set-movies')",
+    ),
+    '10/2/0',
+  );
+  // Each counts its own kind, in its own words.
+  const films = () =>
+    now(
+      "JSON.stringify(goalsOf('Ann', thisYear).filter(g => g.set).map(g => [g.done, g.target, g.things, g.word]))",
+    );
+  assert.equal(films(), '[[0,2,"films","watched"]]');
+  now(
+    "setReaderStatus('item-film1', 'Ann', 'Finished'); setReaderStatus('item-film2', 'Ben', 'Finished')",
+  );
+  assert.equal(films(), '[[1,2,"films","watched"]]');
+  now("var blocks = goalBlock('Ann', localDay())");
+  assert.equal(now('blocks.split(\'class="ring"\').length - 1'), 2);
+  assert.equal(
+    now(
+      "blocks.includes('1 of 2 films watched in ' + thisYear) && blocks.includes(' of 10 books finished in ' + thisYear)",
+    ),
+    true,
+  );
+  // How they came out, for the Year in review: one reader's, or everyone's with their names.
+  assert.equal(
+    now("JSON.stringify(goalResults(thisYear, 'Ann').at(-1))"),
+    '["Films","1 of 2 watched"]',
+  );
+  assert.equal(now('goalResults(thisYear).at(-1)[0]'), 'Ann · Films');
+  assert.equal(
+    now("goalResults(thisYear, 'Ann', (thisYear + 1) + '-01-05').at(-1)[1]"),
+    '1 of 2 watched · 1 short',
+  );
+  now("setReaderStatus('item-film3', 'Ann', 'Finished')");
+  assert.equal(now("goalResults(thisYear, 'Ann').at(-1)[1]"), '2 of 2 watched · goal reached');
+  // It is kept with the library and opens again; one that does not add up is refused.
+  assert.equal(withCatalog(new Map([[KEY, live.saved.get(KEY)]])).run('storageError'), false);
+  for (const bad of [
+    "{ id: 'ann|2026', set: 'set-movies' }",
+    "{ id: 'ann|2026|movies', set: 'movies' }",
+    "{ id: 'ann|2026|set-movies' }",
+  ])
+    assert.throws(
+      () =>
+        now(
+          "validateBackup({ ...structuredClone(state), goals: [{ reader: 'ann', year: 2026, target: 3, ...(" +
+            bad +
+            ') }] })',
+        ),
+      /goal/,
+    );
+  now("setGoals('Ann', thisYear, { '': 0, 'set-movies': 0 })");
+  assert.equal(now('state.goals'), undefined);
+
+  // ---- Photographing any collection ------------------------------------------------------------------
+  // A book has its own photos; anything else, the one on its card.
+  now("var photoUrls = new Map([['item-photo/one', 'blob:one']])");
+  assert.equal(
+    now(
+      "[{ id: 'a', collectionId: 'set-movies', data: { cover: 'item-photo/one' } }, { id: 'b', collectionId: 'set-movies', data: {} }, { id: 'c', collectionId: 'set-gone', data: {} }].map(r => hasPicture(r)).join()",
+    ),
+    'true,false,false',
+  );
+  now("photoUrls.delete('item-photo/one')");
+  assert.equal(
+    now(
+      "describeChange({ action: 'edit item' }, 'Film 1').text + '; ' + describeChange({ action: 'add item' }, 'Film 1').text",
+    ),
+    'Edited Film 1; Added Film 1',
+  );
+
+  // ---- Labels and the cubbies they stand for ---------------------------------------------------------
+  // Every cubby of every bookcase, the empty ones too, by the words on its label.
+  assert.equal(
+    now("JSON.stringify(bookcasePlaces().get('Pretty Side · P24'))"),
+    '{"area":"Pretty Side","code":"P24"}',
+  );
+  assert.equal(
+    now(
+      "bookcasePlaces().has('Attic · A1') && !bookcasePlaces().has('Attic') && !bookcasePlaces().has('')",
+    ),
+    true,
+  );
+  // A place shared with another collection keeps the check that goes through everything there.
+  now("state.records.find(r => r.id === 'item-film1').data.location = 'Attic · A1'");
+  assert.equal(now("bookcasePlaces().has('Attic · A1')"), false);
+  now("delete state.records.find(r => r.id === 'item-film1').data.location");
+  // A check that turns up a book from somewhere else can find it by a few words.
+  const elsewhere = (typed) =>
+    now(
+      "booksElsewhere(active(), 'Pretty Side', 'P03', " +
+        JSON.stringify(typed) +
+        ').map(r => r.id).join()',
+    );
+  assert.equal(elsewhere('lighthouse'), 'source-row-2');
+  assert.equal(elsewhere('tidewater') + elsewhere('t') + elsewhere(''), '');
+
+  // ---- What is waiting to be shared, in words --------------------------------------------------------
+  now(
+    "var was = { id: 'x', deleted: false, data: { Title: 'X', 'Shelf Area': 'Main', 'Shelf Code': 'G1' } }, then = (changes) => ({ ...structuredClone(was), ...changes })",
+  );
+  assert.equal(
+    now(
+      "[waitingWords(undefined, was), waitingWords(was, undefined), waitingWords(was, then({ deleted: true })), waitingWords(was, then({ loan: { borrower: 'Sam' } })), waitingWords(then({ loan: { borrower: 'Sam' } }), was), waitingWords(was, then({ readers: [{ name: 'Ann' }] })), waitingWords(was, then({ data: { ...was.data, 'Shelf Code': 'G2', Notes: 'n' } }))].join('; ')",
+    ),
+    'added; removed; archived; lent to Sam; returned; reading notes; moved to Main · G2, details edited',
+  );
+  now('var shared = { records: [was], history: [1] }');
+  assert.equal(now('waitingLines(shared, shared, [was], () => undefined).length'), 0);
+  assert.equal(
+    now(
+      "waitingLines({ records: [then({ deleted: true })], history: [1, 2], goals: [{ id: 'g' }] }, shared, [then({ deleted: true })], () => undefined).join('; ')",
+    ),
+    'X: archived; Goals',
+  );
+  assert.equal(
+    now('waitingLines({ records: [was], history: [1, 2] }, shared, [was], () => undefined).join()'),
+    'A shelf check or an activity',
+  );
+  // Every part the library shares has words of its own.
+  assert.equal(now('sharedParts.every(part => waitingParts[part])'), true);
+  assert.equal(
+    now(
+      "[0, 60, 59 * 60, 3600, 23 * 3600].map(s => agoWords(new Date(1e12 - s * 1000).toISOString(), 1e12)).join('; ') + agoWords('', 1e12)",
+    ),
+    'just now; 1 minute ago; 59 minutes ago; 1 hour ago; 23 hours ago',
+  );
+  now(
+    "var stands = (x) => standingWords({ signedIn: true, unreachable: false, busy: false, error: '', waiting: [], ...x })[0]",
+  );
+  assert.equal(
+    now(
+      "[stands({}), stands({ waiting: ['a'] }), stands({ unreachable: true, error: 'e' }), stands({ error: 'e' }), stands({ busy: true }), stands({ signedIn: false })].join('; ')",
+    ),
+    'Everything is shared; 1 change waiting; You are offline; There is a problem; Syncing…; Not signed in',
+  );
+  console.log(
+    'PASS: goals for films and puzzles as well as books, photos for every collection, the cubby a label stands for, and what is waiting to be shared.',
   );
 
   // ---- The page itself ---------------------------------------------------------

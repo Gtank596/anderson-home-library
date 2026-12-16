@@ -51,6 +51,7 @@ function describeChange(h, title = 'a copy', collectionId = '') {
   const say = (text, group) => ({ text, group });
   switch (h.action) {
     case 'add':
+    case 'add item':
       return say('Added ' + t, 'catalog');
     case 'edit': {
       const changed = changedFields(h.before, h.after);
@@ -72,6 +73,8 @@ function describeChange(h, title = 'a copy', collectionId = '') {
         );
       return say('Edited ' + t + (others.length ? ': ' + list : ''), 'catalog');
     }
+    case 'edit item':
+      return say('Edited ' + t, 'catalog');
     case 'archive':
       return say('Archived ' + t, 'catalog');
     case 'lend':
@@ -182,6 +185,7 @@ function runOf(h) {
   const run = (name, many) => ({ run: name, many });
   switch (h.action) {
     case 'add':
+    case 'add item':
       return run('add', (n) => 'Added ' + copies(n));
     case 'batch barcode add':
       return run('barcode', (n) => 'Added ' + copies(n) + ' by barcode');
@@ -193,6 +197,8 @@ function runOf(h) {
       return run('archive', (n) => 'Archived ' + copies(n));
     case 'save scanned ISBN':
       return run('isbn', (n) => 'Saved the ISBNs of ' + copies(n));
+    case 'edit item':
+      return run('edit', (n) => 'Edited ' + copies(n));
     case 'edit': {
       const place = placeOf(h.after);
       return changedFields(h.before, h.after).some((f) => locationFields.includes(f))

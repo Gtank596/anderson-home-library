@@ -33,10 +33,15 @@ function shelfLabel(place) {
     '</strong></a>'
   );
 }
-function printShelfLabels(initial) {
-  const places = [...new Set(lendable().map(homeShelf))]
+/** Every shelf and cabinet there is: where copies are kept, and the cubbies of the bookcases. */
+function labelPlaces() {
+  return [...new Set([...lendable().map(homeShelf), ...bookcasePlaces().keys()])]
     .filter((p) => !['Location unrecorded', 'Shelf unrecorded'].includes(p))
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+/** Offers labels to print, with some already chosen: one place, or a list of them. */
+function printShelfLabels(initial, places = labelPlaces()) {
+  const chosen = new Set([initial || []].flat());
   openWorkbench(
     'Shelf and cabinet labels',
     '<div id="label-select" class="stack-choices">' +
@@ -46,7 +51,7 @@ function printShelfLabels(initial) {
             '<label><input type="checkbox" value="' +
             esc(p) +
             '" ' +
-            (p === initial ? 'checked' : '') +
+            (chosen.has(p) ? 'checked' : '') +
             '> ' +
             esc(p) +
             '</label>',
@@ -73,6 +78,10 @@ function printShelfLabels(initial) {
   print.onclick = () => window.print();
   draw();
 }
+/**
+ * Opens the place a printed label stands for, ready to be checked: a cubby in its
+ * bookcase, or any other place in the shelf inventory.
+ */
 function shelfRoute() {
   if (appLocked || !location.hash.startsWith('#shelf=')) return;
   let place;
@@ -81,7 +90,9 @@ function shelfRoute() {
   } catch {
     return;
   }
-  if (!lendable().some((r) => homeShelf(r) === place)) {
+  // The label has been read: going back does not open it again, and scanning it does.
+  history.replaceState(null, '', addressOf(view));
+  if (!bookcasePlaces().has(place) && !lendable().some((r) => homeShelf(r) === place)) {
     openWorkbench(
       place || 'Shelf inventory',
       '<p>This location has no copies in the catalog on this device.</p>',
@@ -90,8 +101,8 @@ function shelfRoute() {
   }
   shelfInventory(place);
 }
+// navigation.js calls it once everything has loaded, for a label that opened the app.
 window.addEventListener('hashchange', shelfRoute);
-shelfRoute();
 
 function familyTimeline() {
   openWorkbench(

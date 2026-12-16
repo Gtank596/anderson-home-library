@@ -592,7 +592,13 @@ function drawToday() {
   if (goal)
     put(
       'goal',
-      panel('Your ' + today.slice(0, 4) + ' goal', goal, ['#/review', 'Your year so far']),
+      panel(
+        'Your ' +
+          today.slice(0, 4) +
+          (goalsOf(reader, Number(today.slice(0, 4))).length > 1 ? ' goals' : ' goal'),
+        goal,
+        ['#/review', 'Your year so far'],
+      ),
     );
 
   const order =

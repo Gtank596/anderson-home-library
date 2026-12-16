@@ -78,6 +78,7 @@
     <link rel="preload" as="script" href="pictures.js" />
     <link rel="preload" as="script" href="join.js" />
     <link rel="preload" as="script" href="finder.js" />
+    <link rel="preload" as="script" href="sync-panel.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -216,7 +217,7 @@
         >Settings</a
       >
       <!-- Whether this device's edits have reached the family's shared file. -->
-      <a class="sync-chip" id="sync-chip" href="#/backup" hidden></a>
+      <button type="button" class="sync-chip" id="sync-chip" hidden></button>
       <!-- Whose device this is; press to change it (faces.js). -->
       <button
         type="button"
@@ -316,9 +317,15 @@
         <div id="custom-chips" class="shelf-chips" hidden></div>
         <div class="resultbar">
           <p id="custom-count" role="status"></p>
-          <button type="button" id="select-items" class="chip chip--plain" aria-pressed="false">
-            Select
-          </button>
+          <div class="result-tools">
+            <button type="button" id="select-items" class="chip chip--plain" aria-pressed="false">
+              Select
+            </button>
+            <!-- The camera for each copy shown, in turn (pictures.js). -->
+            <button type="button" id="photograph-items" class="chip chip--plain">
+              Photograph these
+            </button>
+          </div>
         </div>
         <div id="custom-cards" class="cards"></div>
       </section>
@@ -413,9 +420,19 @@
             <div class="resultbar">
               <p id="count" role="status" aria-live="polite"></p>
               <!-- Turns on picking several cards at once (select.js). -->
-              <button type="button" id="select-books" class="chip chip--plain" aria-pressed="false">
-                Select
-              </button>
+              <div class="result-tools">
+                <button
+                  type="button"
+                  id="select-books"
+                  class="chip chip--plain"
+                  aria-pressed="false"
+                >
+                  Select
+                </button>
+                <button type="button" id="photograph-books" class="chip chip--plain">
+                  Photograph these
+                </button>
+              </div>
               <!-- Cards, covers or a list: the reader's own choice (views.js). -->
               <div
                 id="view-switch"
@@ -695,27 +712,17 @@
             screen about the whole family. The choice is kept on this device only.
           </p>
           <div id="face-picker" class="face-picker" hidden></div>
-          <h2>Reading goal</h2>
+          <h2>Goals for <span id="goal-year">this year</span></h2>
           <form id="goal-form">
-            <label
-              ><span id="goal-label">Books to finish this year</span
-              ><input
-                id="goal-target"
-                type="number"
-                min="0"
-                max="1000"
-                step="1"
-                inputmode="numeric"
-            /></label>
-            <button>Save goal</button>
+            <!-- Books, and every other collection (goals.js). -->
+            <div id="goal-fields" class="goal-fields"></div>
+            <button>Save goals</button>
           </form>
-          <p id="goal-none" class="small">
-            Say who uses this device, above, to set a reading goal.
-          </p>
+          <p id="goal-none" class="small">Say who uses this device, above, to set a goal.</p>
           <div id="goal-now"></div>
           <p class="small">
-            A book counts once it is marked Finished. The goal shows on the home page and in the
-            Reading room. Leave it empty to have none.
+            A book counts once it is marked Finished, a film once it is marked Watched, and so on.
+            Each goal shows on the home page and in the Reading room. Leave one empty to have none.
           </p>
         </div>
         <div id="profile-look" hidden>
@@ -1184,6 +1191,22 @@
         <button>Add them</button>
       </form>
     </dialog>
+    <!-- What the sync status in the header stands for (sync-panel.js). -->
+    <dialog id="sync-dialog" aria-labelledby="sync-panel-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="sync-panel-heading">Everything is shared</h2>
+      <p id="sync-panel-words" role="status"></p>
+      <div id="sync-panel-waiting" hidden></div>
+      <p id="sync-panel-last" class="small"></p>
+      <div class="sync-panel-actions">
+        <button type="button" id="sync-panel-now">Sync now</button>
+        <a id="sync-panel-more" href="#/backup">Backups &amp; sharing</a>
+      </div>
+    </dialog>
     <dialog id="photo-run" aria-labelledby="photo-run-heading">
       <button class="close" aria-label="Close" title="Close" data-icon-button="only">
         <svg class="ui-icon" aria-hidden="true" focusable="false">
@@ -1194,7 +1217,7 @@
       <p id="photo-run-count" class="small" role="status"></p>
       <div id="photo-run-book" class="photo-run-book"></div>
       <div class="photo-run-actions">
-        <label class="import-button snap-button"
+        <label id="photo-run-spine-label" class="import-button snap-button"
           >Take its spine<input
             id="photo-run-spine"
             type="file"
@@ -1202,11 +1225,8 @@
             capture="environment"
         /></label>
         <label class="import-button snap-button"
-          >Take its cover<input
-            id="photo-run-cover"
-            type="file"
-            accept="image/*"
-            capture="environment"
+          ><span id="photo-run-cover-words">Take its cover</span
+          ><input id="photo-run-cover" type="file" accept="image/*" capture="environment"
         /></label>
         <button type="button" id="photo-run-skip">Skip</button>
         <button type="button" id="photo-run-back">Back</button>

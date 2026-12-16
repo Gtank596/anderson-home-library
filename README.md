@@ -71,6 +71,8 @@ It is the same library either way, with the same saved copies and the same sign-
 
 **The face in the header** shows who the device is set to. Press it to see the readers the library knows, and press one to make the device theirs, or **The whole family** to give it back; **Someone new** adds a reader. It is the same choice as on Profile, one press from any page.
 
+**The sync status** says whether this device’s changes have reached the family’s library. Press it to see what is waiting, copy by copy, when the device last synced, and **Sync now**. Offline, it says so, and that nothing is lost. When two devices have changed the same thing, the same button opens the two versions to choose from.
+
 **The search button**, beside the sync status, opens the search from any page; so does the `/` key. It finds everything the library knows by name, in groups as you type:
 
 - **Copies** from every collection, **series**, the family's **lists**, **saved shelves**, **bookcases** and their cubbies, **wishes**, **readers**, and the app's own **pages**.
@@ -101,7 +103,7 @@ Every one-tap button can be undone from the message that follows. On **Profile**
 - **Picked for you**: books other readers recommended to them, until they have finished them.
 - **Tonight**: choose who is here and how long there is. It suggests a book for each reader, never the same one twice, and one film, puzzle or game from the other collections that fits the time and that none of you has done. Whoever the device belongs to is taken to be here until you say otherwise.
 - **What next?**: the top three suggestions for them, from their ratings and the family's, each with **Start**.
-- **Your goal** for the year, as a ring that fills, once they have set one on Profile (see [Reading room](#reading-room)).
+- **Your goals** for the year, each as a ring that fills, once they have set some on Profile (see [Reading room](#reading-room)).
 - A **Today's pick** chosen for them: it leaves out what they have started or finished, and **I'm reading this** marks it in one tap. Without a reader, that button opens the book's page, where you say who is reading.
 
 Everyone else's reading moves to **The family is reading**. The reader is the same one the Reading room opens on, and the choice is kept on that device only. Leave it empty for a home screen about the whole family; the day's pick is then the same on every such device.
@@ -132,7 +134,7 @@ At the top right, every page shows whether this device's edits have been shared:
 
 **Motion.** Pages slide in and dialogs fade in. Anyone who has asked their device for reduced motion gets none of it.
 
-Addresses from before the home screen existed (`#store`) still open the same page. A printed shelf label opens that shelf's check (`#shelf=P01`).
+Addresses from before the home screen existed (`#store`) still open the same page. A printed shelf label opens that cubby in its bookcase with its check begun, or the shelf inventory for any other place (`#shelf=Pretty%20Side%20·%20P01`).
 
 ## The collection
 
@@ -145,6 +147,8 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 **Turning pages.** The page numbers float above the bottom bar while the cards scroll. Press a number to go there, or the **…** for a menu of the pages it stands for, each with what is on it ("9 · G18 to G20"). A new page opens at its top.
 
 **Titles.** In the Cards view every title has the same room. One too long for a single line is set a little smaller so that it fits in two, and the card stays the same size; the very longest end in an ellipsis, with the whole title on the copy's page.
+
+**Photograph these.** Beside **Select** on any collection: the camera opens for each copy shown, in turn, the ones with no picture first. Narrow the collection first to do a part of it. A film, game or puzzle has one photo, the one on its card; a book has its spine and its cover.
 
 - **Every choice says how many copies it would show**, given the search and the other filters already in use. A choice that would show nothing cannot be picked.
 - **The filters in use are listed above the results**, each with a way to drop it.
@@ -242,6 +246,10 @@ Each bookcase's layout is part of the library, so every device draws the same on
 
 **Check a cubby.** Open a cubby and choose **Check this cubby**. Press each book you can see on the shelf, on its spine or in the list; **All here** ticks the lot. **Save the check** records what was there, what is out on loan, and what was not seen, as a shelf check in the history, and the cubby says when it was last checked. Shelf inventory, under the collection's name, still does the same from a list.
 
+A book found there that belongs elsewhere can be moved in without leaving the check: type a few words of its title under **Found one that belongs elsewhere?** and press it.
+
+**Print labels.** **Print its label** on an open cubby, or **Print every label** over the bookcase, makes QR labels with dashed lines to cut along. Scanning one with a phone opens that cubby with its check ready.
+
 **Give a cubby its pictures.** With a cubby open:
 
 - **Photograph it** opens the camera for each of its books in turn, the ones with no picture first. **Take its spine** or **Take its cover**, or **Skip**; the next book comes up by itself, and the picture shows in the bookcase at once. The button says how many books are still without one.
@@ -292,7 +300,7 @@ Things to know:
 
 **A reader's page.** Choose or enter a reader and select **Open profile**; a device set to a reader opens on theirs. From the top:
 
-- **Their goal** for the year, as a ring, when they have set one.
+- **Their goals** for the year, as rings, when they have set any.
 - **What next?** Suggestions for that reader, each with its reason and a **Start** button (see below).
 - **Reading**, **Want to read** and **Finished**, each a strip of covers to swipe through. A book being read has **Finished** under it, and one on the list has **Start**. Finished books say their stars and when they were finished, the latest first.
 - Books others picked for them, the next volume after their latest finished book in each series, and the notes they have left.
@@ -321,7 +329,7 @@ A year with no day counts for goals and the Year in review, but cannot be placed
 
 **The Series page**, under More, shows every series as a row of pictures in reading order. A volume you own is its cover or tile, and opens the copy. A volume you do not own is an empty place with **Wish for it**, which adds it to the wish list. Find a series by name, or show only the ones with a gap or the complete ones. Unnumbered copies come at the end of their row.
 
-**Reading goals.** On **Profile**, a device set to a reader can say how many books that reader means to finish this year. A ring on the home screen and on their page here fills as they go, and says whether they are on an even pace. A book counts in the year it was finished; one that is unmarked again stops counting.
+**Goals.** On **Profile**, a device set to a reader can say how many books that reader means to finish this year, and how many of anything else: films to watch, puzzles to complete, or a number for any collection you made. Each has its own ring, on the home screen and on their page here, which fills as they go and says whether they are on an even pace. Something counts in the year its reader marked it done. The Year in review says how each goal came out.
 
 **The Year in review**, under More, tells a year for one reader or for the family as a short run of cards to swipe through:
 
@@ -381,7 +389,7 @@ The catalog's original copies carry no date of their own, so "added" counts copi
 - marked done in one press from its card, once it is on the list;
 - rated: the same message with five stars follows marking it done;
 - suggested: a **What next?** strip heads each collection, with what is on your list first, then what the family rated four stars or more, then what you have not done yet;
-- counted: the Year in review has a **Beyond books** card with how many were watched, played or completed. Reading goals and the year's number count books only.
+- counted: the Year in review has a **Beyond books** card with how many were watched, played or completed. A reader can set a goal for any of them; the year's own number counts books only.
 
 Open the picker at the top of the collection page to switch between Books, Puzzles and Movies, or to make your own.
 
@@ -391,7 +399,7 @@ Open the picker at the top of the collection page to switch between Books, Puzzl
 - **Import CSV** adds items from a spreadsheet, after you map its columns to fields.
 - **Scan a stack** adds several items in a row by barcode. **Move a stack** gives several copies a new shelf, cabinet or box in one step.
 - After a CSV import, a scanned stack or a moved stack, the message that follows offers **Undo**.
-- **Shelf inventory** checks a location: mark what is there, what is on loan and what is missing. It also prints QR labels for shelves and cabinets; scanning a label opens that location's check.
+- **Shelf inventory** checks a location: mark what is there, what is on loan and what is missing. It is for cabinets, boxes and any shelf that is not in a bookcase; those are checked in their bookcase. It also prints QR labels for any of them.
 - **Shopping check / barcode lookup** (other collections) looks up a product barcode to see whether you already own it.
 - Puzzles can record a missing piece and where the gap is.
 
@@ -543,7 +551,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search (two letters swapped included), backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, the code for another device, the search that finds everything, recent searches, lists in order with their notes and progress, the activity told as a story, the order copies are sorted in, and the Collection's page numbers. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search (two letters swapped included), backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, the code for another device, the search that finds everything, recent searches, lists in order with their notes and progress, the activity told as a story, the order copies are sorted in, the Collection's page numbers, goals for any collection, which cubby a label stands for, and what is waiting to be shared. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

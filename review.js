@@ -360,6 +360,25 @@ function drawReview() {
           '</ul>',
       ),
     );
+  const goals = goalResults(review.year, review.reader);
+  if (goals.length)
+    cards.push(
+      card(
+        goals.length > 1 ? 'Goals' : 'The goal',
+        '<ul class="awards">' +
+          goals
+            .map(
+              ([name, words]) =>
+                '<li><span class="award-name">' +
+                esc(name) +
+                '</span><span>' +
+                esc(words) +
+                '</span></li>',
+            )
+            .join('') +
+          '</ul>',
+      ),
+    );
   const awards = awardRows(review);
   if (awards.length)
     cards.push(

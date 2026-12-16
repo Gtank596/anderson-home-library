@@ -194,3 +194,5 @@ $('#catalog-scan').onclick = () => {
 };
 window.addEventListener('hashchange', () => showScreen(screenFromAddress()));
 selectView(screenFromAddress());
+// A printed shelf label may be what opened the library.
+shelfRoute();

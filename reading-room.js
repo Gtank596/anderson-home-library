@@ -369,7 +369,7 @@ function drawReadingRoom() {
     '</h3>' +
     (goal ||
       (mine
-        ? '<p class="small"><a href="#/profile">Set a reading goal</a> for ' +
+        ? '<p class="small"><a href="#/profile">Set a goal</a> for ' +
           today.slice(0, 4) +
           ' to see it here.</p>'
         : '')) +

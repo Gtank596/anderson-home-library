@@ -66,6 +66,11 @@ function drawSelection() {
     $(id).textContent = selecting ? 'Done selecting' : 'Select';
     $(id).setAttribute('aria-pressed', String(selecting));
   }
+  // An open cubby on the Bookcases page has its own way to be photographed.
+  $('#photograph-books').hidden = selecting || !shownIds.length || view === 'pretty';
+  // A search of everything shows copies from several collections, each with its own photos.
+  $('#photograph-items').hidden =
+    selecting || !shownIds.length || $('#search-scope').value === 'all';
   const bar = $('#select-bar');
   bar.hidden = !selecting;
   if (!selecting) return;

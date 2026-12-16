@@ -2,7 +2,9 @@
 // Giving the books their pictures, a cubby at a time.
 //
 // The photo run: standing at a shelf, the camera opens for each book in turn. Take its
-// spine or its cover, or skip it, and the next one comes up. Each picture is saved as
+// spine or its cover, or skip it, and the next one comes up. The same run works through
+// the copies shown on any collection's page, films, games and puzzles included; those
+// have one photo each, the one on their card. Each picture is saved as
 // that copy's own photo, so it shows in the bookcase at once, works without a
 // connection, and is shared with the family's other photos.
 //
@@ -11,15 +13,15 @@
 // those titles and authors to Open Library, so it only happens when someone asks for it.
 
 /** Whether a copy has a picture of its own on this device. */
-function hasPicture(id) {
-  return (
-    typeof photoUrls !== 'undefined' &&
-    ['Spine', 'Cover'].some((type) => photoUrls.has(photoKey(id, type)))
-  );
+function hasPicture(r) {
+  if (typeof photoUrls === 'undefined') return false;
+  // Something from another collection has the one photo its card shows.
+  if (r.collectionId) return photoUrls.has(r.data?.[catalogSchema(r.collectionId)?.cover]);
+  return ['Spine', 'Cover'].some((type) => photoUrls.has(photoKey(r.id, type)));
 }
-/** The order a cubby is photographed in: the books with no picture first, then the rest. */
+/** The order copies are photographed in: the ones with no picture first, then the rest. */
 function photoQueue(records, pictured = hasPicture) {
-  return [...records.filter((r) => !pictured(r.id)), ...records.filter((r) => pictured(r.id))];
+  return [...records.filter((r) => !pictured(r)), ...records.filter((r) => pictured(r))];
 }
 
 // ---- The photo run ----------------------------------------------------------------------
@@ -28,9 +30,10 @@ let photoRun = null;
 function drawPhotoRun() {
   const { queue, at, taken } = photoRun,
     book = queue[at],
-    left = queue.filter((r) => !hasPicture(r.id)).length;
+    schema = book.collectionId ? catalogSchema(book.collectionId) : null,
+    left = queue.filter((r) => !hasPicture(r)).length;
   $('#photo-run-count').textContent =
-    'Book ' +
+    (schema ? '' : 'Book ') +
     (at + 1) +
     ' of ' +
     queue.length +
@@ -41,21 +44,33 @@ function drawPhotoRun() {
     '<span class="photo-run-tile">' +
     coverTile(book) +
     '</span><div><h3>' +
-    esc(book.data.Title || 'Untitled') +
+    esc(copyTitle(book)) +
     '</h3><p>' +
-    esc(book.data.Author || 'Author unspecified') +
+    esc(schema ? schema.name : book.data.Author || 'Author unspecified') +
     '</p><p class="small">' +
-    esc(hasPicture(book.id) ? 'Has a picture. A new one replaces it.' : 'No picture yet.') +
+    esc(hasPicture(book) ? 'Has a picture. A new one replaces it.' : 'No picture yet.') +
     '</p></div>';
+  // A book has a spine and a cover; anything else has its one photo.
+  $('#photo-run-spine-label').hidden = !!schema;
+  $('#photo-run-cover-words').textContent = schema ? 'Take its photo' : 'Take its cover';
   $('#photo-run-back').disabled = at === 0;
   $('#photo-run-skip').textContent = at === queue.length - 1 ? 'Finish' : 'Skip';
 }
 /** Opens the camera for each of these books in turn. */
 function openPhotoRun(records, title) {
-  const queue = photoQueue(records.filter((r) => !r.collectionId));
+  const schema = records[0]?.collectionId ? catalogSchema(records[0].collectionId) : null;
+  if (schema && !schema.cover) {
+    toast('The cards of ' + schema.name + ' have no photo yet. Give them a cover image first.', {
+      action: 'Edit collection',
+      onAction: () => openBuilder(schema),
+      timeout: 10000,
+    });
+    return;
+  }
+  const queue = photoQueue(records);
   if (!queue.length) return;
   photoRun = { queue, at: 0, taken: 0 };
-  $('#photo-run-heading').textContent = title || 'Photograph these books';
+  $('#photo-run-heading').textContent = title || 'Photograph these';
   $('#photo-run-status').textContent = '';
   drawPhotoRun();
   $('#photo-run').showModal();
@@ -73,7 +88,18 @@ function photoRunStep(by) {
   photoRun.at = Math.max(0, next);
   drawPhotoRun();
 }
-/** Saves the picture just taken for the book in hand, and moves on to the next. */
+/** Saves a picture as the photo on the card of something from another collection. */
+async function saveCardPhoto(id, file) {
+  const key = await saveItemPhoto(file),
+    next = structuredClone(state),
+    copy = next.records.find((r) => r.id === id),
+    field = copy && catalogSchema(copy.collectionId)?.cover;
+  if (!field) throw Error('This copy has no card photo.');
+  copy.data[field] = key;
+  next.history.push({ id, action: 'edit item', at: new Date().toISOString() });
+  if (!commit(next)) throw Error('The library could not be saved.');
+}
+/** Saves the picture just taken for the copy in hand, and moves on to the next. */
 async function photoRunTake(input, type) {
   const file = input.files[0],
     book = photoRun?.queue[photoRun.at];
@@ -82,15 +108,25 @@ async function photoRunTake(input, type) {
   const status = $('#photo-run-status');
   status.textContent = 'Saving…';
   try {
-    await savePhotoBlob(photoKey(book.id, type), await resizePhoto(file));
+    if (book.collectionId) await saveCardPhoto(book.id, file);
+    else await savePhotoBlob(photoKey(book.id, type), await resizePhoto(file));
     photoRun.taken++;
-    status.textContent = type + ' saved for ' + (book.data.Title || 'this book') + '.';
+    status.textContent =
+      (book.collectionId ? 'Photo' : type) + ' saved for ' + copyTitle(book) + '.';
     render();
+    // A card's photo is part of the copy's own record, so the copies in hand are read afresh.
+    const now = new Map(state.records.map((r) => [r.id, r]));
+    photoRun.queue = photoRun.queue.map((r) => now.get(r.id) || r);
     photoRunStep(1);
   } catch {
     status.textContent = 'Could not save this photo. Try again, and check device storage.';
   }
 }
+// On any collection's page: the copies shown there, as they are narrowed now.
+$('#photograph-books').onclick = $('#photograph-items').onclick = () => {
+  const ids = new Set(shownIds);
+  openPhotoRun(lendable().filter((r) => ids.has(r.id)));
+};
 $('#photo-run-spine').onchange = (e) => photoRunTake(e.target, 'Spine');
 $('#photo-run-cover').onchange = (e) => photoRunTake(e.target, 'Cover');
 $('#photo-run-skip').onclick = () => photoRunStep(1);
