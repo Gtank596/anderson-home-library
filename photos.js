@@ -115,7 +115,7 @@ function showCopyPhotos(id) {
   panel.innerHTML =
     '<div class="edition-gallery"></div><details><summary>Add an edition photo</summary><form class="photo-form"><label>Photo of<select name="kind">' +
     photoTypes.map((k) => '<option>' + k + '</option>').join('') +
-    '</select></label><label>Image<input name="image" type="file" accept="image/*" required></label><button>Save photo</button><p class="small">Family backups include photos saved on this device. Select a photo to download it individually.</p></form></details><p role="status"></p>';
+    '</select></label><button type="button" class="snap-button" data-camera>Use the camera</button><label>Or choose a picture<input name="image" type="file" accept="image/*" required></label><button>Save photo</button><p class="small">Family backups include photos saved on this device. Select a photo to download it individually.</p></form></details><p role="status"></p>';
   const form = panel.querySelector('form'),
     status = panel.querySelector('[role=status]');
   function gallery() {
@@ -140,6 +140,18 @@ function showCopyPhotos(id) {
   }
   photoReady.then(gallery);
   if (typeof offerCover === 'function') photoReady.then(() => offerCover(id, panel, gallery));
+  // The library's own camera (camera.js); the photo is saved as soon as it is used.
+  form.querySelector('[data-camera]').onclick = () => {
+    const copy = state.records.find((r) => r.id === id);
+    cameraInto(
+      form.elements.image,
+      { title: copyTitle(copy), kinds: photoTypes, kind: form.elements.kind.value },
+      (kind) => {
+        form.elements.kind.value = kind;
+        form.requestSubmit();
+      },
+    );
+  };
   form.onsubmit = async (e) => {
     e.preventDefault();
     const file = form.elements.image.files[0];

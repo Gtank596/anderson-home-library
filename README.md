@@ -150,6 +150,17 @@ Addresses from before the home screen existed (`#store`) still open the same pag
 
 **Photograph these.** Beside **Select** on any collection: the camera opens for each copy shown, in turn, the ones with no picture first. Narrow the collection first to do a part of it. A film, game or puzzle has one photo, the one on its card; a book has its spine and its cover.
 
+**The camera.** Wherever the library takes a photo it opens its own camera, which helps with the shot:
+
+- **A box to line up with**, shaped for what it is: a cover, a spine, sprayed edges, a box or a case. Each has three shapes to choose from, such as Thin, Medium and Thick for a spine.
+- **The edges it has found** are outlined as you move, green when the shot is good. A line under the picture says what would spoil it: too dark, too bright, glare, held at a slant, moving, or not in focus.
+- **Snipped and straightened.** The photo is cut along those edges and laid flat, whatever angle it was taken from. **Move the corners** puts right anything it got wrong, **Turn** turns it a quarter, and **Brighten** evens out the light; it is already on when the shot was dim.
+- **Snap by itself** takes the photo once it has been good for a second, and waits for the next book before it does so again. **Light** turns on the phone’s lamp, where the browser allows it.
+- In a run the camera stays open from one book to the next, and **Use it, then the cover** takes both sides of a book.
+- **Choose a picture** puts one from the photo library through the same steps. If the browser may not use the camera, the phone’s own camera can be used instead.
+
+All of this is worked out on the device. Nothing the camera sees is sent anywhere; only the finished photo is kept.
+
 - **Every choice says how many copies it would show**, given the search and the other filters already in use. A choice that would show nothing cannot be picked.
 - **The filters in use are listed above the results**, each with a way to drop it.
 
@@ -224,7 +235,7 @@ Picks are kept while you change the search, the filters or the page, so copies c
 - **Edit this copy** changes a copy. Every change is recorded in that copy's history, and the original record stays unchanged.
 - **Archive this copy** hides a copy without deleting it. It remains in backups. To bring it back, change its `deleted` flag to `false` in a JSON backup and restore that backup after reviewing the preview.
 
-**On a copy's page** you can also add cover, spine or sprayed-edge photos, lend it, save a reader's status and note, and recommend it to a named reader.
+**On a copy's page** you can also add cover, spine or sprayed-edge photos with the camera or from a file, lend it, save a reader's status and note, and recommend it to a named reader.
 
 **Scan ISBN** opens Bookstore mode with the camera on.
 
@@ -553,7 +564,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search (two letters swapped included), backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, the code for another device, the search that finds everything, recent searches, lists in order with their notes and progress, the activity told as a story, the order copies are sorted in, the Collection's page numbers, goals for any collection, which cubby a label stands for, and what is waiting to be shared. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search (two letters swapped included), backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, the code for another device, the search that finds everything, recent searches, lists in order with their notes and progress, the activity told as a story, the order copies are sorted in, the Collection's page numbers, goals for any collection, which cubby a label stands for, what is waiting to be shared, and how the camera finds, snips and judges a photo, on drawn scenes. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

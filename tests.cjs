@@ -3121,6 +3121,232 @@ var filled=migrateHandoff(begun);`);
     'PASS: goals for films and puzzles as well as books, photos for every collection, the cubby a label stands for, and what is waiting to be shared.',
   );
 
+  // ---- What the camera sees --------------------------------------------------------------------------
+  // Run as it is, outside the page: it is arithmetic on pixels and nothing else.
+  const eye = new Function(
+    script('framing.js') +
+      ';return { photoFrames, guideBox, findShape, findShapeAnywhere, shapeSize, isSoundShape, drawnIn, snip, turned, lightOf, crispness, shake, framingAdvice, evenLight, scaleShape };',
+  )();
+  // A drawn scene: a book with a printed border and a title on a grained table, or among other
+  // spines, with the light falling off to one side and a camera's speckle over it all.
+  let seed = 11;
+  const chance = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const paint = (width, height, colourAt) => {
+    const data = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const rgb = colourAt(x, y);
+        for (let n = 0; n < 4; n++) data[(y * width + x) * 4 + n] = n < 3 ? rgb[n] : 255;
+      }
+    return { data, width, height };
+  };
+  /** How far along and down a four-cornered shape a point is, near enough for a gentle slant. */
+  const within = (shape, x, y) => {
+    let u = 0.5,
+      v = 0.5;
+    for (let i = 0; i < 6; i++) {
+      const left = shape[0][0] + (shape[3][0] - shape[0][0]) * v,
+        right = shape[1][0] + (shape[2][0] - shape[1][0]) * v;
+      u = (x - left) / (right - left);
+      const top = shape[0][1] + (shape[1][1] - shape[0][1]) * u,
+        bottom = shape[3][1] + (shape[2][1] - shape[3][1]) * u;
+      v = (y - top) / (bottom - top);
+    }
+    return [u, v];
+  };
+  const book = (
+    shape,
+    { shelf = false, light = 1, cover = [40, 60, 110], table = [125, 96, 70] } = {},
+  ) =>
+    paint(270, 480, (x, y) => {
+      const [u, v] = within(shape, x, y);
+      let rgb = table.map((c) => c + 10 * Math.sin(y * 0.4 + 2 * Math.sin(x * 0.03)));
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) {
+        rgb = cover;
+        if (!shelf && u > 0.1 && u < 0.9 && v > 0.07 && v < 0.93) rgb = [225, 205, 160];
+        if (u > 0.25 && u < 0.75 && v > 0.2 && v < 0.5 && Math.floor(v * 40) % 3 === 0)
+          rgb = [200, 60, 40];
+      } else if (shelf && v >= 0 && v <= 1)
+        rgb = [
+          [150, 40, 40],
+          [40, 120, 70],
+          [200, 180, 120],
+        ][((Math.floor(u) % 3) + 3) % 3];
+      const speckle = (chance() - 0.5) * 16;
+      return rgb.map((c) => c * light * (1 - 0.2 * (x / 270)) + speckle);
+    });
+  const farOff = (found, real) =>
+    found
+      ? Math.max(...found.shape.map((p, i) => Math.hypot(p[0] - real[i][0], p[1] - real[i][1])))
+      : Infinity;
+  // The box: in the middle, the right shape, with a margin.
+  assert.deepEqual(
+    eye.guideBox(300, 600, 0.5, 0.8).map((p) => p.map(Math.round)),
+    [
+      [30, 60],
+      [270, 60],
+      [270, 540],
+      [30, 540],
+    ],
+  );
+  assert.equal(
+    Object.values(eye.photoFrames).every(
+      (f) => f.hint && f.shapes.length === 3 && f.shapes.every(([name, a]) => name && a > 0),
+    ),
+    true,
+  );
+  // A cover held at a slant, smaller than the box and off its middle: its own edge is found,
+  // not the border printed inside it.
+  const coverBox = eye.guideBox(270, 480, 2 / 3),
+    slanted = [
+      [34, 84],
+      [228, 92],
+      [235, 384],
+      [27, 376],
+    ];
+  assert.ok(farOff(eye.findShape(book(slanted), coverBox), slanted) < 4);
+  // In poor light, and nearly the colour of the table.
+  assert.ok(farOff(eye.findShape(book(slanted, { light: 0.5 }), coverBox), slanted) < 4);
+  assert.ok(
+    farOff(
+      eye.findShape(book(slanted, { cover: [30, 30, 36], table: [70, 54, 44] }), coverBox),
+      slanted,
+    ) < 4,
+  );
+  // One spine among others, a good deal wider than its box.
+  const wideSpine = [
+    [98, 44],
+    [172, 47],
+    [174, 436],
+    [96, 433],
+  ];
+  assert.ok(
+    farOff(
+      eye.findShape(book(wideSpine, { shelf: true }), eye.guideBox(270, 480, 1 / 7)),
+      wideSpine,
+    ) < 4,
+  );
+  // Nothing is claimed of an empty table, or of one plain colour.
+  const faraway = [
+    [-900, -900],
+    [-890, -900],
+    [-890, -890],
+    [-900, -890],
+  ];
+  assert.equal(eye.findShape(book(faraway), coverBox), null);
+  assert.equal(
+    eye.findShape(
+      paint(270, 480, () => [90, 90, 90]),
+      coverBox,
+    ),
+    null,
+  );
+  // A picture from the photo library, where nobody lined anything up.
+  const small = [
+    [70, 130],
+    [190, 136],
+    [188, 316],
+    [66, 310],
+  ];
+  assert.ok(farOff(eye.findShapeAnywhere(book(small), 2 / 3), small) < 6);
+  // Corners that cross over, or fold inward, are no shape to lay flat.
+  assert.equal(eye.isSoundShape(coverBox), true);
+  assert.equal(
+    eye.isSoundShape([
+      [0, 0],
+      [10, 10],
+      [10, 0],
+      [0, 10],
+    ]),
+    false,
+  );
+  assert.equal(
+    eye.isSoundShape([
+      [0, 0],
+      [10, 0],
+      [3, 3],
+      [0, 10],
+    ]),
+    false,
+  );
+  // Snipped along the edges, the book fills the photo and lies straight.
+  const flat = eye.snip(book(slanted), eye.drawnIn(slanted, 0.005));
+  assert.ok(Math.abs(flat.width - 201) < 4 && Math.abs(flat.height - 292) < 4);
+  const colour = (image, u, v) => {
+    const i = (Math.floor(v * image.height) * image.width + Math.floor(u * image.width)) * 4;
+    return [...image.data.slice(i, i + 3)];
+  };
+  const bluish = ([r, , b]) => b > r + 25;
+  for (const [u, v] of [
+    [0.03, 0.03],
+    [0.97, 0.03],
+    [0.97, 0.97],
+    [0.03, 0.97],
+    [0.5, 0.02],
+    [0.02, 0.5],
+  ])
+    assert.ok(bluish(colour(flat, u, v)), 'cover at ' + u + ',' + v);
+  assert.equal(bluish(colour(flat, 0.15, 0.6)), false);
+  assert.equal(
+    Math.max(eye.snip(flat, eye.guideBox(flat.width, flat.height, 2 / 3), 100).height),
+    100,
+  );
+  // Turned a quarter to the right: what was bottom left is top left.
+  const quarter = eye.turned(paint(3, 2, (x, y) => [x * 10, y * 10, 0]));
+  assert.deepEqual([quarter.width, quarter.height, ...quarter.data.slice(0, 2)], [2, 3, 0, 10]);
+  // What is wrong is said, the worst first.
+  const says = (image, more = {}) =>
+    eye.framingAdvice({
+      light: eye.lightOf(image, slanted),
+      found: { slant: 0.03 },
+      moving: 0,
+      ...more,
+    }).words;
+  const sunlit = (image, x0, y0, size) => {
+    const data = image.data.slice();
+    for (let y = y0; y < y0 + size; y++)
+      for (let x = x0; x < x0 + size; x++) data.fill(255, (y * 270 + x) * 4, (y * 270 + x) * 4 + 3);
+    return { ...image, data };
+  };
+  const bright = book(slanted, { light: 1.15 });
+  assert.match(says(bright), /^Ready/);
+  assert.match(says(book(slanted, { light: 0.25 })), /Too dark/);
+  assert.match(says(paint(270, 480, () => [253, 253, 253])), /Too bright/);
+  assert.match(says(sunlit(bright, 100, 200, 50)), /glare/);
+  assert.match(says(bright, { found: null, hint: 'Line it up.' }), /Line it up/);
+  assert.match(says(bright, { found: { slant: 0.4 } }), /straighter/);
+  assert.match(says(bright, { moving: 20 }), /still/);
+  assert.match(says(bright, { crisp: 0.2, crispest: 0.9 }), /sharp/);
+  // A white cover is not taken for glare.
+  assert.doesNotMatch(says(book(slanted, { cover: [252, 252, 252], light: 1.2 })), /glare/);
+  assert.equal(eye.shake(bright, bright), 0);
+  assert.ok(eye.shake(bright, book(small)) > 12);
+  // Out of focus, edges turn more slowly.
+  const soft = paint(270, 480, (x, y) =>
+    [0, 1, 2].map((n) => {
+      let sum = 0;
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++)
+          sum +=
+            bright.data[
+              (Math.min(479, Math.max(0, y + dy)) * 270 + Math.min(269, Math.max(0, x + dx))) * 4 +
+                n
+            ];
+      return sum / 25;
+    }),
+  );
+  assert.ok(eye.crispness(soft) < eye.crispness(bright) * 0.6);
+  // Brightening lifts a dim photo, and leaves a black book in good light black.
+  const dim = book(slanted, { light: 0.4 }),
+    mean = (image) =>
+      image.data.reduce((sum, v, i) => sum + (i % 4 < 3 ? v : 0), 0) / (image.data.length * 0.75);
+  assert.ok(mean(eye.evenLight(dim)) > mean(dim) * 1.6);
+  const blackBook = paint(40, 60, () => [18, 18, 20]);
+  assert.ok(mean(eye.evenLight(blackBook, bright)) < 30);
+  console.log(
+    'PASS: the camera finds a cover or one spine among others, snips it flat, and says what would spoil the photo.',
+  );
+
   // ---- The page itself ---------------------------------------------------------
   // The offline worker saves the scripts index.html lists; each must exist, and none may be inline.
   const html = script('index.html');

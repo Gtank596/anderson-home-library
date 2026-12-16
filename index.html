@@ -75,6 +75,8 @@
     <link rel="preload" as="script" href="bookcase.js" />
     <link rel="preload" as="script" href="views.js" />
     <link rel="preload" as="script" href="faces.js" />
+    <link rel="preload" as="script" href="framing.js" />
+    <link rel="preload" as="script" href="camera.js" />
     <link rel="preload" as="script" href="pictures.js" />
     <link rel="preload" as="script" href="join.js" />
     <link rel="preload" as="script" href="finder.js" />
@@ -1217,21 +1219,76 @@
       <p id="photo-run-count" class="small" role="status"></p>
       <div id="photo-run-book" class="photo-run-book"></div>
       <div class="photo-run-actions">
-        <label id="photo-run-spine-label" class="import-button snap-button"
-          >Take its spine<input
-            id="photo-run-spine"
-            type="file"
-            accept="image/*"
-            capture="environment"
-        /></label>
-        <label class="import-button snap-button"
-          ><span id="photo-run-cover-words">Take its cover</span
-          ><input id="photo-run-cover" type="file" accept="image/*" capture="environment"
-        /></label>
+        <button type="button" id="photo-run-spine" class="snap-button">Take its spine</button>
+        <button type="button" id="photo-run-cover" class="snap-button">Take its cover</button>
         <button type="button" id="photo-run-skip">Skip</button>
         <button type="button" id="photo-run-back">Back</button>
       </div>
       <p id="photo-run-status" role="status"></p>
+    </dialog>
+    <!-- The library's own camera (camera.js). -->
+    <dialog id="camera" class="camera" aria-labelledby="camera-title">
+      <div class="camera-top">
+        <div>
+          <h2 id="camera-title"></h2>
+          <p id="camera-where" class="small"></p>
+        </div>
+        <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+          <svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#icon-close"></use>
+          </svg>
+        </button>
+      </div>
+      <div id="camera-kinds" class="camera-row" role="group" aria-label="What to photograph"></div>
+      <div class="camera-stage">
+        <video id="camera-video" playsinline muted></video>
+        <canvas id="camera-still" hidden></canvas>
+        <svg id="camera-lines" aria-label="Where it is in the picture"></svg>
+      </div>
+      <p id="camera-words" role="status"></p>
+      <div
+        id="camera-shapes"
+        class="camera-row"
+        role="group"
+        aria-label="The shape of the box"
+      ></div>
+      <div id="camera-live" class="camera-bar">
+        <div class="camera-side">
+          <button type="button" id="camera-auto" class="chip" aria-pressed="false">
+            Snap by itself
+          </button>
+          <button type="button" id="camera-torch" class="chip" aria-pressed="false" hidden>
+            Light
+          </button>
+        </div>
+        <button type="button" id="camera-snap" aria-label="Take the photo"></button>
+        <div class="camera-side">
+          <label class="chip camera-file"
+            >Choose a picture<input type="file" accept="image/*"
+          /></label>
+          <button type="button" class="chip" data-skip>Skip</button>
+        </div>
+      </div>
+      <div id="camera-off" class="camera-row" hidden>
+        <label class="chip camera-file"
+          >The phone&rsquo;s own camera<input type="file" accept="image/*" capture="environment"
+        /></label>
+        <label class="chip camera-file"
+          >Choose a picture<input type="file" accept="image/*"
+        /></label>
+        <button type="button" class="chip" data-skip>Skip</button>
+      </div>
+      <div id="camera-review" class="camera-row" hidden>
+        <button type="button" id="camera-use" class="chip camera-main">Use it</button>
+        <button type="button" id="camera-use-also" class="chip camera-main"></button>
+        <button type="button" id="camera-retake" class="chip">Retake</button>
+        <button type="button" id="camera-adjust" class="chip">Move the corners</button>
+        <button type="button" id="camera-turn" class="chip">Turn</button>
+        <button type="button" id="camera-bright" class="chip" aria-pressed="false">Brighten</button>
+      </div>
+      <div id="camera-adjusting" class="camera-row" hidden>
+        <button type="button" id="camera-adjusted" class="chip camera-main">Done</button>
+      </div>
     </dialog>
     <dialog id="cover-finder" aria-labelledby="cover-finder-heading">
       <button class="close" aria-label="Close" title="Close" data-icon-button="only">

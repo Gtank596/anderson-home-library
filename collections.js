@@ -497,7 +497,9 @@ function itemInput(f, data) {
         : '') +
       '<input type="file" accept="image/*" ' +
       name +
-      '><small>Photo saved on this device.</small>'
+      '><button type="button" data-camera="' +
+      esc(f.id) +
+      '">Use the camera</button>'
     );
   return (
     '<input ' +
@@ -543,6 +545,19 @@ function openItemEditor(schema, record = null, prefill = {}, continuing = false,
   $('#item-fields').innerHTML = visible
     .map((f) => '<label>' + esc(f.label) + itemInput(f, record?.data || prefill) + '</label>')
     .join('');
+  for (const button of $('#item-fields').querySelectorAll('[data-camera]'))
+    button.onclick = () => {
+      const f = visible.find((x) => x.id === button.dataset.camera);
+      cameraInto(
+        form.elements.namedItem(f.id),
+        {
+          title: form.elements.namedItem('Title').value.trim() || f.label,
+          where: f.label,
+          kinds: [f.id === schema.cover ? cardPhotoKind(schema) : 'Photo'],
+        },
+        () => (button.textContent = 'Photo taken. Take another'),
+      );
+    };
   if (!continuing)
     setupStack(
       'item',
