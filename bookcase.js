@@ -19,9 +19,16 @@ const prettyArea = 'Pretty Side';
 let bookcaseArea = prettyArea;
 /** The name a bookcase's layout is saved under. The Pretty Side's came first. */
 const layoutId = (area) => (area === prettyArea ? 'pretty' : 'area:' + area);
-/** The shelf areas that have a bookcase: every one a shelved book names, the Pretty Side first. */
+/**
+ * The shelf areas that have a bookcase, the Pretty Side first: every one a shelved book
+ * names, and every one whose shelves have been set out, though it stands empty. That is
+ * how a new bookcase begins: its shelves first, and then the books scanned onto them.
+ */
 function shelfAreas(records = active()) {
   const counts = new Map();
+  for (const l of state.layouts || [])
+    if (l.id.startsWith('area:') && validLayout(l) && l.cells.some(Boolean))
+      counts.set(l.id.slice(5), 0);
   for (const r of records)
     if (!r.collectionId && r.data['Shelf Code'] && r.data['Shelf Area'])
       counts.set(r.data['Shelf Area'], (counts.get(r.data['Shelf Area']) || 0) + 1);

@@ -2520,6 +2520,22 @@ var filled=migrateHandoff(begun);`);
     "saveLayout(usualLayout('Main Shelves', active()), 'Main Shelves'); saveLayout(usualLayout())",
   );
   assert.equal(now('state.layouts'), undefined);
+  // A bookcase whose shelves are set out is one, before any book stands on it: last, being
+  // the emptiest, with its shelves to choose from and nothing astray. Without shelves it is none.
+  assert.equal(
+    now("saveLayout({ columns: 3, cells: ['A01', 'A02', null, 'A03'] }, 'Anime Shelf')"),
+    true,
+  );
+  assert.equal(now("shelfAreas().at(-1) + shelfAreas().indexOf('Pretty Side')"), 'Anime Shelf0');
+  assert.equal(now("realShelves(active(), 'Anime Shelf').join()"), 'A01,A02,A03');
+  assert.equal(now("bookcaseLayout(active(), undefined, 'Anime Shelf').strays.length"), 0);
+  assert.equal(now("[...bookcasePlaces().keys()].includes('Anime Shelf · A03')"), true);
+  assert.equal(now("moveToCubby('r4', 'A02', 'Anime Shelf')"), true);
+  assert.equal(now("shelfAreas().filter(a => a === 'Anime Shelf').length"), 1);
+  now('undoLast()');
+  now("saveLayout(usualLayout('Anime Shelf', active()), 'Anime Shelf')");
+  assert.equal(now('state.layouts'), undefined);
+  assert.equal(now("shelfAreas().includes('Anime Shelf')"), false);
   // A book dropped on a cubby joins the bookcase it was dropped on.
   assert.equal(now("moveToCubby('r5', 'G10', 'Main Shelves')"), true);
   assert.equal(now("homeShelf(state.records.find(r => r.id === 'r5'))"), 'Main Shelves · G10');
@@ -3418,6 +3434,21 @@ var filled=migrateHandoff(begun);`);
     'sure:pb',
   );
   assert.equal(scan('Flashback', 'Shannon Messenger', 'G1', '{}', "['pb']"), 'sure:hc');
+  // A long series: the volume is its number however it is written, and never its neighbour.
+  assert.equal(likeness('Haikyu!!, Volume 07', 'Haikyu!!, Vol. 7'), 3);
+  assert.equal(likeness('Haikyu!! 12', 'Haikyu!!, Vol. 12'), 3);
+  assert.equal(likeness('Haikyu!!, Vol. 1', 'Haikyu!!, Vol. 12'), 0);
+  assert.equal(likeness('Malloreon: Volume One', 'Malloreon: Volume Two'), 0);
+  now(
+    "var kept = ours; ours = [1, 2, 3, 12].map(n => shelfBook('v' + n, 'Haikyu!!, Vol. ' + n, 'Haruichi Furudate', 'G9'))",
+  );
+  assert.equal(scan('Haikyu!!, Volume 2', 'Haruichi Furudate', 'A01'), 'sure:v2');
+  assert.equal(scan('Haikyu!!, Vol. 1', 'Haruichi Furudate', 'A01'), 'sure:v1');
+  assert.equal(scan('Haikyu!! 12', '', 'A01'), 'sure:v12');
+  assert.equal(scan('Haikyu!!, Vol. 4', 'Haruichi Furudate', 'A01'), 'none:');
+  // With no volume named, the ones not yet scanned are offered, lowest first.
+  assert.equal(scan('Haikyu!!', 'Haruichi Furudate', 'A01', '{}', "['v1']"), 'ask:v2,v3,v12');
+  now('ours = kept');
   assert.equal(scan('Flashback', 'Shannon Messenger', 'G1', '{}', "['pb', 'hc']"), 'again:');
   // Two copies nothing tells apart on this shelf: either will do. Found on another, it asks.
   assert.equal(scan('Skyward', 'Brandon Sanderson', 'G2'), 'sure:sky1');

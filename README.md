@@ -241,7 +241,7 @@ Picks are kept while you change the search, the filters or the page, so copies c
 
 ## Pretty Side
 
-**Bookcases**, under More, has a bookcase for every shelf area the books name: the Pretty Side first, then the others, the fullest first. Choose one at the top. Everything below applies to each of them.
+**Bookcases**, under More, has a bookcase for every shelf area the books name: the Pretty Side first, then the others, the fullest first. A bookcase whose shelves have been set out is there too while it is still empty, ready to have its books scanned onto it. Choose one at the top. Everything below applies to each of them.
 
 Pretty Side draws the display shelves as the bookcase they are: a grid of cubbies, each with its books standing in it as spines, in the order the shelves were last confirmed. A spine is the copy's spine or cover photo when it has one, and a coloured spine otherwise; a book out on loan is faint. Press a spine to open the book, and a cubby's name to open the cubby as a list underneath. **Show on its bookcase** on a book's page jumps here with its cubby open and the book outlined. A search dims the spines that do not match.
 

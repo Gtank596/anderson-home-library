@@ -10,13 +10,20 @@
 // copies could be meant, the reader is asked; nothing is added without asking.
 
 // ---- Which of our books is it ---------------------------------------------------------------
-/** A title as its words, without a leading article, "A Novel", or brackets at its end. */
+/**
+ * A title as its words, without a leading article, "A Novel", or brackets at its end, and
+ * with a volume as its number alone.
+ */
 function titleWords(title) {
   const whole = String(title || ''),
     plain = whole
       .replace(/\s*[([][^)\]]*[)\]]\s*$/, '')
       .replace(/\s*[:,–—-]\s*an? (novel|memoir|thriller|mystery|romance)\b.*$/i, ''),
-    words = bookstoreWords(plain.trim() ? plain : whole);
+    all = bookstoreWords(plain.trim() ? plain : whole),
+    // "Vol. 7", "Volume 07" and a bare "7" are the same volume: the number is what counts.
+    words = all
+      .filter((w, i) => !(/^(vol|vols|volume|volumes)$/.test(w) && /^\d+$/.test(all[i + 1] || '')))
+      .map((w) => (/^\d+$/.test(w) ? String(Number(w)) : w));
   return words.length > 1 && /^(the|a|an)$/.test(words[0]) ? words.slice(1) : words;
 }
 /** Whether a run of words stands, in order, somewhere in another. */
