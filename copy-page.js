@@ -358,9 +358,15 @@ function drawItemPage(copy) {
   $('#detail-body').innerHTML =
     copyHero(
       copy,
+      // What is kept nowhere (a game bought to download) has no place to name.
       schema.name +
-        ' · ' +
-        (copy.loan ? 'Out on loan' : place === 'Location unrecorded' ? 'No place recorded' : place),
+        (copy.loan
+          ? ' · Out on loan'
+          : place !== 'Location unrecorded'
+            ? ' · ' + place
+            : keptSomewhere(schema)
+              ? ' · No place recorded'
+              : ''),
       copyTitle(copy),
       '',
     ) +
@@ -383,7 +389,8 @@ function drawItemPage(copy) {
     $('#detail').close();
     openItemEditor(schema, copy);
   };
-  setupLoan(copy);
+  // Nor can it be lent: there is nothing to hand over.
+  if (keptSomewhere(schema) || copy.loan) setupLoan(copy);
   activityLog(copy);
   puzzleCondition(copy);
 }

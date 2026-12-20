@@ -2606,3 +2606,22 @@ button.sync-chip:hover {
   justify-content: space-between;
   gap: 0.5rem;
 }
+
+/* ---- A collection's own menus: one for each field with choices (collections.js) -------------- */
+.custom-filters:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.9rem;
+  margin: 0.75rem 0;
+}
+.custom-filters label {
+  flex: 1 1 10rem;
+  max-width: 16rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.custom-filters select {
+  display: block;
+  width: 100%;
+  margin-top: 0.2rem;
+}

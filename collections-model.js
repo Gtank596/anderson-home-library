@@ -13,6 +13,59 @@ const collectionIcons = {
 function catalogField(id, label, type = 'text', choices = []) {
   return { id, label, type, choices, hidden: false };
 }
+const gameGenres = [
+  'Action',
+  'Adventure',
+  'Fighting',
+  'Horror',
+  'MMO',
+  'Party',
+  'Platformer',
+  'Puzzle',
+  'RPG',
+  'Sandbox',
+  'Shooter',
+  'Simulation',
+  'Strategy',
+  'Survival',
+  'Other',
+];
+/** Whether a collection's things are kept somewhere: it has a field for where. */
+const keptSomewhere = (schema) =>
+  schema.fields.some(
+    (f) =>
+      !f.hidden &&
+      /^(?:storage location|stored at|shelf(?: code)?|cabinet|location)$/i.test(f.label),
+  );
+/** Whether an item has the value chosen in every menu. */
+const passesMenus = (r, chosen) =>
+  Object.entries(chosen).every(([id, value]) => String(r.data[id] ?? '') === value);
+/**
+ * The menus that narrow a collection: one for each field with choices that some item has a
+ * value for. Each lists the values in use with how many items the choice would show, the
+ * other menus still applying: [{ field, values: [[value, count]] }].
+ */
+function collectionMenus(schema, rows, chosen = {}) {
+  return schema.fields
+    .filter((f) => !f.hidden && f.type === 'choice')
+    .map((field) => {
+      const { [field.id]: own, ...others } = chosen,
+        counts = new Map();
+      for (const r of rows) {
+        const value = String(r.data[field.id] ?? '');
+        if (value && passesMenus(r, others)) counts.set(value, (counts.get(value) || 0) + 1);
+      }
+      // In the order the collection lists its choices, then anything else in use.
+      const order = [...field.choices, ...[...counts.keys()].sort()];
+      return {
+        field,
+        values: [...new Set(order)]
+          .filter((v) => counts.has(v) || v === own)
+          .map((v) => [v, counts.get(v) || 0]),
+      };
+    })
+    .filter((menu) => menu.values.length);
+}
 function templateSchema(template) {
   const schema = {
     id: 'set-' + template,
@@ -24,6 +77,46 @@ function templateSchema(template) {
     details: [],
   };
   if (template === 'blank') return schema;
+  if (template === 'games') {
+    // Games bought to download have no shelf: what is tracked is what they are and how far
+    // along. The hours played are the shop's to count.
+    schema.name = 'Games';
+    schema.icon = 'game';
+    schema.fields.push(
+      catalogField('cover', 'Cover image', 'photo'),
+      catalogField('genre', 'Genre', 'choice', gameGenres),
+      catalogField('players', 'Players', 'choice', [
+        'Single-player',
+        'Single-player & co-op',
+        'Co-op',
+        'Single-player & multiplayer',
+        'Multiplayer',
+      ]),
+      catalogField('status', 'Status', 'choice', [
+        'Not started',
+        'Playing',
+        'Finished',
+        'Endless',
+        'Set aside',
+      ]),
+      catalogField('platform', 'Platform', 'choice', [
+        'Steam',
+        'Epic',
+        'GOG',
+        'Xbox',
+        'PlayStation',
+        'Switch',
+        'Other',
+      ]),
+      catalogField('acquired', 'Got it on', 'date'),
+      catalogField('achievements', 'All achievements', 'checkbox'),
+      catalogField('favourite', 'Favourite', 'checkbox'),
+      catalogField('notes', 'Notes'),
+    );
+    schema.cover = 'cover';
+    schema.details = ['genre', 'players', 'status'];
+    return schema;
+  }
   const puzzle = template === 'puzzles';
   schema.name = puzzle ? 'Puzzles' : 'Movies';
   schema.icon = puzzle ? 'puzzle' : 'film';

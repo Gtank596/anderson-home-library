@@ -979,6 +979,58 @@ var filled=migrateHandoff(begun);`);
     /card layout/,
   );
   assert.equal(run("catalogSchemas([]).map(s=>s.name).join(',')"), 'Puzzles,Movies');
+  // Games are a template of their own: what they are and how far along, and nowhere they
+  // are kept. A collection of them is made from it, under any name.
+  const steam = { ...run("templateSchema('games')"), id: 'set-steam', name: 'Steam games' };
+  lib.context.steam = steam;
+  assert.equal(steam.icon + '|' + steam.details.join(), 'game|genre,players,status');
+  assert.equal(
+    run(
+      "validateBackup({...state,collections:[steam],records:[{id:'item-g',collectionId:'set-steam',deleted:false,data:{Title:'Raft',genre:'Survival',achievements:true}}]}).records.length",
+    ),
+    1,
+  );
+  assert.equal(
+    run(
+      "[keptSomewhere(steam), keptSomewhere(templateSchema('puzzles')), keptSomewhere(templateSchema('movies'))].join()",
+    ),
+    'false,true,true',
+  );
+  // A menu for each field with choices in use, counting what each choice would show with
+  // the other menus applied, in the order the collection lists its choices.
+  lib.context.games = [
+    { id: 'g1', data: { Title: 'Raft', genre: 'Survival', players: 'Single-player & co-op' } },
+    { id: 'g2', data: { Title: 'Valheim', genre: 'Survival', players: 'Single-player & co-op' } },
+    { id: 'g3', data: { Title: 'Subnautica', genre: 'Survival', players: 'Single-player' } },
+    { id: 'g4', data: { Title: 'Portal 2', genre: 'Puzzle', players: 'Single-player & co-op' } },
+    { id: 'g5', data: { Title: 'Unsorted' } },
+  ];
+  const menus = (chosen) =>
+    run(
+      'collectionMenus(steam, games, ' +
+        JSON.stringify(chosen) +
+        ").map(m => m.field.id + ':' + m.values.map(v => v.join('=')).join(',')).join(' | ')",
+    );
+  assert.equal(
+    menus({}),
+    'genre:Puzzle=1,Survival=3 | players:Single-player=1,Single-player & co-op=3',
+  );
+  assert.equal(
+    menus({ players: 'Single-player' }),
+    'genre:Survival=1 | players:Single-player=1,Single-player & co-op=3',
+  );
+  // The choice made stays in its menu though nothing else would match it.
+  assert.equal(
+    menus({ genre: 'Puzzle', players: 'Single-player' }),
+    'genre:Puzzle=0,Survival=1 | players:Single-player=0,Single-player & co-op=1',
+  );
+  assert.equal(
+    run(
+      "games.filter(r => passesMenus(r, { genre: 'Survival', players: 'Single-player & co-op' })).map(r => r.id).join()",
+    ),
+    'g1,g2',
+  );
+  assert.equal(run('games.filter(r => passesMenus(r, {})).length'), 5);
   const oldMovies = run("templateSchema('movies')");
   oldMovies.fields = oldMovies.fields.filter((f) => !['runtime', 'watchStatus'].includes(f.id));
   lib.context.oldMovies = oldMovies;

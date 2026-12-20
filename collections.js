@@ -68,22 +68,42 @@ function drawCollectionStats(schema) {
   const titles = distinct(
     copies.map((r) => norm((schema && r.data[schema.title]) ?? r.data.Title).trim()),
   );
-  const figures = schema
-    ? [
-        [copies.length, 'physical copies'],
-        [titles, 'distinct titles'],
-        [
-          distinct(copies.map(homeShelf).filter((place) => place !== 'Location unrecorded')),
-          'storage places',
-        ],
-        [copies.filter((r) => r.loan).length, 'out on loan'],
-      ]
-    : [
-        [copies.length, 'physical copies'],
-        [titles, 'distinct title labels'],
-        [distinct(copies.map((r) => r.data['Shelf Code'])), 'shelf codes'],
-        [copies.filter((r) => binding(r.data) === 'Unknown').length, 'unknown bindings'],
-      ];
+  // What a collection with no shelves counts: its things, how many are done, and each of
+  // its ticks (all achievements, a favourite).
+  const words =
+      schema && typeof doneWords === 'function' ? doneWords({ collectionId: schema.id }) : null,
+    ticks = schema
+      ? schema.fields.filter((f) => !f.hidden && f.type === 'checkbox').slice(0, 2)
+      : [];
+  const figures =
+    schema && !keptSomewhere(schema)
+      ? [
+          [copies.length, copies.length === 1 ? words.things.replace(/s$/, '') : words.things],
+          [
+            copies.filter((r) => (r.readers || []).some((n) => n.status === 'Finished')).length,
+            words.done.toLowerCase(),
+          ],
+          ...ticks.map((f) => [
+            copies.filter((r) => r.data[f.id] === true).length,
+            f.label.toLowerCase(),
+          ]),
+        ]
+      : schema
+        ? [
+            [copies.length, 'physical copies'],
+            [titles, 'distinct titles'],
+            [
+              distinct(copies.map(homeShelf).filter((place) => place !== 'Location unrecorded')),
+              'storage places',
+            ],
+            [copies.filter((r) => r.loan).length, 'out on loan'],
+          ]
+        : [
+            [copies.length, 'physical copies'],
+            [titles, 'distinct title labels'],
+            [distinct(copies.map((r) => r.data['Shelf Code'])), 'shelf codes'],
+            [copies.filter((r) => binding(r.data) === 'Unknown').length, 'unknown bindings'],
+          ];
   box.innerHTML = figures
     .map(
       ([n, label]) =>
@@ -91,6 +111,9 @@ function drawCollectionStats(schema) {
     )
     .join('');
 }
+// The choice made in each menu of the collection in view: { field id: value }.
+let customFilters = {},
+  customFiltersFor = '';
 function renderCollections() {
   const schema = catalogSchema(selectedSet);
   if (!schema) selectedSet = 'books';
@@ -156,13 +179,18 @@ function renderCollections() {
   }
   $('#custom-search-label').textContent = 'Search ' + schema.name;
   const noun =
-    selectedSet === 'set-puzzles' ? 'puzzle' : selectedSet === 'set-movies' ? 'movie' : 'item';
+    { puzzle: 'puzzle', film: 'movie', game: 'game', music: 'album' }[schema.icon] || 'item';
   $('#custom-add').innerHTML = collectionGlyph('plus') + ' Add ' + noun;
   if (typeof drawGlobalSearch === 'function') drawGlobalSearch(true);
   if ($('#search-scope').value === 'all') {
     // A search across everything is not narrowed by this collection's own chips.
     $('#custom-chips').hidden = true;
+    $('#custom-filters').hidden = true;
     return;
+  }
+  if (customFiltersFor !== selectedSet) {
+    customFilters = {};
+    customFiltersFor = selectedSet;
   }
   const words = bookstoreWords($('#custom-search').value);
   const visible = schema.fields.filter((f) => !f.hidden && f.type !== 'photo');
@@ -208,6 +236,10 @@ function renderCollections() {
   const chips = [
     ['bookmarked', 'Bookmarked', rows.filter((r) => info.marks.has(r.id))],
     ['onloan', 'Out on loan', rows.filter((r) => r.loan)],
+    // And one for each of its ticks: all achievements, a favourite.
+    ...visible
+      .filter((f) => f.type === 'checkbox')
+      .map((f) => ['tick:' + f.id, f.label, rows.filter((r) => r.data[f.id] === true)]),
   ].filter(([key, , found]) => found.length || customOnly === key);
   if (!chips.some(([key]) => key === customOnly)) customOnly = '';
   $('#custom-chips').hidden = !chips.length;
@@ -225,10 +257,50 @@ function renderCollections() {
         '</span></button>',
     )
     .join('');
-  const shown = customOnly ? chips.find(([key]) => key === customOnly)[2] : rows;
+  // A menu for each field with choices that any of these has a value for.
+  const menus = collectionMenus(schema, rows, customFilters);
+  for (const id of Object.keys(customFilters))
+    if (!menus.some((m) => m.field.id === id)) delete customFilters[id];
+  const focused = document.activeElement?.dataset?.filter;
+  $('#custom-filters').hidden = !menus.length;
+  $('#custom-filters').innerHTML = menus
+    .map(
+      ({ field, values }) =>
+        '<label>' +
+        esc(field.label) +
+        '<select data-filter="' +
+        esc(field.id) +
+        '"><option value="">All</option>' +
+        values
+          .map(
+            ([value, count]) =>
+              '<option value="' +
+              esc(value) +
+              '"' +
+              (customFilters[field.id] === value ? ' selected' : '') +
+              '>' +
+              esc(value) +
+              ' (' +
+              count +
+              ')</option>',
+          )
+          .join('') +
+        '</select></label>',
+    )
+    .join('');
+  if (focused)
+    $('#custom-filters')
+      .querySelector('[data-filter="' + focused + '"]')
+      ?.focus();
+  const shown = (customOnly ? chips.find(([key]) => key === customOnly)[2] : rows).filter((r) =>
+    passesMenus(r, customFilters),
+  );
   shownIds = shown.map((r) => r.id);
-  $('#custom-count').textContent =
-    shown.length + ' physical ' + (shown.length === 1 ? 'copy' : 'copies');
+  const things =
+    typeof doneWords === 'function' ? doneWords({ collectionId: schema.id }).things : 'items';
+  $('#custom-count').textContent = keptSomewhere(schema)
+    ? shown.length + ' physical ' + (shown.length === 1 ? 'copy' : 'copies')
+    : shown.length + ' ' + (shown.length === 1 ? things.replace(/s$/, '') : things);
   const totals = new Map();
   for (const r of rows) totals.set(r.data.Title, (totals.get(r.data.Title) || 0) + 1);
   $('#custom-cards').innerHTML =
@@ -243,11 +315,18 @@ function renderCollections() {
       )
       .join('') ||
     '<p class="empty">' +
-      ($('#custom-search').value || customOnly
+      ($('#custom-search').value || customOnly || Object.keys(customFilters).length
         ? 'No matching copies.'
         : 'Add the first item to this collection.') +
       '</p>';
 }
+$('#custom-filters').onchange = (e) => {
+  const id = e.target.dataset?.filter;
+  if (!id) return;
+  if (e.target.value) customFilters[id] = e.target.value;
+  else delete customFilters[id];
+  renderCollections();
+};
 $('#custom-chips').onclick = (e) => {
   const key = e.target.closest('[data-only]')?.dataset.only;
   if (!key) return;
@@ -391,7 +470,7 @@ function drawLayout() {
 $('#builder-template').onchange = (e) => {
   const name = $('#builder-name').value.trim();
   draftSet = templateSchema(e.target.value);
-  if (name && !['Puzzles', 'Movies'].includes(name)) draftSet.name = name;
+  if (name && !['Puzzles', 'Movies', 'Games'].includes(name)) draftSet.name = name;
   drawBuilder();
 };
 $('#builder-icon').onchange = (e) => {

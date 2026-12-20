@@ -319,6 +319,8 @@
         <div id="custom-next" hidden></div>
         <!-- Bookmarked, and out on loan: shown while they would find something. -->
         <div id="custom-chips" class="shelf-chips" hidden></div>
+        <!-- A menu for each field of this collection that has choices (collections.js). -->
+        <div id="custom-filters" class="custom-filters" hidden></div>
         <div class="resultbar">
           <p id="custom-count" role="status"></p>
           <div class="result-tools">
@@ -1496,6 +1498,7 @@
               <option value="blank">Blank collection</option>
               <option value="puzzles">Puzzles</option>
               <option value="movies">Movies</option>
+              <option value="games">Games</option>
             </select></label
           ><label>Collection name<input id="builder-name" required maxlength="80" /></label
           ><label>Icon<select id="builder-icon"></select></label>

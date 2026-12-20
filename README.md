@@ -434,7 +434,9 @@ The catalog's original copies carry no date of their own, so "added" counts copi
 
 Open the picker at the top of the collection page to switch between Books, Puzzles and Movies, or to make your own.
 
-- **Create collection** starts from a blank layout or a template. Fields can be text, number, date, photo, checkbox or choice. Choose which field is the card title, which photo is the cover, and up to three details to show on the card. The preview uses a saved item when there is one.
+- **Create collection** starts from a blank layout or a template: Puzzles, Movies or Games. Fields can be text, number, date, photo, checkbox or choice. Choose which field is the card title, which photo is the cover, and up to three details to show on the card. The preview uses a saved item when there is one.
+- The Games template is for games bought to download: genre, how many play, a status, the platform, the day you got it, and ticks for all achievements and a favourite. It has no storage place, so its page counts games and how many are played instead of shelves and loans, and a game cannot be lent.
+- Every collection's page has a **menu for each field with choices** (a genre, a format, a status) listing the values in use and how many each would show, and a chip for each tick. They narrow the page together with the search.
 - **Edit collection** renames and hides fields. Values are kept under permanent field IDs, so nothing is lost.
 - **Search scope → Everything** searches all collections at once, including copies on loan.
 - **Import CSV** adds items from a spreadsheet, after you map its columns to fields.
