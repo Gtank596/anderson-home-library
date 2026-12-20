@@ -11,6 +11,10 @@
 // every device draws the same bookcase. A cubby that holds books but was never placed is
 // added at the end, so nothing can go missing from the picture.
 //
+// A new bookcase is made here too: its name, how many cubbies across and down, and it is
+// ready to have its books scanned onto it. A cubby that holds something else (puzzles,
+// games) is marked so, and is not counted among the shelves to check.
+//
 // An open cubby can be checked against the shelf itself, spine by spine, and emptied
 // into another cubby in one move.
 
@@ -71,7 +75,10 @@ function validLayout(layout) {
     Array.isArray(layout.cells) &&
     layout.cells.length <= 400 &&
     layout.cells.every((c) => c === null || (typeof c === 'string' && c.trim() !== '')) &&
-    new Set(layout.cells.filter(Boolean)).size === layout.cells.filter(Boolean).length
+    new Set(layout.cells.filter(Boolean)).size === layout.cells.filter(Boolean).length &&
+    (layout.notBooks === undefined ||
+      (Array.isArray(layout.notBooks) &&
+        layout.notBooks.every((c) => typeof c === 'string' && layout.cells.includes(c))))
   );
 }
 /**
@@ -91,12 +98,59 @@ function bookcaseLayout(records = active(), saved, area = prettyArea) {
     columns: base.columns,
     cells: [...cells, ...more],
     strays: base === saved ? more : [],
+    // Cubbies that hold something other than books, while no book stands in them.
+    notBooks: (base.notBooks || []).filter(
+      (code) =>
+        !records.some((r) => r.data['Shelf Area'] === area && r.data['Shelf Code'] === code),
+    ),
   };
 }
-/** The shelves a bookcase really has, in order. */
+/** The shelves a bookcase really has for books, in order. */
 function realShelves(records, area) {
-  const { cells, strays } = bookcaseLayout(records, undefined, area);
-  return cells.filter((code) => code && !strays.includes(code));
+  const { cells, strays, notBooks } = bookcaseLayout(records, undefined, area);
+  return cells.filter((code) => code && !strays.includes(code) && !notBooks.includes(code));
+}
+const noBookcase = ['Misplaced', 'Unplaced', 'Not Shelved', 'In Use'];
+/**
+ * A new bookcase: its name, and its cubbies across and down, named with a letter or two and
+ * a number (A01, A02, …) from the top left. Returns '' when it is made, or what is wrong.
+ */
+function newBookcase(name, across, down, letter = '') {
+  const area = String(name || '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    taken = [...shelfAreas(), ...noBookcase].map((a) => norm(a));
+  if (!area) return 'Give the bookcase a name.';
+  if (area.length > 40 || area.includes('·')) return 'Give it a shorter, plainer name.';
+  if (taken.includes(norm(area))) return 'There is already a place called ' + area + '.';
+  if (!Number.isInteger(across) || across < 1 || across > 12) return 'Across is 1 to 12.';
+  if (!Number.isInteger(down) || down < 1 || down > 30) return 'Down is 1 to 30.';
+  // The letters its cubbies begin with: the name's first, unless another bookcase's cubbies
+  // begin so. Then its initials, or its first letters, so that "G08" is one place only.
+  const letters = area.replace(/[^\p{L} ]/gu, '').toUpperCase(),
+    words = letters.split(' ').filter(Boolean),
+    squeezed = words.join(''),
+    inUse = (prefix) =>
+      shelfAreas().some((other) =>
+        bookcaseLayout(active(), undefined, other).cells.some(
+          (code) => code && code.startsWith(prefix) && /^\d/.test(code.slice(prefix.length)),
+        ),
+      ),
+    first =
+      [
+        String(letter).toUpperCase(),
+        squeezed.slice(0, 1),
+        words.length > 1 ? words.map((w) => w[0]).join('') : '',
+        squeezed.slice(0, 2),
+        squeezed.slice(0, 3),
+      ].find((prefix) => prefix && !inUse(prefix)) || 'S',
+    cells = Array.from({ length: across * down }, (_, i) => first + String(i + 1).padStart(2, '0'));
+  return saveLayout({ columns: across, cells }, area) ? '' : 'That could not be saved.';
+}
+/** Takes away a bookcase that stands empty. One with books on it stays. */
+function removeBookcase(area) {
+  if (area === prettyArea || active().some((r) => r.data['Shelf Area'] === area)) return false;
+  return saveLayout({ columns: 1, cells: [] }, area);
 }
 /** Gives a shelf a place at the end of a bookcase whose shelves have been set out. */
 function addShelf(area, code) {
@@ -111,11 +165,16 @@ function saveLayout(layout, area = prettyArea) {
   const cells = [...layout.cells];
   while (cells.length && cells[cells.length - 1] === null) cells.pop();
   const id = layoutId(area),
-    tidy = { id, columns: layout.columns, cells },
+    notBooks = (layout.notBooks || []).filter((code) => cells.includes(code)),
+    tidy = { id, columns: layout.columns, cells, ...(notBooks.length ? { notBooks } : {}) },
     usual = usualLayout(area, active()),
     next = structuredClone(state);
   next.layouts = (next.layouts || []).filter((l) => l.id !== id);
-  if (tidy.columns !== usual.columns || JSON.stringify(cells) !== JSON.stringify(usual.cells))
+  if (
+    tidy.columns !== usual.columns ||
+    JSON.stringify(cells) !== JSON.stringify(usual.cells) ||
+    notBooks.length
+  )
     next.layouts.push(tidy);
   if (!next.layouts.length) delete next.layouts;
   if (JSON.stringify(next.layouts) === JSON.stringify(state.layouts)) return true;
@@ -165,9 +224,10 @@ function lastCheck(history, place) {
  * Records a check of one cubby: which of its copies were seen there. A copy out on loan
  * is counted as such, and any other copy not seen is recorded as unconfirmed.
  */
-function saveCubbyCheck(area, code, seen) {
+function saveCubbyCheck(area, code, seen, evenEmpty = false) {
   const expected = cubbyCopies(active(), area, code);
-  if (!expected.length) return false;
+  // A shelf scanned and found empty is checked too; a cubby opened by hand has nothing to check.
+  if (!expected.length && !evenEmpty) return false;
   const here = new Set(seen),
     next = structuredClone(state);
   next.history.push({
@@ -210,6 +270,8 @@ function moveCubby(area, from, to) {
 // and the check in hand: { code, seen } with the copies ticked so far.
 let openCubby = '',
   foundCopy = '',
+  // Whether a new bookcase is being described.
+  addingCase = false,
   arranging = null,
   pickedCell = -1,
   checking = null;
@@ -248,6 +310,7 @@ function drawBookcase(all, query) {
   // Off the page, there is nothing to draw, and nothing is being pointed out or arranged.
   if (view !== 'pretty') {
     foundCopy = '';
+    addingCase = false;
     arranging = null;
     checking = null;
     pickedCell = -1;
@@ -323,10 +386,23 @@ function drawBookcase(all, query) {
           '" aria-pressed="' +
           (i === pickedCell) +
           '">' +
-          (code ? '<span class="cubby-code">' + esc(code) + '</span>' : 'Empty space') +
+          (code
+            ? '<span class="cubby-code">' +
+              esc(code) +
+              '</span>' +
+              (layout.notBooks?.includes(code) ? ' <small>Not books</small>' : '')
+            : 'Empty space') +
           '</button>'
         );
       if (!code) return '<div class="cubby-gap" aria-hidden="true"></div>';
+      if (layout.notBooks?.includes(code))
+        return (
+          '<div class="cubby cubby--other" data-shelf="' +
+          esc(code) +
+          '"><span class="cubby-head"><span class="cubby-code">' +
+          esc(code) +
+          '</span><span class="cubby-count">Not books</span></span></div>'
+        );
       const { rows, copies, unmatched } = cubbyContents(code, records),
         hits = typed ? rows.filter(hit).length : 0;
       return (
@@ -520,15 +596,39 @@ function drawCubbyFound() {
 /** The buttons over the bookcase: "Arrange", or while arranging, what can be done. */
 function drawBookcaseTools(layout) {
   const tools = $('#bookcase-tools');
+  if (addingCase) {
+    tools.innerHTML =
+      '<form id="bookcase-new" class="bookcase-new"><p><strong>A new bookcase</strong></p><p class="small">Its cubbies are named from the top left with a letter or two and a number: A01, A02, and so on. You can rearrange it afterwards.</p><label>Name<input name="name" required maxlength="40" placeholder="Anime Shelf" autocomplete="off"></label><label>Cubbies across<input name="across" type="number" min="1" max="12" value="3" required inputmode="numeric"></label><label>Cubbies down<input name="down" type="number" min="1" max="30" value="4" required inputmode="numeric"></label><p id="bookcase-new-wrong" class="small" role="alert"></p><div class="bookcase-buttons"><button class="chip bookcase-done">Add the bookcase</button><button type="button" class="chip" data-arrange="new-cancel">Cancel</button></div></form>';
+    $('#bookcase-new').onsubmit = (e) => {
+      e.preventDefault();
+      const f = e.target.elements,
+        name = f.name.value.replace(/\s+/g, ' ').trim(),
+        wrong = newBookcase(name, Number(f.across.value), Number(f.down.value));
+      if (wrong) {
+        $('#bookcase-new-wrong').textContent = wrong;
+        return;
+      }
+      addingCase = false;
+      bookcaseArea = name;
+      openCubby = '';
+      render();
+      toast(name + ' is ready. Shelve by scanning to put its books on it.');
+    };
+    return;
+  }
   if (!arranging) {
     tools.innerHTML =
-      '<button type="button" class="chip chip--plain" data-shelving>Shelve by scanning</button> <button type="button" class="chip chip--plain" data-arrange="start">Arrange the bookcase</button> <button type="button" class="chip chip--plain" data-labels>Print every label</button>';
+      '<button type="button" class="chip chip--plain" data-shelving>Shelve by scanning</button> <button type="button" class="chip chip--plain" data-arrange="start">Arrange the bookcase</button> <button type="button" class="chip chip--plain" data-labels>Print every label</button> <button type="button" class="chip chip--plain" data-arrange="new">Add a bookcase</button>';
     return;
   }
   const picked = pickedCell >= 0 ? layout.cells[pickedCell] : undefined,
     // An empty space can go, and so can a cubby with nothing in it.
     removable =
-      pickedCell >= 0 && (picked === null || !cubbyCopies(active(), bookcaseArea, picked).length);
+      pickedCell >= 0 && (picked === null || !cubbyCopies(active(), bookcaseArea, picked).length),
+    other = !!picked && !!layout.notBooks?.includes(picked),
+    // A whole bookcase can go while nothing stands on it.
+    bare =
+      bookcaseArea !== prettyArea && !active().some((r) => r.data['Shelf Area'] === bookcaseArea);
   const button = (action, label, off = false) =>
     '<button type="button" class="chip" data-arrange="' +
     action +
@@ -547,9 +647,15 @@ function drawBookcaseTools(layout) {
     button('wider', 'More across', layout.columns >= 12) +
     button('space', 'Add an empty space') +
     button('remove', 'Remove what is picked', !removable) +
+    button(
+      'other',
+      other ? 'It holds books after all' : 'It holds other things',
+      !picked || !removable,
+    ) +
     '</div><form id="cubby-add" class="bookcase-buttons"><label>New cubby<input name="code" maxlength="8" placeholder="P25" autocapitalize="characters" autocomplete="off"></label><button class="chip">Add the cubby</button></form>' +
     '<div class="bookcase-buttons">' +
     button('usual', 'The usual layout') +
+    (bare ? button('gone', 'Remove this bookcase') : '') +
     button('cancel', 'Cancel') +
     '<button type="button" class="chip bookcase-done" data-arrange="done">Done</button></div>';
   $('#cubby-add').onsubmit = (e) => {
@@ -583,14 +689,29 @@ $('#bookcase-tools').onclick = (e) => {
   }
   const action = e.target.closest('button[data-arrange]')?.dataset.arrange;
   if (!action) return;
-  if (action === 'start') {
+  if (action === 'new' || action === 'new-cancel') {
+    addingCase = action === 'new';
+    openCubby = '';
+  } else if (action === 'start') {
     // Only its real shelves are arranged; any other can be given a place as a new cubby.
-    const { columns, cells, strays } = bookcaseLayout(active(), undefined, bookcaseArea);
-    arranging = { columns, cells: cells.filter((code) => !strays.includes(code)) };
+    const { columns, cells, strays, notBooks } = bookcaseLayout(active(), undefined, bookcaseArea);
+    arranging = { columns, cells: cells.filter((code) => !strays.includes(code)), notBooks };
     pickedCell = -1;
     openCubby = '';
   } else if (action === 'cancel') arranging = null;
-  else if (action === 'done') {
+  else if (action === 'gone') {
+    const area = bookcaseArea;
+    arranging = null;
+    if (removeBookcase(area)) toast(area + ' is removed.');
+  } else if (action === 'other' && pickedCell >= 0) {
+    const code = arranging.cells[pickedCell],
+      marked = arranging.notBooks || [];
+    arranging = {
+      ...arranging,
+      notBooks: marked.includes(code) ? marked.filter((c) => c !== code) : [...marked, code],
+    };
+    pickedCell = -1;
+  } else if (action === 'done') {
     const layout = arranging;
     arranging = null;
     saveLayout(layout, bookcaseArea);

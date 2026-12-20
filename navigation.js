@@ -21,6 +21,7 @@ const screens = {
   bookmarks: 'Bookmarks',
   series: 'Series',
   review: 'Year in review',
+  tidy: 'Loose ends',
   wishes: 'Wish list',
   explore: 'Explore',
   join: 'Add a device',
@@ -30,7 +31,7 @@ const screens = {
   backup: 'Backups & sharing',
 };
 // The pages under More in the bottom bar, and the ones Settings leads to.
-const morePages = ['bookmarks', 'wishes', 'series', 'pretty', 'reading', 'review'];
+const morePages = ['bookmarks', 'wishes', 'series', 'pretty', 'reading', 'review', 'tidy'];
 const settingsPages = ['profile', 'activity', 'backup', 'join', 'history'];
 // The page to open once the library is unlocked.
 let wantedScreen = 'home';
@@ -89,6 +90,7 @@ function selectView(name) {
   $('#bookmarks').hidden = view !== 'bookmarks';
   $('#series').hidden = view !== 'series';
   $('#review').hidden = view !== 'review';
+  $('#tidy').hidden = view !== 'tidy';
   $('#settings').hidden = view !== 'settings';
   $('#profile').hidden = view !== 'profile';
   $('#history').hidden = view !== 'history';

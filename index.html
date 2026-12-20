@@ -82,6 +82,7 @@
     <link rel="preload" as="script" href="finder.js" />
     <link rel="preload" as="script" href="sync-panel.js" />
     <link rel="preload" as="script" href="shelve.js" />
+    <link rel="preload" as="script" href="tidy.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -831,6 +832,11 @@
           </p>
         </div>
       </section>
+      <!-- What is left to put right once the shelves are scanned (tidy.js). -->
+      <section id="tidy" hidden>
+        <p id="tidy-summary" class="small" role="status"></p>
+        <div id="tidy-sections"></div>
+      </section>
       <section id="history" hidden>
         <p>
           Historical audit entries are preserved exactly. They may predate the current catalog; they
@@ -1256,6 +1262,8 @@
           <button type="button" id="shelve-undo" class="chip" hidden>Not that one</button>
         </div>
         <div id="shelve-ask" class="shelve-ask" role="status" hidden></div>
+        <!-- A shelf grown far past its neighbours, and where it is really two (shelve.js). -->
+        <div id="shelve-watch" class="shelve-ask" role="status" hidden></div>
         <form id="shelve-type" class="shelve-type">
           <label
             >No barcode?<input

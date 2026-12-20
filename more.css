@@ -2493,3 +2493,116 @@ button.sync-chip:hover {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+/* ---- Loose ends (tidy.js) ---------------------------------------------------------------- */
+.tidy-section {
+  margin: 0 0 0.75rem;
+  padding: 0.2rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+}
+.tidy-section > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 48px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tidy-section[open] > summary {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.6rem;
+}
+.tidy-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tidy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.tidy-row > div:first-child {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.tidy-row small {
+  display: block;
+  color: var(--muted);
+}
+.tidy-row .placement-link {
+  display: block;
+  padding: 0;
+  text-align: left;
+  font-weight: 600;
+}
+.tidy-pair .placement-link + small {
+  margin-bottom: 0.35rem;
+}
+.tidy-row .tidy-after {
+  color: var(--text);
+}
+.tidy-actions,
+.tidy-place {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+.tidy-place {
+  flex: 1;
+}
+.tidy-place label {
+  flex: 1 1 12rem;
+}
+
+/* ---- Scanning: a new book's details, a shelf asked about, a shelf put right ------------------ */
+.shelve-add label,
+.bookcase-new label {
+  display: block;
+  margin: 0 0 0.6rem;
+}
+.shelve-add input,
+.shelve-add select {
+  width: 100%;
+  min-height: 46px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 1rem;
+}
+.shelve-shelf.is-open {
+  border-color: #f2c14e;
+}
+.shelve-slip {
+  margin: 0.9rem 0;
+}
+.shelve-slip > summary {
+  min-height: 44px;
+  cursor: pointer;
+}
+.shelve-book[aria-pressed='true'] {
+  border-color: #5fd38a;
+}
+/* ---- A new bookcase, and a cubby that holds other things ---------------------------------- */
+.bookcase-new {
+  max-width: 26rem;
+}
+.bookcase-new input {
+  width: 100%;
+}
+.cubby--other {
+  border-style: dashed;
+  opacity: 0.7;
+}
+.cubby--other .cubby-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}

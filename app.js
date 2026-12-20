@@ -641,6 +641,7 @@ function render() {
   if (view === 'bookmarks' && typeof drawBookmarks === 'function') drawBookmarks();
   if (view === 'series' && typeof drawSeriesPage === 'function') drawSeriesPage();
   if (view === 'review' && typeof drawReview === 'function') drawReview();
+  if (view === 'tidy' && typeof drawTidy === 'function') drawTidy();
   if (view === 'profile' && typeof drawLook === 'function') {
     drawGoalForm();
     drawLook();
@@ -1064,7 +1065,11 @@ function validateLayouts(items) {
         Array.isArray(l.cells) &&
         l.cells.length <= 400 &&
         l.cells.every((c) => c === null || (typeof c === 'string' && !!c.trim())) &&
-        new Set(l.cells.filter(Boolean)).size === l.cells.filter(Boolean).length,
+        new Set(l.cells.filter(Boolean)).size === l.cells.filter(Boolean).length &&
+        // The cubbies that hold something other than books.
+        (l.notBooks === undefined ||
+          (Array.isArray(l.notBooks) &&
+            l.notBooks.every((c) => typeof c === 'string' && l.cells.includes(c)))),
     );
 }
 /** A copy's rating: the average of its readers' stars, and how many rated it. */

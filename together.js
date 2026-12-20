@@ -311,6 +311,7 @@ function drawExplore() {
         plural(pretty, 'copy', 'copies') +
         ' on the Pretty Side',
     ],
+    ['tidy', 'checksave', 'Loose ends', typeof looseEndLine === 'function' ? looseEndLine() : ''],
     [
       'review',
       'calendar',

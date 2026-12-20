@@ -21,6 +21,7 @@ const pageWords = {
   bookmarks: 'lists bookmarked',
   series: 'volumes sets',
   review: 'insights charts all time statistics goal',
+  tidy: 'doubles duplicates merge misplaced unscanned unfinished shelves missing details tidy finish',
   wishes: 'wishes gift gifts want',
   explore: 'more pages',
   join: 'phone tablet qr code another device set up',

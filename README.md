@@ -16,6 +16,7 @@ It is a plain web page with no build step, no installation and no paid service.
 - [Finding your way around](#finding-your-way-around)
 - [The collection](#the-collection)
 - [Pretty Side](#pretty-side)
+- [Loose ends](#loose-ends)
 - [Bookstore mode](#bookstore-mode)
 - [Reading room](#reading-room)
 - [Out on loan](#out-on-loan)
@@ -65,7 +66,7 @@ It is the same library either way, with the same saved copies and the same sign-
 
 ## Finding your way around
 
-**The bar at the bottom of the screen** stays in place on every page and holds the main ones: **Home**, **Collection**, **Bookstore**, **Loans** and **More**. The three in the middle are yours to choose, on Profile under **Bottom bar**: any of Collection, Bookstore, Loans, Reading room, Bookcases, Bookmarks, Wish list, Series and Year in review. A page you take out of the bar gets a tile on the Explore page, and the count of overdue loans moves to More when Loans is not in the bar. **More** opens the Explore page: a tile for each of the other pages (the Reading room, Bookmarks & lists, the Wish list, Series, Pretty Side, the Year in review and All time), each with a line about what is there right now. The page you are on is highlighted, and the Loans tab carries a count while anything is overdue.
+**The bar at the bottom of the screen** stays in place on every page and holds the main ones: **Home**, **Collection**, **Bookstore**, **Loans** and **More**. The three in the middle are yours to choose, on Profile under **Bottom bar**: any of Collection, Bookstore, Loans, Reading room, Bookcases, Bookmarks, Wish list, Series and Year in review. A page you take out of the bar gets a tile on the Explore page, and the count of overdue loans moves to More when Loans is not in the bar. **More** opens the Explore page: a tile for each of the other pages (the Reading room, Bookmarks & lists, the Wish list, Series, Pretty Side, Loose ends, the Year in review and All time), each with a line about what is there right now. The page you are on is highlighted, and the Loans tab carries a count while anything is overdue.
 
 **The settings button**, at the top right beside the sync status, opens Settings: **Profile**, **Latest activity**, **Backups & sharing** and **Corrections & archives**. Each of those has a link back to Settings at the top. The button carries a dot while changes from another device are waiting to be looked at.
 
@@ -121,6 +122,7 @@ Everyone else's reading moves to **The family is reading**. The reader is the sa
 | Bookmarks              | `#/bookmarks` | Your bookmarks, and the family's lists in order with notes       |
 | Series                 | `#/series`   | Every series in reading order, with what is missing               |
 | Year in review         | `#/review`   | A reader's or the family's year; and the library of all time      |
+| Loose ends             | `#/tidy`     | What is left to put right after scanning: doubles, strays, gaps   |
 | Settings               | `#/settings` | The way to the four pages below                                   |
 | Profile                | `#/profile`  | Whose device it is, a reading goal, the look, the home panels     |
 | Latest activity        | `#/activity` | Who added, moved, lent or finished what, newest first             |
@@ -253,15 +255,22 @@ Pretty Side draws the display shelves as the bookcase they are: a grid of cubbie
 - **New cubby** adds one with a code of your choosing, such as P25. A cubby with nothing in it, or an empty space, can be removed again.
 - **The usual layout** goes back to P01 to P24, four across, for the Pretty Side; for any other area, to the shelf codes its books use, six across. **Done** saves, and the arrangement can be undone from the message that follows.
 
+- **It holds other things** marks a cubby that has puzzles or games in it and no books. It is drawn as such, and is not among the shelves to check.
+
 Each bookcase's layout is part of the library, so every device draws the same ones. A cubby that holds books but was never placed is added at the end.
+
+**Add a bookcase** makes a new one: give it a name and how many cubbies it has across and down. Its cubbies are named from the top left with a letter or two and a number (A01, A02, …), using letters no other bookcase's cubbies begin with. It is there at once, empty, ready for **Shelve by scanning**. A bookcase with nothing on it can be removed again while it is being arranged.
 
 **Shelve by scanning.** The quickest way to record where every book is. Open a cubby and press **Shelve by scanning**, or choose it over the bookcase or in the collection menu. Then take a book, show its barcode to the camera, put it back, and take the next:
 
 - Each scan finds the copy you already have, records that it lives on this shelf, and keeps its ISBN, so it is known at once from then on. A sound says it worked, and **Not that one** takes the last one back.
 - A book whose ISBN is not recorded yet is looked up at Open Library and matched by title and author. When you have more than one copy, it asks which this is. It never adds a book without asking.
+- When nothing matches, the nearest of your own books are shown first: one under a longer or shorter name, one a slip away, one by the same author. Only **None of these: it is a new book** goes on to add it, and then its title, author and binding are shown to be put right before it is kept.
 - A book with no barcode is under **Still to find**: press it there, or type its title. A hand-held barcode scanner can type into the same box.
 - **Shelf done** lists what should have been there and was not scanned. Those can be left: each moves by itself when it turns up on a later shelf. Or put them in **Misplaced**. Saving records the shelf check and goes on to the next shelf.
-- The list of shelves shows which have been checked, and what has **not been found on any shelf yet**.
+- The list of shelves shows which have been checked, which were **started and not finished**, and what has **not been found on any shelf yet**.
+- A shelf that grows far past what the others hold is asked about: **Still G10**, or the next shelf began, and then you press its first book. Closing a shelf with books scanned on it asks whether it is done.
+- **Two shelves scanned as one?**, under the list of shelves, puts a slip right afterwards: choose the shelf, press the first book of the second, and those books move to the next shelf while every shelf scanned after it moves down one.
 - Once a bookcase has been arranged, its shelves are the ones you set out, empty ones included. Books still listed on a shelf that is not among them are shown apart, under the bookcase, until they are scanned or moved.
 - A shelf left half done carries on where it was, for a day. Changes are shared with the family once for each shelf, when it is done.
 
@@ -281,6 +290,17 @@ A book found there that belongs elsewhere can be moved in without leaving the ch
 **The bookcase follows the books.** A cubby holds the copies whose shelf code puts them there now: first the ones the catalog's latest inventory confirmed, in the order they were seen, then any that have been placed there since. A cubby also says how many confirmed copies have since moved away. Where the inventory saw two copies of one title without telling them apart, the copies that are there stand in those places. Any other observation that was never matched to a copy stays listed as it was.
 
 **Drag a book to move it.** Drag a spine, a book in an open cubby, or a card from the list below, onto a cubby. With a mouse, just drag. On a touch screen, press and hold the book until it lifts, then drag; a quick swipe still scrolls the page. Near the top or bottom edge the page scrolls, so a book far down the list can reach the map. The move is saved at once, recorded in the copy's history, and can be undone from the message that follows. Editing a copy's shelf code does the same without dragging.
+
+## Loose ends
+
+**Loose ends**, under More, is one list of what is left to put right once shelves have been scanned. Each row has its own way out.
+
+- **Possible doubles**: two entries that look like one book, one of them added in the app. **Merge** keeps the fuller entry, the shelf it was scanned on and its ISBN, and archives the other, which can be brought back from Corrections & archives. **They are two books** takes the pair off the list on this device. Two copies the catalog itself lists are never offered, nor are entries with different ISBNs or bindings.
+- **Shelves to finish**: shelves with books put on them since their last check. **Mark it done** records every book placed there as found.
+- **Never scanned**: listed on a checked shelf and not found there. **It is here** records it; **Misplaced** sends it to wait.
+- **Not on a shelf**: Misplaced, or with no place. **Place it** puts one on a shelf by hand.
+- **Thin details**: a book added in the app without an author or binding, or with an untidy title. **Look it up** asks Open Library by its ISBN and shows what it would add; nothing is saved until you press **Save**.
+- **Without an ISBN**: books that have a place and no ISBN, with the way into **Add ISBNs shelf by shelf**. These are not counted as loose ends, since older books never have one.
 
 ## Bookstore mode
 

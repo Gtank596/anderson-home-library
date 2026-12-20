@@ -205,6 +205,7 @@ function page(globals = {}, saved = new Map(), realVault = false) {
         setAttribute() {},
         toggleAttribute() {},
         getAttribute: () => null,
+        addEventListener() {},
         showModal() {
           this.open = true;
         },
@@ -1030,6 +1031,7 @@ var filled=migrateHandoff(begun);`);
     'finder.js',
     'sync-panel.js',
     'shelve.js',
+    'tidy.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -2435,7 +2437,7 @@ var filled=migrateHandoff(begun);`);
     now(
       "JSON.stringify(bookcaseLayout(cased, { id: 'pretty', columns: 2, cells: ['P02', null, 'P01'] }))",
     ),
-    '{"columns":2,"cells":["P02",null,"P01","P31"],"strays":["P31"]}',
+    '{"columns":2,"cells":["P02",null,"P01","P31"],"strays":["P31"],\"notBooks\":[]}',
   );
   assert.equal(now("bookcaseLayout(cased, { id: 'pretty', columns: 99, cells: [] }).columns"), 4);
   assert.equal(
@@ -2490,7 +2492,7 @@ var filled=migrateHandoff(begun);`);
   );
   assert.equal(
     now("JSON.stringify(bookcaseLayout(rooms, null, 'Attic'))"),
-    '{"columns":1,"cells":["A1"],"strays":[]}',
+    '{"columns":1,"cells":["A1"],"strays":[],\"notBooks\":[]}',
   );
   assert.equal(
     now("layoutId('Pretty Side') + ' ' + layoutId('Main Shelves')"),
@@ -2500,7 +2502,7 @@ var filled=migrateHandoff(begun);`);
     now(
       "JSON.stringify(bookcaseLayout(rooms, { id: 'area:Main Shelves', columns: 3, cells: ['G10', null] }, 'Main Shelves'))",
     ),
-    '{"columns":3,"cells":["G10",null,"G2"],"strays":["G2"]}',
+    '{"columns":3,"cells":["G10",null,"G2"],"strays":["G2"],\"notBooks\":[]}',
   );
   // Each area's arrangement is saved under its own name, beside the others.
   now(
@@ -3533,6 +3535,328 @@ var filled=migrateHandoff(begun);`);
   now("shelveStage = ''");
   console.log(
     'PASS: scanning a shelf: which copy a barcode is, when to ask, what it records and takes back, and what has not turned up.',
+  );
+
+  // ---- Before a book is added, the nearest of ours ------------------------------------------------------
+  now(
+    "var lib = [shelfBook('maze', 'The Maze Runner', 'James Dashner', 'G1'), shelfBook('siren', 'Daughter of the Siren Queen', 'Tricia Levenseller', 'G1'), shelfBook('hollow', 'The Legend of Sleepy Hollow', 'Washington Irving', 'G2'), shelfBook('emma', 'Emma', 'Jane Austen', 'G2', { ISBN: '9780306406157' }), shelfBook('souls', 'Kingdom of Souls', 'Rena Barron', 'G3')]",
+  );
+  const nearest = (title, author = '', seen = '[]') =>
+    now(
+      'shelveNear(lib, ' +
+        JSON.stringify(title) +
+        ', ' +
+        JSON.stringify(author) +
+        ", { area: 'Main', code: 'G9' }, new Set(" +
+        seen +
+        ')).map(r => r.id).join()',
+    );
+  // A slip and a missing space, a book of ours misnamed by the same author, a longer title
+  // under another editor's name; and nothing for a book that is like none of ours.
+  assert.equal(nearest('the mazeruner'), 'maze');
+  assert.equal(nearest('Daughter of the Pirate King', 'Tricia Levenseller'), 'siren');
+  assert.equal(
+    nearest('The Legend of Sleepy Hollow; Rip Van Winkle; The Spectre Bridegroom', 'W.T. Robinson'),
+    'hollow',
+  );
+  assert.equal(nearest('Dune', 'Frank Herbert'), '');
+  // One already scanned on this shelf is offered while it has no ISBN, and not once it has.
+  assert.equal(nearest('Kingdom of souls', '', "['souls']"), 'souls');
+  assert.equal(nearest('Emma', '', "['emma']"), '');
+  // A new book is kept tidily: no cataloguer's marks, a title's capitals, a real author.
+  const tidied = (text) => now('tidyTitle(' + JSON.stringify(text) + ')');
+  assert.equal(tidied('The Three Edwards. --'), 'The Three Edwards');
+  assert.equal(tidied('the mazeruner'), 'The Mazeruner');
+  assert.equal(tidied('Miracles among Us'), 'Miracles Among Us');
+  assert.equal(tidied('HOLY BIBLE'), 'Holy Bible');
+  for (const kept of ['Haikyu!!, Vol. 1', "The Hitchhiker's Guide to the Galaxy", 'Spy x Family'])
+    assert.equal(tidied(kept), kept);
+  assert.equal(
+    now(
+      "[tidyAuthor('Anon9780063426283'), tidyAuthor('by Thomas B. Costain.'), tidyAuthor('Martin Luther King Jr.')].join('|')",
+    ),
+    '|Thomas B. Costain|Martin Luther King Jr.',
+  );
+
+  // ---- A bookcase made in the app, and a cubby that holds other things ---------------------------------
+  assert.equal(now("newBookcase('Den', 5, 1)"), '');
+  assert.equal(now("realShelves(active(), 'Den').join()"), 'D01,D02,D03,D04,D05');
+  assert.equal(now("shelfAreas().includes('Den')"), true);
+  assert.match(now("newBookcase('den', 2, 2)"), /already/);
+  assert.match(now("newBookcase('Misplaced', 2, 2)"), /already/);
+  assert.match(now("newBookcase('Loft', 0, 2)"), /Across/);
+  assert.match(now("newBookcase('', 2, 2)"), /name/);
+  assert.equal(
+    now("newBookcase('Loft', 2, 2) + realShelves(active(), 'Loft').join()"),
+    'L01,L02,L03,L04',
+  );
+  assert.equal(now("removeBookcase('Loft') && !shelfAreas().includes('Loft')"), true);
+  // Its cubbies begin with letters no other bookcase's do, so that a code names one place.
+  assert.equal(
+    now("newBookcase('Dungeon', 2, 1) + realShelves(active(), 'Dungeon').join()"),
+    'DU01,DU02',
+  );
+  assert.equal(
+    now("newBookcase('Deep Nook', 2, 1) + realShelves(active(), 'Deep Nook').join()"),
+    'DN01,DN02',
+  );
+  now("removeBookcase('Dungeon'); removeBookcase('Deep Nook')");
+  // A cubby of puzzles is not a shelf to check, until a book stands in it.
+  now(
+    "saveLayout({ columns: 5, cells: ['D01', 'D02', 'D03', 'D04', 'D05'], notBooks: ['D05'] }, 'Den')",
+  );
+  assert.equal(
+    now("realShelves(active(), 'Den').join() + nextShelf('Den', 'D04')"),
+    'D01,D02,D03,D04',
+  );
+  assert.equal(now("state.layouts.find(l => l.id === 'area:Den').notBooks.join()"), 'D05');
+  assert.throws(() =>
+    now(
+      "validateBackup({ ...structuredClone(state), layouts: [{ id: 'area:Den', columns: 1, cells: ['D01'], notBooks: ['D09'] }] })",
+    ),
+  );
+  now("saveLayout({ columns: 5, cells: ['D01', 'D02', 'D03', 'D04', 'D05'] }, 'Den')");
+
+  // ---- Keeping count of the shelves -------------------------------------------------------------------
+  assert.equal(
+    now(
+      '[shelfTooBig(16, 10), shelfTooBig(15, 10), shelfTooBig(30, 0), shelfTooBig(10, 4)].join()',
+    ),
+    'true,false,false,true',
+  );
+  // Nine books: eight waiting in Misplaced, and one the catalog lists on D03.
+  now(`(() => {
+    const x = structuredClone(state);
+    for (let i = 1; i <= 9; i++)
+      x.records.push({ id: 't' + i, deleted: false, data: { Title: 'Tome ' + i, Author: 'A. Writer', Format: 'Paperback', 'Shelf Area': i === 8 ? 'Den' : 'Misplaced', 'Shelf Code': i === 8 ? 'D03' : null } });
+    commit(x);
+  })()`);
+  now("var put = (ids, code) => ids.forEach(id => shelveCopy(id, '', 'Den', code))");
+  // History is written faster here than anyone scans: a second apart, in the order it happened.
+  now(
+    'var retime = () => state.history.forEach((h, i) => { if (h && h.at) h.at = new Date(Date.UTC(2020, 0, 1) + i * 1000).toISOString(); })',
+  );
+  // D01 was scanned as one shelf and was two; D02 and D03 were scanned after it.
+  now(
+    "put(['t1', 't2', 't3', 't4'], 'D01'); saveCubbyCheck('Den', 'D01', ['t1', 't2', 't3', 't4'])",
+  );
+  now("put(['t5', 't6'], 'D02'); saveCubbyCheck('Den', 'D02', ['t5', 't6'])");
+  now("put(['t7'], 'D03'); saveCubbyCheck('Den', 'D03', ['t7']); retime()");
+  assert.equal(
+    now("areaScanned(state.history, 'Den') + '' + areaScanned(state.history, 'Loft')"),
+    'truefalse',
+  );
+  assert.equal(now("usualShelfSize(active(), state.history, 'Den')"), 2);
+  assert.equal(now("usualShelfSize(active(), state.history, 'Den', 'D01')"), 0);
+  assert.equal(
+    now("scannedOn(active(), state.history, 'Den', 'D01').map(r => r.id).join()"),
+    't1,t2,t3,t4',
+  );
+  assert.equal(
+    now("JSON.stringify(slipPlan(active(), state.history, 'Den', 'D01'))"),
+    '{"next":"D02","chain":["D02","D03"],"into":"D04"}',
+  );
+  assert.equal(now("slipPlan(active(), state.history, 'Den', 'D04')"), null);
+  // The second half moves on, and each shelf scanned after it moves down one. A book only
+  // listed on a shelf (t8) stays where it is listed, still not found.
+  assert.equal(now("fixSlip('Den', 'D01', [])"), false);
+  assert.equal(now("fixSlip('Den', 'D01', ['t3', 't4'])"), true);
+  const stands = (ids) =>
+    now(
+      JSON.stringify(ids) +
+        ".map(id => state.records.find(r => r.id === id).data['Shelf Code']).join()",
+    );
+  assert.equal(
+    stands(['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8']),
+    'D01,D01,D02,D02,D03,D03,D04,D03',
+  );
+  const found = (code) =>
+    now(
+      "(c => c.present.join() + '/' + c.missing.join())(lastCheck(state.history, 'Den · " +
+        code +
+        "'))",
+    );
+  assert.equal(found('D01'), 't1,t2/');
+  assert.equal(found('D02'), 't3,t4/');
+  assert.equal(found('D03'), 't5,t6/t8');
+  assert.equal(found('D04'), 't7/');
+  assert.equal(now("unfinishedShelves(active(), state.history, 'Den').length"), 0);
+  // The checks follow one another, so the same can be done again; where the bookcase ends
+  // before the last shelf has somewhere to go, nothing is moved.
+  assert.equal(
+    now("JSON.stringify(slipPlan(active(), state.history, 'Den', 'D02'))"),
+    '{"next":"D03","chain":["D03","D04"],"into":"D05"}',
+  );
+  now("saveLayout({ columns: 4, cells: ['D01', 'D02', 'D03', 'D04'] }, 'Den')");
+  assert.equal(now("slipPlan(active(), state.history, 'Den', 'D02').into"), '');
+  assert.equal(now("fixSlip('Den', 'D02', ['t4'])"), false);
+  assert.equal(stands(['t4', 't7']), 'D02,D04');
+  now("saveLayout({ columns: 5, cells: ['D01', 'D02', 'D03', 'D04', 'D05'] }, 'Den'); retime()");
+  // A book put on a shelf after its check: the shelf was started again and not marked done.
+  now("put(['t9'], 'D01')");
+  assert.equal(
+    now("JSON.stringify(unfinishedShelves(active(), state.history, 'Den'))"),
+    '[{"code":"D01","ids":["t9"]}]',
+  );
+  assert.equal(now("finishShelf('Den', 'D01')"), true);
+  assert.equal(found('D01'), 't1,t2,t9/');
+  assert.equal(now("unfinishedShelves(active(), state.history, 'Den').length"), 0);
+  // An empty shelf can be checked when it was scanned and found empty, and not otherwise.
+  assert.equal(now("saveCubbyCheck('Den', 'D05', [])"), false);
+  assert.equal(
+    now(
+      "saveCubbyCheck('Den', 'D05', [], true) && lastCheck(state.history, 'Den · D05').present.length",
+    ),
+    0,
+  );
+  console.log(
+    'PASS: the nearest of our books before one is added, a bookcase made in the app, and a shelf that was two put right.',
+  );
+
+  // ---- Loose ends -------------------------------------------------------------------------------------
+  // What the catalog lists twice is two copies. An entry added in the app that looks like
+  // one of ours is a possible double, unless an ISBN, a binding or an edition says otherwise.
+  const alike = (a, b) => now('looksTheSame(' + JSON.stringify(a) + ', ' + JSON.stringify(b) + ')');
+  const entry = (id, data) => ({ id, data });
+  assert.equal(
+    alike(entry('copy-a', { Title: 'the mazeruner' }), entry('x', { Title: 'The Maze Runner' })),
+    true,
+  );
+  assert.equal(
+    alike(
+      entry('copy-a', { Title: 'Skyward', ISBN: '9780306406157' }),
+      entry('x', { Title: 'Skyward', ISBN: '9781861972712' }),
+    ),
+    false,
+  );
+  assert.equal(
+    alike(
+      entry('copy-a', { Title: 'Skyward', Format: 'Hardcover' }),
+      entry('x', { Title: 'Skyward', Format: 'Paperback' }),
+    ),
+    false,
+  );
+  assert.equal(
+    alike(entry('copy-a', { Title: 'Skyward' }), entry('x', { Title: 'Starsight' })),
+    false,
+  );
+  // One volume is never the next with a slip in it.
+  assert.equal(
+    alike(
+      entry('copy-a', { Title: 'Haikyu!!, Vol. 1' }),
+      entry('x', { Title: 'Haikyu!!, Vol. 2' }),
+    ),
+    false,
+  );
+  assert.equal(
+    alike(
+      entry('copy-a', { Title: 'Haikyu!! Volume 2' }),
+      entry('x', { Title: 'Haikyu!!, Vol. 2' }),
+    ),
+    true,
+  );
+  now("put(['t2'], 'D04'); retime()");
+  now("var twin = shelveNew({ Title: 'tome 2', ISBN: '9781861972712' }, 'Den', 'D02').id");
+  now("var other = shelveNew({ Title: 'Tome 1', Format: 'Hardcover' }, 'Den', 'D02').id");
+  assert.equal(
+    now(
+      "possibleDoubles(active()).map(([keep, extra]) => keep.id + '+' + (extra.id === twin)).join()",
+    ),
+    't2+true',
+  );
+  assert.equal(now("possibleDoubles(active(), [pairKey({ id: 't2' }, { id: twin })]).length"), 0);
+  assert.equal(now('possibleDoubles(active().filter(r => !addedHere(r))).length'), 0);
+  // Merging keeps the catalog's entry and its title, where the other was put, with its ISBN.
+  assert.equal(
+    now(
+      "(p => [p.keep.id, p.data.Title, p.data['Shelf Code'], p.data.ISBN, p.data.Author].join('|'))(mergePlan(active().find(r => r.id === twin), active().find(r => r.id === 't2')))",
+    ),
+    't2|Tome 2|D02|9781861972712|A. Writer',
+  );
+  now("saveCubbyCheck('Den', 'D02', ['t3', 't4', twin, other])");
+  now(
+    "state.bookmarks = [{ id: twin + '|sam', copy: twin, reader: 'sam' }, { id: 't2|sam', copy: 't2', reader: 'sam' }]",
+  );
+  assert.equal(now("mergeDoubles(twin, 't2')"), true);
+  assert.equal(
+    now(
+      "(r => [homeShelf(r), r.data.ISBN, r.data.Title].join('|'))(state.records.find(r => r.id === 't2'))",
+    ),
+    'Den · D02|9781861972712|Tome 2',
+  );
+  assert.equal(now('state.records.find(r => r.id === twin).deleted'), true);
+  assert.equal(now('state.history.filter(h => h.id === twin).at(-1).action'), 'archive');
+  assert.equal(
+    now('JSON.stringify(state.bookmarks)'),
+    '[{"id":"t2|sam","copy":"t2","reader":"sam"}]',
+  );
+  assert.equal(
+    now(
+      "lastCheck(state.history, 'Den · D02').present.includes('t2') && !lastCheck(state.history, 'Den · D02').present.includes(twin)",
+    ),
+    true,
+  );
+  assert.equal(now("mergeDoubles(twin, 't2') || mergeDoubles('t2', 't2')"), false);
+  now('validateBackup(structuredClone(state))');
+  // An entry added in the app is held to its details; the catalog's own only to a binding
+  // a lookup could give.
+  now(
+    "var thin = shelveNew({ Title: 'The Three Edwards. --', ISBN: '9780306406157' }, 'Den', 'D04').id",
+  );
+  assert.equal(now('thinDetails(active().find(r => r.id === thin)).join()'), 'Title,Author,Format');
+  assert.equal(now("thinDetails(active().find(r => r.id === 't1')).length"), 0);
+  assert.equal(
+    now(
+      "JSON.stringify(detailsFrom(active().find(r => r.id === thin), { title: 'The three Edwards', author: 'Thomas B. Costain', binding: 'Mass Market Paperback' }))",
+    ),
+    '{"Title":"The Three Edwards","Author":"Thomas B. Costain","Format":"Paperback"}',
+  );
+  assert.equal(
+    now('JSON.stringify(detailsFrom(active().find(r => r.id === thin), null))'),
+    '{"Title":"The Three Edwards"}',
+  );
+  // Everything left, by kind: t8 was never found on its shelf, and D04 has a book put on it
+  // since its check. D02 was checked after its new books came, so it is finished.
+  now('var ends = looseEnds()');
+  assert.equal(
+    now("ends.unscanned.filter(r => r.data['Shelf Area'] === 'Den').map(r => r.id).join()"),
+    't8',
+  );
+  assert.equal(
+    now(
+      "ends.unfinished.filter(s => s.area === 'Den').map(s => s.code + ':' + s.ids.length).join()",
+    ),
+    'D04:1',
+  );
+  assert.equal(
+    now(
+      "ends.thin.filter(r => r.data['Shelf Area'] === 'Den').map(r => r.id === thin || r.id === other).join()",
+    ),
+    'true,true',
+  );
+  assert.equal(now('ends.misplaced.filter(r => /^t\\d$/.test(r.id)).length'), 0);
+  assert.equal(now('looseEndCount(ends) >= 5'), true);
+  assert.match(now('looseEndLine(ends)'), /·/);
+  assert.equal(
+    now(
+      "saveDetails(thin, { Title: 'The Three Edwards', Author: 'Thomas B. Costain', Format: 'Paperback' }) && thinDetails(active().find(r => r.id === thin)).length",
+    ),
+    0,
+  );
+  assert.equal(
+    now(
+      "markHere('t8') && looseEnds().unscanned.filter(r => r.data['Shelf Area'] === 'Den').length",
+    ),
+    0,
+  );
+  assert.equal(
+    now(
+      "finishShelf('Den', 'D04') && finishShelf('Den', 'D02') && looseEnds().unfinished.filter(s => s.area === 'Den').length",
+    ),
+    0,
+  );
+  console.log(
+    'PASS: loose ends: possible doubles and what merging keeps, thin details and what a lookup adds, and what no scan has found.',
   );
 
   // ---- The page itself ---------------------------------------------------------
