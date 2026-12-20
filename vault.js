@@ -92,6 +92,59 @@ async function openBytes(key, name, sealed) {
     ),
   );
 }
+// ---- A sign-in carried across one reload -----------------------------------------------------
+// Taking a new release reloads the page, and a reload forgets the key. So that the reader
+// is not asked for the password again, the page leaves it for the one that loads next:
+// sealed under a key made for the occasion, which the browser holds and will not give out
+// in readable form. The sealed note travels in the tab itself (its window name) and the
+// key in the device's storage; neither is any use without the other, the note says when
+// it stops being good, and the next page removes both as it starts, used or not.
+const reloadNote = 'library-reload:';
+const reloadGrace = 60000; // milliseconds
+// Named apart from the same helpers in backup-crypto.js: every script shares one scope.
+const noteText = (bytes) => btoa(String.fromCharCode(...bytes));
+const noteBytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+/** Seals a password for the page that loads next: { key, note }. */
+async function sealForReload(password, now = Date.now()) {
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
+      'encrypt',
+      'decrypt',
+    ]),
+    iv = crypto.getRandomValues(new Uint8Array(12)),
+    until = now + reloadGrace,
+    sealed = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(reloadNote + until) },
+      key,
+      new TextEncoder().encode(password),
+    );
+  return {
+    key,
+    note:
+      reloadNote +
+      JSON.stringify({ until, iv: noteText(iv), sealed: noteText(new Uint8Array(sealed)) }),
+  };
+}
+/** The password in such a note, or null: when it is no such note, is too old, or the key is another. */
+async function openFromReload(key, note, now = Date.now()) {
+  try {
+    if (!key || typeof note !== 'string' || !note.startsWith(reloadNote)) return null;
+    const { until, iv, sealed } = JSON.parse(note.slice(reloadNote.length));
+    if (!Number.isInteger(until) || now > until || now < until - reloadGrace) return null;
+    return new TextDecoder().decode(
+      await crypto.subtle.decrypt(
+        {
+          name: 'AES-GCM',
+          iv: noteBytes(iv),
+          additionalData: new TextEncoder().encode(reloadNote + until),
+        },
+        key,
+        noteBytes(sealed),
+      ),
+    );
+  } catch {
+    return null;
+  }
+}
 const isSealed = (value) =>
   !!value && typeof value === 'object' && value.v === 1 && 'iv' in value && 'data' in value;
 
@@ -219,6 +272,36 @@ const deviceVault = (() => {
       const made = await makeKeyslot(newPassword, raw);
       await devicePut('keyslot', made.slot);
       password = newPassword;
+    },
+    /**
+     * Leaves the password for the page that loads next, before a reload that takes a new
+     * release. Resolves to whether it was left.
+     */
+    async leaveForReload() {
+      if (!password) return false;
+      try {
+        const left = await sealForReload(password);
+        await devicePut('reload-key', left.key);
+        window.name = left.note;
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    /**
+     * What the page before left, taken once as this one starts: the password, or null.
+     * Whatever was left is removed, used or not.
+     */
+    async takeFromReload() {
+      let key = null,
+        note = '';
+      try {
+        note = String(window.name || '');
+        if (note.startsWith(reloadNote)) window.name = '';
+        key = await deviceGet('reload-key');
+        if (key) await deviceRequest('readwrite', (s) => s.delete('reload-key'));
+      } catch {}
+      return openFromReload(key, note);
     },
     /** The password the device was opened with, handed to the sync once. */
     takePassword() {

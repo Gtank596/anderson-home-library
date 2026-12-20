@@ -558,6 +558,54 @@ function drawToday() {
       ),
     );
 
+  // The other collections: how many each holds, and one thing from it for today.
+  const sets = catalogSchemas(state.collections)
+    .map((schema) => ({
+      schema,
+      items: everything.filter((r) => r.collectionId === schema.id && !r.loan),
+    }))
+    .filter((set) => set.items.length);
+  if (sets.length)
+    put(
+      'collections',
+      panel(
+        'Your collections',
+        '<div class="home-sets">' +
+          sets
+            .map(({ schema, items }) => {
+              const words = doneWords({ collectionId: schema.id }),
+                // Something not done yet when there is one, another each day.
+                open = items.filter((r) => !(r.readers || []).some((n) => n.status === 'Finished')),
+                pick = seededOrder(open.length ? open : items, today + schema.id)[0];
+              return (
+                '<div class="home-set"><button type="button" class="home-set-pick" data-copy="' +
+                esc(pick.id) +
+                '" aria-label="' +
+                esc('Open ' + copyTitle(pick)) +
+                '">' +
+                coverTile(pick) +
+                '</button><div><button type="button" class="copy-link" data-set="' +
+                esc(schema.id) +
+                '">' +
+                esc(schema.name) +
+                '</button><small>' +
+                esc(
+                  items.length +
+                    ' ' +
+                    (items.length === 1 ? words.things.replace(/s$/, '') : words.things),
+                ) +
+                '</small><small>Today: ' +
+                esc(copyTitle(pick)) +
+                '</small></div></div>'
+              );
+            })
+            .join('') +
+          '</div>',
+        null,
+        true,
+      ),
+    );
+
   // Something for whoever is in the room tonight (together.js).
   const tonight = typeof tonightBlock === 'function' ? tonightBlock(today) : '';
   if (tonight)
@@ -646,7 +694,10 @@ $('#today').onclick = (e) => {
     tonightMinutes = Number(data.time);
     drawToday();
   } else if (data.copy) detail(data.copy);
-  else if (data.shelf) {
+  else if (data.set) {
+    navigate('catalog');
+    chooseCollection(data.set);
+  } else if (data.shelf) {
     // A shelf narrows the books, whichever collection was open last.
     navigate('catalog');
     if (selectedSet !== 'books') chooseCollection('books');

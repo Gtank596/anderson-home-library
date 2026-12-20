@@ -51,6 +51,7 @@ const lookChoices = {
 const homePanelNames = {
   review: 'Year in review (December and January)',
   pick: 'Today’s pick',
+  collections: 'Your collections',
   next: 'What next?',
   tonight: 'Tonight',
   goal: 'Reading goal',

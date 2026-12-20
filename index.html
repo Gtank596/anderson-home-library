@@ -85,6 +85,7 @@
     <link rel="preload" as="script" href="shelve.js" />
     <link rel="preload" as="script" href="tidy.js" />
     <link rel="preload" as="script" href="steam-fill.js" />
+    <link rel="preload" as="script" href="whats-new.js" />
     <link rel="preload" as="script" href="updates.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
@@ -320,6 +321,10 @@
         </div>
         <!-- What this device's reader might turn to next in this collection. -->
         <div id="custom-next" hidden></div>
+        <!-- Three games for tonight, by how many are playing (collections.js). -->
+        <div id="custom-tonight" hidden></div>
+        <!-- How far along the collection is, a stage at a time (collections.js). -->
+        <div id="custom-stages" class="custom-stages" hidden></div>
         <!-- Bookmarked, and out on loan: shown while they would find something. -->
         <div id="custom-chips" class="shelf-chips" hidden></div>
         <!-- A menu for each field of this collection that has choices (collections.js). -->
@@ -702,6 +707,7 @@
           <p>
             <button type="button" id="version-check" class="chip">Check for a new version</button>
             <button type="button" id="version-reload" class="chip" hidden>Reload now</button>
+            <button type="button" id="whats-new-show" class="chip">What&rsquo;s new</button>
           </p>
           <p id="version-status" class="small" role="status"></p>
         </div>
@@ -1071,7 +1077,7 @@
     </nav>
     <!-- A new release has been published: the offer to take it (updates.js). -->
     <div id="update-bar" class="update-bar" role="status" hidden>
-      <p>A new version of the library is ready. Reloading asks you to sign in again.</p>
+      <p>A new version of the library is ready.</p>
       <div class="select-actions">
         <button type="button" id="update-now" class="select-done">Reload now</button>
         <button type="button" id="update-later">Later</button>
@@ -1210,6 +1216,12 @@
         <button>Lend them</button>
       </form>
       <p id="bulk-lend-note" class="small" role="status"></p>
+    </dialog>
+    <!-- What changed in the releases this device has not seen yet (updates.js). -->
+    <dialog id="whats-new" aria-labelledby="whats-new-heading">
+      <h2 id="whats-new-heading">What&rsquo;s new</h2>
+      <div id="whats-new-body" class="whats-new-body"></div>
+      <button type="button" id="whats-new-done" class="chip bookcase-done">Got it</button>
     </dialog>
     <!-- One value for several things of a collection at once (select.js). -->
     <dialog id="bulk-set" aria-labelledby="bulk-set-heading">

@@ -125,7 +125,13 @@ function signInToOpen() {
 
 (async () => {
   await deviceVault.start();
-  if (deviceVault.status === 'locked') await signInToOpen();
+  // A page reloaded to take a new release left its sign-in for this one (vault.js). It is
+  // taken, and removed, whatever state the device is in.
+  const left = await deviceVault.takeFromReload();
+  if (deviceVault.status === 'locked') {
+    const opened = left ? await deviceVault.unlock(left).catch(() => false) : false;
+    if (!opened) await signInToOpen();
+  }
   try {
     const entry = await readStoredCatalog();
     if (entry && validCatalog(entry.catalog)) storedCatalog = entry;

@@ -89,8 +89,43 @@ async function applyUpdate() {
       await new Promise((done) => setTimeout(done, 2000));
     }
   } catch {}
+  // The sign-in goes with the reload, so that the library opens again without asking.
+  await deviceVault.leaveForReload?.();
   location.reload();
 }
+
+// ---- What is new ------------------------------------------------------------------------------------
+/** The notes of the releases made after a day ('' for every one), the newest first. */
+const notesSince = (seen, notes = typeof releaseNotes === 'object' ? releaseNotes : []) =>
+  notes.filter((n) => !seen || n.at > seen).sort((a, b) => b.at.localeCompare(a.at));
+/** Shows what changed: since this device last looked, or the last few releases when asked. */
+function showWhatsNew(asked = false) {
+  const all = notesSince(''),
+    seen = devicePref('notesSeen'),
+    // A device that has never looked is shown the newest release only.
+    fresh = asked ? all.slice(0, 4) : seen ? notesSince(seen) : all.slice(0, 1);
+  if (all.length && all[0].at !== seen) setDevicePref('notesSeen', all[0].at);
+  if (!fresh.length) return false;
+  $('#whats-new-body').innerHTML = fresh
+    .map(
+      (release) =>
+        '<h3>' +
+        esc(
+          new Date(release.at).toLocaleDateString(undefined, {
+            month: 'long',
+            day: 'numeric',
+          }),
+        ) +
+        '</h3><ul>' +
+        release.notes.map((note) => '<li>' + esc(note) + '</li>').join('') +
+        '</ul>',
+    )
+    .join('');
+  if (!$('#whats-new').open) $('#whats-new').showModal();
+  return true;
+}
+$('#whats-new-show').onclick = () => showWhatsNew(true);
+$('#whats-new-done').onclick = () => $('#whats-new').close();
 $('#update-bar').onclick = (e) => {
   const button = e.target.closest('button');
   if (!button) return;
@@ -103,6 +138,11 @@ $('#update-bar').onclick = (e) => {
 $('#version-check').onclick = () => void checkForUpdate(true);
 $('#version-reload').onclick = () => void applyUpdate();
 drawUpdate();
+// Once the library is open on a release this device has not seen, what changed is shown.
+if (runningVersion && typeof setInterval === 'function')
+  setTimeout(() => {
+    if (!appLocked && !document.querySelector('dialog[open]')) showWhatsNew();
+  }, 1500);
 // Soon after opening, whenever the library comes back into view after a while, and every
 // half hour that it stays open.
 if (runningVersion && typeof setInterval === 'function' && /^https?:$/.test(location.protocol)) {

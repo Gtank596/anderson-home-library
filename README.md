@@ -441,6 +441,9 @@ Open the picker at the top of the collection page to switch between Books, Puzzl
 - **Sort by** puts a collection's page in order: by title, by any field with choices, by a date with the newest first, by a number, or by the family's rating. The order is kept on this device for each collection.
 - **Select**, then **Set…**, gives several things of one collection the same value at once: a status, a genre, a tick. A thing with a **Status** has its choices as buttons at the top of its own page, set in one press.
 - While covers are still arriving from the family's other devices, the page says how many are on this device so far.
+- A collection whose things have a **Status** shows a strip of how many are at each stage, with a button for each: press one to see only those, and again to see all.
+- **Play tonight**, on a games collection, asks how many are playing and, if you like, a genre, and deals three games: favourites first, then what is being played, then what nobody has played. **Not these** deals three more. It stays opened or shut as you left it.
+- The home page has a **Your collections** panel: each collection with its count and something from it for today. Like every panel, it can be moved or turned off on Profile.
 - Every collection's page has a **menu for each field with choices** (a genre, a format, a status) listing the values in use and how many each would show, and a chip for each tick. They narrow the page together with the search.
 - **Edit collection** renames and hides fields. Values are kept under permanent field IDs, so nothing is lost.
 - **Search scope → Everything** searches all collections at once, including copies on loan.
@@ -512,9 +515,11 @@ While there is a connection, the app always loads its latest version and refresh
 
 ## New versions
 
-The app keeps a copy of itself on each device, so a new release arrives a little after it is published. When the app notices one, a bar above the bottom bar says **A new version of the library is ready** with **Reload now** and **Later**. Reloading fetches the new release and asks you to sign in again; nothing you have recorded is lost. **Settings** shows which version this device is running, with **Check for a new version**.
+The app keeps a copy of itself on each device, so a new release arrives a little after it is published. When the app notices one, a bar above the bottom bar says **A new version of the library is ready** with **Reload now** and **Later**. Reloading fetches the new release and opens the library again without asking for the password; nothing you have recorded is lost. The first time a new release opens, **What's new** lists what changed in plain words. **Settings** shows which version this device is running, with **Check for a new version** and **What's new**.
 
-For whoever changes the code: `node stamp.cjs` writes the release's fingerprint to `version.js`, and the tests fail until it has been run.
+So that the reload does not ask for the password, the page leaves it for the one that loads next: sealed under a key made for that one reload, which the browser holds and does not give out in readable form. The sealed note travels in the tab and the key in the device's storage, neither is any use without the other, the note is good for one minute, and the next page removes both as it starts, whether it used them or not. Any other reload, and closing the app, still ask for the password.
+
+For whoever changes the code: `node stamp.cjs` writes the release's fingerprint to `version.js`, and the tests fail until it has been run. What changed goes at the top of `whats-new.js`.
 
 ## What leaves your device
 

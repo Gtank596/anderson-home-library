@@ -135,6 +135,66 @@ function sortItems(rows, schema, key, rate = () => ({ count: 0, average: 0 })) {
     return x - y || byTitle(a, b);
   });
 }
+/** The field that says how far along a thing is: its Status, or a film's watch status. */
+const stageField = (schema) =>
+  schema.fields.find(
+    (f) => !f.hidden && f.type === 'choice' && ['status', 'watchStatus'].includes(f.id),
+  ) || null;
+/**
+ * How many things are at each stage: [[stage, count]] in the order the collection lists
+ * its stages, with '' last for those that have none set. Stages nothing is at are left out.
+ */
+function stageCounts(schema, rows) {
+  const field = stageField(schema);
+  if (!field) return [];
+  const counts = new Map();
+  for (const r of rows) {
+    const stage = field.choices.includes(r.data[field.id]) ? r.data[field.id] : '';
+    counts.set(stage, (counts.get(stage) || 0) + 1);
+  }
+  return [...field.choices, ''].filter((s) => counts.has(s)).map((s) => [s, counts.get(s)]);
+}
+/** Whether a game suits a number of players: 1 alone, 2 or more together. */
+function suitsPlayers(mode, players) {
+  if (!mode || !players) return true;
+  return players === 1 ? /single/i.test(mode) : /co-op|multi/i.test(mode);
+}
+/**
+ * Games for tonight: [{ record, reason }], the likeliest first. `want` is { players, genre }
+ * with 0 and '' for any. A favourite comes first, then one being played, then one no one
+ * has played; what is finished or set aside is left out. `seed` shuffles what is equal, so
+ * that another go deals others, and `played` says whether anyone has played a game.
+ */
+function gamePicks(rows, want = {}, seed = '', played = () => false) {
+  const hash = (text) => {
+    let h = 2166136261;
+    for (const c of text) h = Math.imul(h ^ c.codePointAt(0), 16777619);
+    return h >>> 0;
+  };
+  return rows
+    .filter(
+      (r) =>
+        !r.loan &&
+        !['Finished', 'Set aside'].includes(r.data.status) &&
+        (!want.genre || r.data.genre === want.genre) &&
+        suitsPlayers(r.data.players, want.players || 0),
+    )
+    .map((r) => {
+      const [score, reason] =
+        r.data.favourite === true
+          ? [4, 'A favourite']
+          : r.data.status === 'Playing'
+            ? [3, 'You are playing it']
+            : r.data.status === 'Endless'
+              ? [2, 'Always there']
+              : !played(r)
+                ? [1, 'Not played yet']
+                : [0, 'Played before'];
+      return { record: r, reason, score, mix: hash(seed + r.id) };
+    })
+    .sort((a, b) => b.score - a.score || a.mix - b.mix)
+    .map(({ record, reason }) => ({ record, reason }));
+}
 function templateSchema(template) {
   const schema = {
     id: 'set-' + template,

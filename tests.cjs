@@ -567,6 +567,70 @@ var filled=migrateHandoff(begun);`);
     true,
   );
   await assert.rejects(sealing.run("openKeyslot(slot, 'github_pat_second')"));
+  // The app's scripts run in one shared scope, in the order index.html lists them. So no
+  // two may declare the same name at their top level: the second would not load at all.
+  {
+    const page = script('index.html'),
+      names = [...page.matchAll(/(?:src|href)="([\w-]+\.js)"/g)].map((m) => m[1]),
+      declared = new Map();
+    for (const name of [...new Set(names)]) {
+      if (name === 'library-worker.js') continue;
+      for (const m of script(name).matchAll(
+        /^(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/gm,
+      )) {
+        assert.equal(
+          declared.has(m[1]) && declared.get(m[1]) !== name,
+          false,
+          m[1] + ' is declared in both ' + declared.get(m[1]) + ' and ' + name,
+        );
+        declared.set(m[1], name);
+      }
+    }
+    assert.ok(declared.size > 500);
+    // And the vault has every method the app calls on it: a stand-in is used elsewhere in
+    // these tests, so a method lost from the real one would otherwise go unnoticed.
+    const called = new Set();
+    for (const name of new Set(names))
+      for (const m of script(name).matchAll(/\bdeviceVault\.([A-Za-z]+)\??\.?\(/g))
+        called.add(m[1]);
+    assert.ok(called.has('takePassword') && called.has('leaveForReload') && called.size > 10);
+    for (const method of called)
+      assert.equal(
+        sealing.run('typeof deviceVault.' + method),
+        'function',
+        'deviceVault.' + method,
+      );
+  }
+  // A sign-in left for the page that loads next: it opens with the key it was sealed under,
+  // within a minute, and the note itself gives nothing away.
+  assert.equal(
+    await sealing.run(`(async()=>{
+      const now = 1800000000000, left = await sealForReload('github_pat_TESTONLY', now);
+      globalThis.leftNote = left.note; globalThis.leftKey = left.key; globalThis.leftAt = now;
+      const other = await sealForReload('github_pat_other', now);
+      return [
+        await openFromReload(left.key, left.note, now + 5000),
+        await openFromReload(left.key, left.note, now + 60001),
+        await openFromReload(left.key, left.note, now - 1),
+        await openFromReload(other.key, left.note, now + 5000),
+        await openFromReload(null, left.note, now + 5000),
+        await openFromReload(left.key, 'library-reload:{not json', now),
+        await openFromReload(left.key, '', now),
+        left.note.includes('TESTONLY') || left.note.includes(btoa('github_pat_TESTONLY')),
+        left.key.extractable,
+      ].join('|');
+    })()`),
+    'github_pat_TESTONLY|||||||false|false',
+  );
+  // A note whose time has been altered no longer opens: the time is sealed in with it.
+  assert.equal(
+    await sealing.run(`(async()=>{
+      const note = JSON.parse(leftNote.slice('library-reload:'.length));
+      note.until += 3600000;
+      return await openFromReload(leftKey, 'library-reload:' + JSON.stringify(note), leftAt + 3600000);
+    })()`),
+    null,
+  );
   // A sealed item opens only under its own name, and not after being changed.
   await assert.rejects(sealing.run("openBytes(deviceKey, 'catalog', sealedNote)"));
   await assert.rejects(
@@ -1106,6 +1170,7 @@ var filled=migrateHandoff(begun);`);
     'tidy.js',
     'steam-fill.js',
     'version.js',
+    'whats-new.js',
     'updates.js',
   );
   const now = live.run;
@@ -1960,7 +2025,7 @@ var filled=migrateHandoff(begun);`);
   now("saveProfile({ hide: ['pick'], order: ['series', 'pick', 'no-such-panel'] })");
   assert.equal(
     now("homeLayout().map(p => p.name + (p.shown ? '' : '-off')).join()"),
-    'series,pick-off,review,next,tonight,goal,due,reading,list,picked,shelves,week,strip',
+    'series,pick-off,review,collections,next,tonight,goal,due,reading,list,picked,shelves,week,strip',
   );
   assert.throws(
     () =>
@@ -4093,6 +4158,89 @@ var filled=migrateHandoff(begun);`);
   now('validateBackup(structuredClone(state))');
   console.log(
     'PASS: a release that knows its own stamp, one value for many at once, a collection in order, and days got from a pasted Steam page.',
+  );
+
+  // ---- What is new, something to play, and how far along a collection is --------------------------------
+  // The notes a device has not seen: those of releases after the day it last looked.
+  now(
+    "var notes = [{ at: '2026-12-21', notes: ['c'] }, { at: '2026-12-19', notes: ['a'] }, { at: '2026-12-20', notes: ['b'] }]",
+  );
+  assert.equal(
+    now("notesSince('2026-12-19', notes).map(n => n.at).join()"),
+    '2026-12-21,2026-12-20',
+  );
+  assert.equal(
+    now("notesSince('', notes).length + '' + notesSince('2026-12-21', notes).length"),
+    '30',
+  );
+  // The app's own notes are in order, each with a day and something said.
+  assert.equal(
+    now(
+      'releaseNotes.every((n, i) => /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$/.test(n.at) && n.notes.length && (!i || releaseNotes[i - 1].at > n.at))',
+    ),
+    true,
+  );
+  // How many are at each stage, in the collection's own order, those with none set last.
+  assert.equal(
+    now(
+      "stageField(steamSet).id + '|' + stageField(catalogSchema('set-movies')).id + '|' + stageField(catalogSchema('set-puzzles'))",
+    ),
+    'status|watchStatus|null',
+  );
+  assert.equal(now('JSON.stringify(stageCounts(steamSet, games()))'), '[["Playing",2],["",4]]');
+  now(
+    "setMany(['item-portal'], 'status', 'Finished'); setMany(['item-raft'], 'status', 'Not started')",
+  );
+  assert.equal(
+    now('JSON.stringify(stageCounts(steamSet, games()))'),
+    '[["Not started",1],["Playing",2],["Finished",1],["",2]]',
+  );
+  assert.equal(now("stageCounts(catalogSchema('set-puzzles'), []).length"), 0);
+  // Who a game suits: alone needs a single-player game, together one for more than one.
+  assert.equal(
+    now(
+      "[suitsPlayers('Single-player', 1), suitsPlayers('Single-player', 2), suitsPlayers('Co-op', 1), suitsPlayers('Single-player & co-op', 2), suitsPlayers('Multiplayer', 2), suitsPlayers('', 2), suitsPlayers('Co-op', 0)].join()",
+    ),
+    'true,false,false,true,true,true,true',
+  );
+  // Tonight: a favourite first, then what is being played, then what no one has played;
+  // what is finished or set aside is not offered, and a genre or a number narrows it.
+  now(`(() => {
+    const x = structuredClone(state), set = (id, more) => Object.assign(x.records.find(r => r.id === id).data, more);
+    set('item-raft', { players: 'Single-player & co-op', status: 'Playing' });
+    set('item-sub', { players: 'Single-player', status: undefined });
+    set('item-sub2', { players: 'Single-player & co-op', favourite: true });
+    set('item-portal', { players: 'Single-player & co-op', status: 'Finished' });
+    set('item-noita', { players: 'Single-player', status: 'Set aside' });
+    commit(x);
+  })()`);
+  const picks = (want, seed = 'a') =>
+    now(
+      'gamePicks(games(), ' +
+        JSON.stringify(want) +
+        ", '" +
+        seed +
+        "', r => r.id === 'item-sub').map(p => p.record.data.Title + ':' + p.reason).join(' | ')",
+    );
+  assert.equal(
+    picks({}),
+    'Subnautica 2:A favourite | Raft:You are playing it | Windrose:Not played yet | Subnautica:Played before',
+  );
+  assert.equal(picks({ players: 1 }).split(' | ').length, 4);
+  assert.equal(
+    picks({ players: 2 }),
+    'Subnautica 2:A favourite | Raft:You are playing it | Windrose:Not played yet',
+  );
+  assert.equal(picks({ genre: 'Puzzle' }), '');
+  assert.equal(
+    picks({ genre: 'Survival', players: 2 }),
+    'Subnautica 2:A favourite | Raft:You are playing it',
+  );
+  // The same day deals the same; the order among equals changes with the seed.
+  assert.equal(picks({}, 'a'), picks({}, 'a'));
+  assert.equal(now("Object.keys(homePanelNames).includes('collections')"), true);
+  console.log(
+    'PASS: what is new since a device last looked, how far along a collection is, and three games for tonight.',
   );
 
   // ---- The page itself ---------------------------------------------------------

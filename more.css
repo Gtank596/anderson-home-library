@@ -2699,3 +2699,132 @@ button.sync-chip:hover {
   display: block;
   width: 100%;
 }
+
+/* ---- How far along a collection is: a bar of shares, and a key to press (collections.js) -------- */
+.custom-stages:not([hidden]) {
+  margin: 0.9rem 0;
+}
+.stage-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.stage-bar span {
+  flex: 1 1 0;
+  min-width: 4px;
+}
+.stage-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+.stage-dot {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+}
+/* One hue, lighter to deeper along the order of the stages; none set is neutral. */
+[data-stage-part][data-shade='none'] {
+  background: var(--line);
+}
+[data-stage-part][data-shade='0'] {
+  background: color-mix(in oklab, var(--accent) 30%, var(--raised));
+}
+[data-stage-part][data-shade='1'] {
+  background: color-mix(in oklab, var(--accent) 48%, var(--raised));
+}
+[data-stage-part][data-shade='2'] {
+  background: color-mix(in oklab, var(--accent) 66%, var(--raised));
+}
+[data-stage-part][data-shade='3'] {
+  background: color-mix(in oklab, var(--accent) 82%, var(--raised));
+}
+[data-stage-part][data-shade='4'],
+[data-stage-part][data-shade='5'] {
+  background: var(--accent);
+}
+.stage-key[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+/* ---- Something to play tonight ---------------------------------------------------------------- */
+.tonight-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 1rem;
+  margin-bottom: 0.8rem;
+}
+.tonight-ask .chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+#custom-tonight:not([hidden]) {
+  margin: 0.9rem 0;
+}
+/* ---- The other collections on the home page (today.js) ----------------------------------------- */
+.home-sets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.8rem;
+}
+.home-set {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-width: 0;
+}
+.home-set-pick {
+  flex: 0 0 4.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.home-set-pick .tile {
+  display: block;
+  width: 4.2rem;
+  aspect-ratio: 2 / 3;
+}
+.home-set small {
+  display: block;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-set .copy-link {
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+.whats-new-body ul {
+  padding-left: 1.2rem;
+}
+.whats-new-body li {
+  margin: 0.3rem 0;
+}
+
+.tonight-fold > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+.tonight-fold[open] > summary {
+  margin-bottom: 0.6rem;
+}
+#custom-tonight [data-deal] {
+  justify-self: start;
+  align-self: flex-start;
+  width: auto;
+  margin-top: 0.7rem;
+}

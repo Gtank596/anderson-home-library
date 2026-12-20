@@ -236,11 +236,59 @@ function renderCollections() {
         .join('') +
       '</div></section>'
     : '';
+  // How far along the collection is, a stage at a time. A press narrows the page to one.
+  const stage = stageField(schema),
+    stages = stageCounts(schema, rows);
+  $('#custom-stages').hidden = stages.length < 2;
+  $('#custom-stages').innerHTML =
+    stages.length < 2
+      ? ''
+      : '<div class="stage-bar" aria-hidden="true">' +
+        stages.map(([name]) => '<span data-stage-part="' + esc(name) + '"></span>').join('') +
+        '</div><div class="stage-keys">' +
+        stages
+          .map(
+            ([name, count]) =>
+              '<button type="button" class="chip stage-key" data-stage="' +
+              esc(name) +
+              '" aria-pressed="' +
+              ((customFilters[stage.id] || '') === name &&
+                (name !== '' || customOnly === 'nostage')) +
+              '"><span class="stage-dot" data-stage-part="' +
+              esc(name) +
+              '"></span>' +
+              esc(name || 'Not set') +
+              ' <span class="chip-count">' +
+              count +
+              '</span></button>',
+          )
+          .join('') +
+        '</div>';
+  // A part's width is its share, and its shade its place in the order: set here, since
+  // the page allows no styles written into its markup.
+  for (const part of $('#custom-stages').querySelectorAll('[data-stage-part]')) {
+    const at = stages.findIndex(([name]) => name === part.dataset.stagePart);
+    if (part.parentElement.classList.contains('stage-bar')) part.style.flexGrow = stages[at][1];
+    // A stage keeps its shade whichever others are in use.
+    part.dataset.shade =
+      stages[at][0] === '' ? 'none' : String(Math.min(5, stage.choices.indexOf(stages[at][0])));
+  }
+  drawTonight(schema, rows);
   // Two ways to narrow the collection, each shown only while it would find something.
   const info = cardInfo();
   const chips = [
     ['bookmarked', 'Bookmarked', rows.filter((r) => info.marks.has(r.id))],
     ['onloan', 'Out on loan', rows.filter((r) => r.loan)],
+    // Chosen from the strip of stages above, and shown here only while it is chosen.
+    ...(stage && customOnly === 'nostage'
+      ? [
+          [
+            'nostage',
+            stage.label + ' not set',
+            rows.filter((r) => !stage.choices.includes(r.data[stage.id])),
+          ],
+        ]
+      : []),
     // And one for each of its ticks: all achievements, a favourite.
     ...visible
       .filter((f) => f.type === 'checkbox')
@@ -364,6 +412,101 @@ $('#custom-filters').onchange = (e) => {
     setDevicePref('itemSorts', { ...customSorts(), [selectedSet]: e.target.value });
   else if (e.target.value) customFilters[id] = e.target.value;
   else delete customFilters[id];
+  renderCollections();
+};
+$('#custom-stages').onclick = (e) => {
+  const button = e.target.closest('[data-stage]'),
+    stage = stageField(catalogSchema(selectedSet));
+  if (!button || !stage) return;
+  const name = button.dataset.stage,
+    pressed = button.getAttribute('aria-pressed') === 'true';
+  // A stage narrows through its menu; "Not set" through a chip of its own.
+  delete customFilters[stage.id];
+  if (customOnly === 'nostage') customOnly = '';
+  if (!pressed) {
+    if (name) customFilters[stage.id] = name;
+    else customOnly = 'nostage';
+  }
+  renderCollections();
+};
+// ---- Something to play tonight --------------------------------------------------------------------------
+// How many are playing (0 for any number), the genre wanted, and how many times "Not
+// these" has been pressed.
+const tonightWant = { players: 0, genre: '', deal: 0 };
+/** Three games for tonight, for a collection whose things say how many can play. */
+function drawTonight(schema, rows) {
+  const box = $('#custom-tonight'),
+    modes = schema.fields.find((f) => f.id === 'players' && f.type === 'choice' && !f.hidden);
+  box.hidden = !modes || rows.length < 4 || selecting || !!$('#custom-search').value;
+  if (box.hidden) {
+    box.innerHTML = '';
+    return;
+  }
+  const genres = [...new Set(rows.map((r) => r.data.genre).filter(Boolean))].sort();
+  if (!genres.includes(tonightWant.genre)) tonightWant.genre = '';
+  const picks = gamePicks(rows, tonightWant, localDay() + tonightWant.deal, (r) =>
+      (r.readers || []).some((n) => n.status === 'Finished'),
+    ),
+    // Each deal shows the next three, and comes round again at the end.
+    from = picks.length ? (tonightWant.deal * 3) % picks.length : 0,
+    three = [...picks.slice(from), ...picks.slice(0, from)].slice(0, 3);
+  box.innerHTML =
+    '<details class="today-panel tonight-fold"' +
+    (devicePref('tonightOpen') ? ' open' : '') +
+    '><summary>Play tonight</summary><div class="tonight-ask"><div class="bookcase-buttons" role="group" aria-label="How many are playing">' +
+    [
+      [0, 'Anyone'],
+      [1, 'Just me'],
+      [2, 'Two or more'],
+    ]
+      .map(
+        ([n, label]) =>
+          '<button type="button" class="chip" data-players="' +
+          n +
+          '" aria-pressed="' +
+          (tonightWant.players === n) +
+          '">' +
+          label +
+          '</button>',
+      )
+      .join('') +
+    '</div><label>Genre<select data-tonight-genre><option value="">Any</option>' +
+    genres.map((g) => optionTag(g, g, tonightWant.genre)).join('') +
+    '</select></label></div>' +
+    (three.length
+      ? '<div class="book-strip" tabindex="0" role="group" aria-label="Play tonight">' +
+        three.map(({ record, reason }) => actionTile(record, reason)).join('') +
+        '</div><button type="button" class="chip" data-deal>Not these</button>'
+      : '<p class="small">Nothing here fits that. Try another genre, or any number of players.</p>') +
+    '</details>';
+}
+$('#custom-tonight').onclick = (e) => {
+  const d = e.target.closest('button')?.dataset;
+  if (!d) return;
+  if (d.copy) return detail(d.copy);
+  if (d.players !== undefined) {
+    tonightWant.players = Number(d.players);
+    tonightWant.deal = 0;
+  } else if (d.deal !== undefined) tonightWant.deal++;
+  else return;
+  renderCollections();
+};
+// Opened or shut, it stays as this device left it.
+$('#custom-tonight').addEventListener(
+  'toggle',
+  (e) => {
+    if (
+      e.target.classList?.contains('tonight-fold') &&
+      e.target.open !== !!devicePref('tonightOpen')
+    )
+      setDevicePref('tonightOpen', e.target.open);
+  },
+  true,
+);
+$('#custom-tonight').onchange = (e) => {
+  if (e.target.dataset?.tonightGenre === undefined) return;
+  tonightWant.genre = e.target.value;
+  tonightWant.deal = 0;
   renderCollections();
 };
 $('#custom-chips').onclick = (e) => {
