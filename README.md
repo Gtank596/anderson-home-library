@@ -435,7 +435,7 @@ The catalog's original copies carry no date of their own, so "added" counts copi
 Open the picker at the top of the collection page to switch between Books, Puzzles and Movies, or to make your own.
 
 - **Create collection** starts from a blank layout or a template: Puzzles, Movies or Games. Fields can be text, number, date, photo, checkbox or choice. Choose which field is the card title, which photo is the cover, and up to three details to show on the card. The preview uses a saved item when there is one.
-- The Games template is for games bought to download: genre, how many play, a status, the platform, the day you got it, and ticks for all achievements and a favourite. It has no storage place, so its page counts games and how many are played instead of shelves and loans, and a game cannot be lent.
+- The Games template is for games bought to download: genre, how many play, a status, the platform, the day you got it, and ticks for all achievements and a favourite. It has no storage place, so its page counts games and how many are played instead of shelves and loans, and a game cannot be lent. A game that carries its **Steam app ID** (the number in its address in the Steam shop) has **Open in Steam** on its page, which opens it in the Steam program on a computer and in the Steam app on a phone, and **Steam store page**, which opens its page on the web anywhere.
 - Every collection's page has a **menu for each field with choices** (a genre, a format, a status) listing the values in use and how many each would show, and a chip for each tick. They narrow the page together with the search.
 - **Edit collection** renames and hides fields. Values are kept under permanent field IDs, so nothing is lost.
 - **Search scope → Everything** searches all collections at once, including copies on loan.
@@ -510,6 +510,7 @@ While there is a connection, the app always loads its latest version and refresh
 - **Nothing**, for browsing, searching, editing, lending and backups. There are no trackers, and pages never load pictures from other sites.
 - **Open Library** receives an ISBN when the app needs a title for one you scanned or typed, shelving by scanning included, and once more when it fetches that book's cover. When you choose **Find covers** and press **Look them up**, it receives the title and author of each book being looked up, and nothing else about them. Covers are served by the Internet Archive, which Open Library belongs to.
 - **UPCitemdb** receives a product barcode when you scan or look one up in a non-book collection.
+- **Steam** learns which game you opened only when you press **Open in Steam** or **Steam store page** on a game: the link carries that game's number and nothing else, and the app asks Steam for nothing by itself.
 - **GitHub** receives your shared file and your photos when you sign in, and only in the private repository you chose. The catalog is read from that same repository.
 
 The published site holds the app only. The catalog, the original files and everything the family records stay on the family's devices and in the private repository.

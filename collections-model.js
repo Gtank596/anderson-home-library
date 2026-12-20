@@ -66,6 +66,29 @@ function collectionMenus(schema, rows, chosen = {}) {
     })
     .filter((menu) => menu.values.length);
 }
+/**
+ * Where a game is on Steam, from its Steam app ID: { app, phone, store }. `app` opens the
+ * game in the Steam program, on a computer that has it; `phone` opens its page in the Steam
+ * app on a phone; `store` is its page on the web, which opens anywhere. Null when the item
+ * carries no such ID. The ID may be a hidden field.
+ */
+function steamLinks(data) {
+  const id = Number(data?.steamId);
+  if (
+    data?.steamId === '' ||
+    data?.steamId === null ||
+    !Number.isInteger(id) ||
+    id < 1 ||
+    id > 4294967295
+  )
+    return null;
+  const store = 'https://store.steampowered.com/app/' + id + '/';
+  return {
+    app: 'steam://nav/games/details/' + id,
+    phone: 'steammobile://openurl?url=' + store,
+    store,
+  };
+}
 function templateSchema(template) {
   const schema = {
     id: 'set-' + template,
@@ -111,6 +134,9 @@ function templateSchema(template) {
       catalogField('acquired', 'Got it on', 'date'),
       catalogField('achievements', 'All achievements', 'checkbox'),
       catalogField('favourite', 'Favourite', 'checkbox'),
+      // The number in the game's address in the Steam shop. With it, the game's page has a
+      // way straight to it there (steamLinks below).
+      catalogField('steamId', 'Steam app ID', 'number'),
       catalogField('notes', 'Notes'),
     );
     schema.cover = 'cover';

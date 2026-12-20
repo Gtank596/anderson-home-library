@@ -2625,3 +2625,19 @@ button.sync-chip:hover {
   width: 100%;
   margin-top: 0.2rem;
 }
+
+/* ---- A link that stands among buttons, such as the way to a game on Steam ------------------ */
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+  padding: 0.65rem 1rem;
+  border-radius: 7px;
+  text-decoration: none;
+}
+.link-button:hover {
+  background: var(--hover);
+  border-color: var(--accent);
+}

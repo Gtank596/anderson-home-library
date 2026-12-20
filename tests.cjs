@@ -996,6 +996,26 @@ var filled=migrateHandoff(begun);`);
     ),
     'false,true,true',
   );
+  // A game that carries its Steam app ID has a way to it on Steam: in the program, and on
+  // the web. Anything that is not such a number has none.
+  assert.equal(
+    run("JSON.stringify(steamLinks({ Title: 'Raft', steamId: 648800 }))"),
+    '{"app":"steam://nav/games/details/648800","phone":"steammobile://openurl?url=https://store.steampowered.com/app/648800/","store":"https://store.steampowered.com/app/648800/"}',
+  );
+  assert.equal(
+    run("steamLinks({ steamId: '648800' }).store"),
+    'https://store.steampowered.com/app/648800/',
+  );
+  assert.equal(
+    run(
+      "[{}, { steamId: '' }, { steamId: null }, { steamId: 0 }, { steamId: -4 }, { steamId: 1.5 }, { steamId: '12/../x' }, { steamId: 'javascript:1' }].map(d => steamLinks(d)).join()",
+    ),
+    ',,,,,,,',
+  );
+  assert.equal(
+    steam.fields.some((f) => f.id === 'steamId' && f.type === 'number'),
+    true,
+  );
   // A menu for each field with choices in use, counting what each choice would show with
   // the other menus applied, in the order the collection lists its choices.
   lib.context.games = [

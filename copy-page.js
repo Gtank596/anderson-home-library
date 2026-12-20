@@ -354,7 +354,17 @@ function drawItemPage(copy) {
             : '';
     return value ? '<dt>' + esc(f.label) + '</dt><dd>' + value + '</dd>' : '';
   };
-  const facts = visible.map(row).join('');
+  // A Steam app ID is shown as the way to the game on Steam, not as a number. A phone has
+  // the Steam app where a computer has the Steam program, and each has its own address.
+  const steam = steamLinks(copy.data),
+    phone =
+      steam &&
+      typeof matchMedia === 'function' &&
+      matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const facts = visible
+    .filter((f) => !(steam && f.id === 'steamId'))
+    .map(row)
+    .join('');
   $('#detail-body').innerHTML =
     copyHero(
       copy,
@@ -384,7 +394,15 @@ function drawItemPage(copy) {
     historyFold(copy) +
     '<div class="copy-actions"><button id="edit-item">' +
     collectionGlyph('edit') +
-    ' Edit item</button></div>';
+    ' Edit item</button>' +
+    (steam
+      ? '<a class="link-button" href="' +
+        (phone ? steam.phone : steam.app) +
+        '">Open in Steam</a><a class="link-button" href="' +
+        steam.store +
+        '" target="_blank" rel="noopener noreferrer">Steam store page</a>'
+      : '') +
+    '</div>';
   $('#edit-item').onclick = () => {
     $('#detail').close();
     openItemEditor(schema, copy);
