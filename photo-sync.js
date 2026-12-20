@@ -14,7 +14,7 @@
 //
 // While nothing has changed on either side, a sync asks GitHub for nothing extra.
 const photoFolder = 'photos';
-const photoBatch = 20; // photos sent or fetched in one sync; the rest follow in the next
+const photoBatch = 60; // photos sent or fetched in one sync; the rest follow in the next
 
 /** The file a photo is kept in: its key, made safe for a file name. */
 function photoFileName(key) {

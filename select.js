@@ -48,6 +48,42 @@ function bookmarkMany(ids, reader = bookmarkReader()) {
   ];
   return commit(next) ? fresh.length : 0;
 }
+/** The fields of a collection that several things can be given at once: a choice, or a tick. */
+const settableFields = (schema) =>
+  schema ? schema.fields.filter((f) => !f.hidden && ['choice', 'checkbox'].includes(f.type)) : [];
+/** The one collection every picked thing is in, when it has such fields; or null. */
+function setableCollection(copies) {
+  const ids = new Set(copies.map((r) => r.collectionId || ''));
+  const schema = ids.size === 1 && copies.length ? catalogSchema([...ids][0]) : null;
+  return settableFields(schema).length ? schema : null;
+}
+/**
+ * Gives several things the same value in one field: a status, a genre, a tick. A choice
+ * must be one the field lists, or '' to clear it; a tick is true or false. One change,
+ * with one Undo. Returns how many were changed.
+ */
+function setMany(ids, fieldId, value) {
+  const wanted = new Set(ids),
+    next = structuredClone(state),
+    at = new Date().toISOString();
+  let changed = 0;
+  for (const r of next.records) {
+    if (!wanted.has(r.id) || !r.collectionId || r.deleted) continue;
+    const field = settableFields(catalogSchema(r.collectionId)).find((f) => f.id === fieldId);
+    if (!field) continue;
+    const tick = field.type === 'checkbox',
+      to = tick ? value === true : String(value ?? ''),
+      now = tick ? r.data[fieldId] === true : String(r.data[fieldId] ?? '');
+    if (to === now || (!tick && to && !field.choices.includes(to))) continue;
+    if (to === '' || to === false) delete r.data[fieldId];
+    else r.data[fieldId] = to;
+    next.history.push({ id: r.id, action: 'edit item', at });
+    changed++;
+  }
+  if (!changed) return 0;
+  const words = changed + (changed === 1 ? ' item' : ' items');
+  return commit(next, 'change to ' + words, words + ' changed.') ? changed : 0;
+}
 const copiesWord = (n) => n + (n === 1 ? ' copy' : ' copies');
 /** Draws the bar, and the buttons that turn the mode on and off. Called with every redraw. */
 function drawSelection() {
@@ -92,6 +128,55 @@ function drawSelection() {
   set('bookmark', 'Bookmark', s.unmarked.length > 0);
   set('lists', 'Lists', s.count > 0);
   set('finished', 'Finished…', s.books.length > 0);
+  // One value for all of them, when they are of one collection that has choices or ticks.
+  const settable = !!setableCollection(copies),
+    setButton = bar.querySelector('[data-do="set"]');
+  if (setButton) setButton.hidden = !settable;
+  set('set', 'Set…', settable);
+}
+/** Asks which field and which value, and gives it to everything picked. */
+function openSetMany() {
+  const copies = pickedCopies(),
+    schema = setableCollection(copies),
+    dialog = $('#bulk-set'),
+    form = $('#bulk-set-form');
+  if (!schema) return;
+  const fields = settableFields(schema),
+    values = (field) =>
+      field.type === 'checkbox'
+        ? [
+            ['yes', 'Yes'],
+            ['', 'No'],
+          ]
+        : [...field.choices.map((c) => [c, c]), ['', '(nothing)']];
+  const drawValues = () => {
+    const field = fields.find((f) => f.id === form.elements.field.value) || fields[0];
+    form.elements.value.innerHTML = values(field)
+      .map(([value, label]) => '<option value="' + esc(value) + '">' + esc(label) + '</option>')
+      .join('');
+  };
+  $('#bulk-set-what').textContent =
+    copies.length + (copies.length === 1 ? ' item' : ' items') + ' in ' + schema.name;
+  form.elements.field.innerHTML = fields
+    .map((f) => '<option value="' + esc(f.id) + '">' + esc(f.label) + '</option>')
+    .join('');
+  // A status is what is most often set for many at once.
+  if (fields.some((f) => f.id === 'status')) form.elements.field.value = 'status';
+  drawValues();
+  form.elements.field.onchange = drawValues;
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    const field = fields.find((f) => f.id === form.elements.field.value),
+      value = form.elements.value.value;
+    setMany(
+      copies.map((r) => r.id),
+      field.id,
+      field.type === 'checkbox' ? value === 'yes' : value,
+    );
+    dialog.close();
+    setSelecting(false);
+  };
+  dialog.showModal();
 }
 $('#select-books').onclick = $('#select-items').onclick = () => setSelecting(!selecting);
 $('#select-bar').onclick = (e) => {
@@ -111,7 +196,8 @@ $('#select-bar').onclick = (e) => {
       toast(copiesWord(added) + ' bookmarked.');
       setSelecting(false);
     }
-  } else if (action === 'lists') openListPicker([...selection]);
+  } else if (action === 'set') openSetMany();
+  else if (action === 'lists') openListPicker([...selection]);
   // Marks the books as finished by one reader, now or in a year gone by (reading-room.js).
   else if (action === 'finished') openFinished(s.books, devicePref('reader') || '');
   else if (action === 'move') {

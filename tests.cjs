@@ -1104,6 +1104,9 @@ var filled=migrateHandoff(begun);`);
     'sync-panel.js',
     'shelve.js',
     'tidy.js',
+    'steam-fill.js',
+    'version.js',
+    'updates.js',
   );
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
@@ -3929,6 +3932,167 @@ var filled=migrateHandoff(begun);`);
   );
   console.log(
     'PASS: loose ends: possible doubles and what merging keeps, thin details and what a lookup adds, and what no scan has found.',
+  );
+
+  // ---- A release that knows itself, many changed at once, days from Steam, and an order ---------------
+  // version.js carries the fingerprint of the app as it stands. If this fails, the app was
+  // changed without being stamped: run `node stamp.cjs`.
+  const stamp = require('./stamp.cjs');
+  assert.equal(stamp.stampIn('.'), stamp.stampOf('.'), 'version.js is stale: run node stamp.cjs');
+  assert.equal(
+    now('versionFrom(' + JSON.stringify(script('version.js')) + ').id'),
+    stamp.stampOf('.'),
+  );
+  assert.equal(now('runningVersion.id'), stamp.stampOf('.'));
+  assert.equal(
+    now(
+      "[isNewer({ id: 'abcdef1' }, { id: 'abcdef1' }), isNewer({ id: 'abcdef2' }, { id: 'abcdef1' }), isNewer(null, { id: 'a' }), isNewer({ id: 'b' }, null)].join()",
+    ),
+    'false,true,false,false',
+  );
+  assert.equal(now("versionFrom('<html>Not found</html>')"), null);
+  assert.match(
+    now("versionWords({ id: 'abcdef123456', at: '2026-12-20T21:40Z' })"),
+    /2026.* · abcdef1$/,
+  );
+
+  // Several games given one status, or one tick, in one change.
+  now(`(() => {
+    const x = structuredClone(state);
+    x.collections = [...(x.collections || []), { ...templateSchema('games'), id: 'set-steam', name: 'Steam games' }];
+    const game = (id, Title, more = {}) => x.records.push({ id, collectionId: 'set-steam', deleted: false, data: { Title, ...more } });
+    game('item-raft', 'Raft', { genre: 'Survival', acquired: '2020-05-01' });
+    game('item-sub', 'Subnautica', { genre: 'Survival' });
+    game('item-sub2', 'Subnautica 2', { genre: 'Survival', acquired: '2026-06-01' });
+    game('item-portal', 'Portal 2', { genre: 'Puzzle', acquired: '2012-01-15' });
+    game('item-noita', 'Noita', { genre: 'Action' });
+    commit(x);
+  })()`);
+  now(
+    "var steamSet = catalogSchema('set-steam'), games = () => lendable().filter(r => r.collectionId === 'set-steam')",
+  );
+  assert.equal(
+    now("setableCollection(games()).id + '|' + (setableCollection(active().slice(0, 2)) === null)"),
+    'set-steam|true',
+  );
+  assert.equal(now('setableCollection([...games(), active()[0]])'), null);
+  assert.equal(now("setMany(['item-raft', 'item-sub'], 'status', 'Playing')"), 2);
+  assert.equal(now("setMany(['item-raft', 'item-sub', 'item-noita'], 'status', 'Playing')"), 1);
+  assert.equal(
+    now("setMany(['item-raft'], 'status', 'Asleep') + setMany(['item-raft'], 'notes', 'x')"),
+    0,
+  );
+  assert.equal(now("setMany(['item-raft', 'item-portal'], 'achievements', true)"), 2);
+  assert.equal(
+    now("setMany(['item-raft'], 'achievements', false) + setMany(['item-raft'], 'status', '')"),
+    2,
+  );
+  assert.equal(
+    now("JSON.stringify(games().map(r => [r.data.status || '', r.data.achievements || false]))"),
+    '[["",false],["Playing",false],["",false],["",true],["Playing",false]]',
+  );
+  assert.equal(
+    now("state.history.filter(h => h.action === 'edit item' && h.id === 'item-raft').length"),
+    4,
+  );
+
+  // A collection in order: by a choice as the collection lists it, by a day with the newest
+  // first, by rating; what has nothing to go by comes last, and equals go by title.
+  assert.equal(
+    now('collectionSorts(steamSet).map(s => s[0]).join()'),
+    ',genre,players,status,platform,acquired,steamId,rating',
+  );
+  const order = (key, rate = '') =>
+    now("sortItems(games(), steamSet, '" + key + "'" + rate + ').map(r => r.data.Title).join()');
+  assert.equal(order(''), 'Noita,Portal 2,Raft,Subnautica,Subnautica 2');
+  assert.equal(order('genre'), 'Noita,Portal 2,Raft,Subnautica,Subnautica 2');
+  assert.equal(order('status'), 'Noita,Subnautica,Portal 2,Raft,Subnautica 2');
+  assert.equal(order('acquired'), 'Subnautica 2,Raft,Portal 2,Noita,Subnautica');
+  assert.equal(
+    order(
+      'rating',
+      ", r => ({ count: r.id === 'item-portal' ? 2 : r.id === 'item-raft' ? 1 : 0, average: r.id === 'item-portal' ? 5 : 3 })",
+    ),
+    'Portal 2,Raft,Noita,Subnautica,Subnautica 2',
+  );
+
+  // The licences page of Steam, pasted: a day, a name, and the column that says how it was
+  // got. A free one has "Remove" before its name, and this year's are written without a year.
+  now(
+    'var pasted = ' +
+      JSON.stringify(
+        [
+          'Licenses and product key activations',
+          'Date\tItem\tAcquisition Method',
+          'Dec 17\tWindrose\tSteam Store',
+          '5 Mar, 2021\tRemove',
+          'Subnautica Retail\tRetail',
+          'Jun 2, 2026\tSubnautica 2\tSteam Store',
+          '14 Jan, 2019\tSubnautica\tSteam Store',
+          'Jan 15, 2012\tPortal 2®\tGift/Guest Pass',
+          'Nov 3, 2020\t7 Days to Die\tSteam Store',
+          'May 1, 2020\tRaft\tSteam Store',
+        ].join('\n'),
+      ),
+  );
+  assert.equal(
+    now("JSON.stringify(parseSteamLicences(pasted, 2026).map(l => l.date + ' ' + l.name))"),
+    JSON.stringify([
+      '2026-12-17 Windrose',
+      '2021-03-05 Subnautica Retail',
+      '2026-06-02 Subnautica 2',
+      '2019-01-14 Subnautica',
+      '2012-01-15 Portal 2',
+      '2020-11-03 7 Days to Die',
+      '2020-05-01 Raft',
+    ]),
+  );
+  assert.equal(
+    now("parseSteamLicences('nothing of the kind').length + parseSteamLicences('').length"),
+    0,
+  );
+  // A licence names a game by its very name, or with a shop's words after it; never the
+  // next game of the series.
+  assert.equal(
+    now(
+      "[licenceNames('Subnautica', 'Subnautica'), licenceNames('Subnautica Retail', 'Subnautica'), licenceNames('Subnautica 2', 'Subnautica'), licenceNames('Subnautica', 'Subnautica 2'), licenceNames('Portal 2 Soundtrack', 'Portal 2')].join()",
+    ),
+    '2,1,0,0,0',
+  );
+  now('var matched = matchLicences(parseSteamLicences(pasted, 2026), games())');
+  // Each game gets its earliest day; what it already carries is told beside it.
+  assert.equal(
+    now('JSON.stringify(matched.fills.map(f => [f.title, f.date, f.has]))'),
+    '[["Raft","2020-05-01","2020-05-01"],["Subnautica","2019-01-14",""],["Subnautica 2","2026-06-02","2026-06-01"],["Portal 2","2012-01-15","2012-01-15"]]',
+  );
+  assert.equal(now('matched.others.map(l => l.name).join()'), 'Windrose,7 Days to Die');
+  // Only a game with no day is given one, unless the differing ones are asked for too.
+  assert.equal(now('fillSteamDays(matched.fills)'), 1);
+  assert.equal(
+    now(
+      "games().find(r => r.id === 'item-sub').data.acquired + games().find(r => r.id === 'item-sub2').data.acquired",
+    ),
+    '2019-01-142026-06-01',
+  );
+  assert.equal(now('fillSteamDays(matched.fills) + fillSteamDays(matched.fills, true)'), 1);
+  assert.equal(now("games().find(r => r.id === 'item-sub2').data.acquired"), '2026-06-02');
+  // A licence for a game not here yet is added as one, with its day and where it is.
+  assert.equal(now('addSteamGames(steamSet, matched.others.slice(0, 1))'), 1);
+  assert.equal(
+    now(
+      "(g => [g.id.startsWith('item-'), g.data.acquired, g.data.platform].join())(games().find(r => r.data.Title === 'Windrose'))",
+    ),
+    'true,2026-12-17,Steam',
+  );
+  assert.equal(
+    now(
+      "takesSteamDays(steamSet) + '' + takesSteamDays(catalogSchema('set-puzzles')) + takesSteamDays(null)",
+    ),
+    'truefalsefalse',
+  );
+  now('validateBackup(structuredClone(state))');
+  console.log(
+    'PASS: a release that knows its own stamp, one value for many at once, a collection in order, and days got from a pasted Steam page.',
   );
 
   // ---- The page itself ---------------------------------------------------------

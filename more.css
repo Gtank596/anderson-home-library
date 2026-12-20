@@ -2641,3 +2641,61 @@ button.sync-chip:hover {
   background: var(--hover);
   border-color: var(--accent);
 }
+
+/* ---- A new release, offered above the bottom bar (updates.js) ------------------------------ */
+.update-bar:not([hidden]) {
+  position: fixed;
+  z-index: 8;
+  right: 0;
+  bottom: calc(var(--tabbar) + env(safe-area-inset-bottom));
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem 1rem;
+  padding: 0.6rem 4%;
+  border-top: 1px solid var(--accent);
+  background: var(--panel);
+  box-shadow: 0 -8px 24px #0005;
+}
+.update-bar p {
+  margin: 0;
+}
+.version-box {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+/* ---- How far along a thing is, in one press (copy-page.js) --------------------------------- */
+.status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1rem 0 0;
+}
+.status-chips .chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+/* ---- Licences pasted from Steam (steam-fill.js) -------------------------------------------- */
+#steam-paste {
+  display: block;
+  width: 100%;
+  font-family: inherit;
+}
+.steam-other {
+  display: block;
+  padding: 0.3rem 0;
+}
+.steam-other small {
+  color: var(--muted);
+}
+#bulk-set-form label {
+  display: block;
+  margin: 0 0 0.75rem;
+}
+#bulk-set-form select {
+  display: block;
+  width: 100%;
+}

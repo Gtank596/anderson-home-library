@@ -31,6 +31,7 @@
     <link rel="stylesheet" href="more.css" />
     <!-- The app's scripts, in the order they run. boot.js loads the catalog saved on this
          device and then starts them; the offline worker saves the same list. -->
+    <link rel="preload" as="script" href="version.js" />
     <link rel="preload" as="script" href="handoff-ui.js" />
     <link rel="preload" as="script" href="collections-model.js" />
     <link rel="preload" as="script" href="app.js" />
@@ -83,6 +84,8 @@
     <link rel="preload" as="script" href="sync-panel.js" />
     <link rel="preload" as="script" href="shelve.js" />
     <link rel="preload" as="script" href="tidy.js" />
+    <link rel="preload" as="script" href="steam-fill.js" />
+    <link rel="preload" as="script" href="updates.js" />
     <link rel="preload" as="script" href="navigation.js" />
     <script src="vault.js" defer></script>
     <script src="boot.js" defer></script>
@@ -693,6 +696,15 @@
               <use href="#icon-next"></use></svg
           ></a>
         </nav>
+        <!-- Which release this device is running, and a newer one when there is one (updates.js). -->
+        <div class="version-box">
+          <p id="version-line" class="small"></p>
+          <p>
+            <button type="button" id="version-check" class="chip">Check for a new version</button>
+            <button type="button" id="version-reload" class="chip" hidden>Reload now</button>
+          </p>
+          <p id="version-status" class="small" role="status"></p>
+        </div>
       </section>
       <section id="profile" hidden>
         <div
@@ -1057,6 +1069,14 @@
         >
       </div>
     </nav>
+    <!-- A new release has been published: the offer to take it (updates.js). -->
+    <div id="update-bar" class="update-bar" role="status" hidden>
+      <p>A new version of the library is ready. Reloading asks you to sign in again.</p>
+      <div class="select-actions">
+        <button type="button" id="update-now" class="select-done">Reload now</button>
+        <button type="button" id="update-later">Later</button>
+      </div>
+    </div>
     <div id="select-bar" class="select-bar" role="region" aria-label="Selected copies" hidden>
       <p id="select-count" role="status"></p>
       <div class="select-actions">
@@ -1067,6 +1087,7 @@
         <button type="button" data-do="bookmark">Bookmark</button>
         <button type="button" data-do="lists">Lists</button>
         <button type="button" data-do="finished">Finished&hellip;</button>
+        <button type="button" data-do="set">Set&hellip;</button>
         <button type="button" data-do="done" class="select-done">Done</button>
       </div>
     </div>
@@ -1189,6 +1210,21 @@
         <button>Lend them</button>
       </form>
       <p id="bulk-lend-note" class="small" role="status"></p>
+    </dialog>
+    <!-- One value for several things of a collection at once (select.js). -->
+    <dialog id="bulk-set" aria-labelledby="bulk-set-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="bulk-set-heading">Set for all selected</h2>
+      <p id="bulk-set-what" class="small"></p>
+      <form id="bulk-set-form">
+        <label>What<select name="field"></select></label>
+        <label>To<select name="value"></select></label>
+        <button>Set it</button>
+      </form>
     </dialog>
     <dialog id="reader-dialog" aria-labelledby="reader-dialog-heading">
       <button class="close" aria-label="Close" title="Close" data-icon-button="only">

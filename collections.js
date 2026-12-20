@@ -168,6 +168,11 @@ function renderCollections() {
         collectionGlyph('scan') +
         ' Shopping check / barcode lookup</button>'
       : '') +
+    (typeof takesSteamDays === 'function' && takesSteamDays(schema)
+      ? '<button type="button" data-steam-fill>' +
+        collectionGlyph('calendar') +
+        ' Fill in from Steam</button>'
+      : '') +
     (schema
       ? '<button type="button" data-configure>' +
         collectionGlyph('edit') +
@@ -261,46 +266,76 @@ function renderCollections() {
   const menus = collectionMenus(schema, rows, customFilters);
   for (const id of Object.keys(customFilters))
     if (!menus.some((m) => m.field.id === id)) delete customFilters[id];
-  const focused = document.activeElement?.dataset?.filter;
-  $('#custom-filters').hidden = !menus.length;
-  $('#custom-filters').innerHTML = menus
-    .map(
-      ({ field, values }) =>
-        '<label>' +
-        esc(field.label) +
-        '<select data-filter="' +
-        esc(field.id) +
-        '"><option value="">All</option>' +
-        values
-          .map(
-            ([value, count]) =>
-              '<option value="' +
-              esc(value) +
-              '"' +
-              (customFilters[field.id] === value ? ' selected' : '') +
-              '>' +
-              esc(value) +
-              ' (' +
-              count +
-              ')</option>',
-          )
-          .join('') +
-        '</select></label>',
-    )
-    .join('');
+  const focused = document.activeElement?.dataset?.filter,
+    sorts = collectionSorts(schema),
+    order = sorts.some(([key]) => key === customSorts()[selectedSet])
+      ? customSorts()[selectedSet]
+      : '';
+  $('#custom-filters').hidden = false;
+  $('#custom-filters').innerHTML =
+    '<label>Sort by<select data-filter="sort:">' +
+    sorts
+      .map(
+        ([key, label]) =>
+          '<option value="' +
+          esc(key) +
+          '"' +
+          (key === order ? ' selected' : '') +
+          '>' +
+          esc(label) +
+          '</option>',
+      )
+      .join('') +
+    '</select></label>' +
+    menus
+      .map(
+        ({ field, values }) =>
+          '<label>' +
+          esc(field.label) +
+          '<select data-filter="' +
+          esc(field.id) +
+          '"><option value="">All</option>' +
+          values
+            .map(
+              ([value, count]) =>
+                '<option value="' +
+                esc(value) +
+                '"' +
+                (customFilters[field.id] === value ? ' selected' : '') +
+                '>' +
+                esc(value) +
+                ' (' +
+                count +
+                ')</option>',
+            )
+            .join('') +
+          '</select></label>',
+      )
+      .join('');
   if (focused)
     $('#custom-filters')
       .querySelector('[data-filter="' + focused + '"]')
       ?.focus();
-  const shown = (customOnly ? chips.find(([key]) => key === customOnly)[2] : rows).filter((r) =>
-    passesMenus(r, customFilters),
+  const shown = sortItems(
+    (customOnly ? chips.find(([key]) => key === customOnly)[2] : rows).filter((r) =>
+      passesMenus(r, customFilters),
+    ),
+    schema,
+    order,
+    copyRating,
   );
   shownIds = shown.map((r) => r.id);
+  // Covers come from the family's other devices a few at a time: how many are here so far.
+  const covers = schema.cover ? rows.filter((r) => r.data[schema.cover]) : [],
+    here = covers.filter((r) => photoUrls.get(r.data[schema.cover])).length;
   const things =
     typeof doneWords === 'function' ? doneWords({ collectionId: schema.id }).things : 'items';
   $('#custom-count').textContent = keptSomewhere(schema)
     ? shown.length + ' physical ' + (shown.length === 1 ? 'copy' : 'copies')
     : shown.length + ' ' + (shown.length === 1 ? things.replace(/s$/, '') : things);
+  if (here < covers.length)
+    $('#custom-count').textContent +=
+      ' · covers: ' + here + ' of ' + covers.length + ' on this device, the rest are on their way';
   const totals = new Map();
   for (const r of rows) totals.set(r.data.Title, (totals.get(r.data.Title) || 0) + 1);
   $('#custom-cards').innerHTML =
@@ -320,10 +355,14 @@ function renderCollections() {
         : 'Add the first item to this collection.') +
       '</p>';
 }
+/** The order chosen for each collection on this device: { collection id: sort key }. */
+const customSorts = () => devicePref('itemSorts') || {};
 $('#custom-filters').onchange = (e) => {
   const id = e.target.dataset?.filter;
   if (!id) return;
-  if (e.target.value) customFilters[id] = e.target.value;
+  if (id === 'sort:')
+    setDevicePref('itemSorts', { ...customSorts(), [selectedSet]: e.target.value });
+  else if (e.target.value) customFilters[id] = e.target.value;
   else delete customFilters[id];
   renderCollections();
 };
@@ -344,6 +383,7 @@ $('#collection-options').onclick = (e) => {
   else if (b.hasAttribute('data-inventory')) shelfInventory();
   else if (b.hasAttribute('data-csv')) importCollectionCSV(catalogSchema(selectedSet));
   else if (b.hasAttribute('data-retail')) retailScanner(catalogSchema(selectedSet));
+  else if (b.hasAttribute('data-steam-fill')) openSteamFill(catalogSchema(selectedSet));
   else if (b.dataset.set) chooseCollection(b.dataset.set);
   else {
     $('#collection-menu').open = false;

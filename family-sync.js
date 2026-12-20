@@ -567,6 +567,11 @@
               (shared.fetched === 1 ? ' photo' : ' photos') +
               ' arrived from another device.',
           );
+        // While photos are still arriving, the next lot is fetched straight away.
+        if (shared?.more && shared.fetched) {
+          clearTimeout(followUp);
+          followUp = setTimeout(() => sync(), 3000);
+        }
         if (shared && (shared.sent || shared.fetched))
           photoNote =
             ' · Photos: ' +

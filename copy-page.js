@@ -350,7 +350,7 @@ function drawItemPage(copy) {
             esc(f.label) +
             '"></a>'
           : v
-            ? 'Photo on original device'
+            ? 'Not on this device yet. It arrives as the library syncs.'
             : '';
     return value ? '<dt>' + esc(f.label) + '</dt><dd>' + value + '</dd>' : '';
   };
@@ -365,6 +365,27 @@ function drawItemPage(copy) {
     .filter((f) => !(steam && f.id === 'steamId'))
     .map(row)
     .join('');
+  // How far along it is, changed in one press: the choices of its Status, the one that is
+  // set pressed in.
+  const stage = visible.find((f) => f.id === 'status' && f.type === 'choice'),
+    stages = stage
+      ? '<div class="status-chips" role="group" aria-label="' +
+        esc(stage.label) +
+        '">' +
+        stage.choices
+          .map(
+            (choice) =>
+              '<button type="button" class="chip" data-status="' +
+              esc(choice) +
+              '" aria-pressed="' +
+              (copy.data.status === choice) +
+              '">' +
+              esc(choice) +
+              '</button>',
+          )
+          .join('') +
+        '</div>'
+      : '';
   $('#detail-body').innerHTML =
     copyHero(
       copy,
@@ -380,6 +401,7 @@ function drawItemPage(copy) {
       copyTitle(copy),
       '',
     ) +
+    stages +
     '<section class="copy-part"><h3>About</h3>' +
     (facts
       ? '<dl class="copy-facts">' + facts + '</dl>'
@@ -416,6 +438,14 @@ function drawItemPage(copy) {
     $('#detail').close();
     openItemEditor(schema, copy);
   };
+  for (const chip of $('#detail-body').querySelectorAll('[data-status]'))
+    chip.onclick = () => {
+      // Pressing the one that is set takes it away again.
+      const to = chip.dataset.status === copy.data.status ? '' : chip.dataset.status;
+      if (!setMany([copy.id], 'status', to)) return;
+      render();
+      drawCopyPage(state.records.find((r) => r.id === copy.id));
+    };
   // Nor can it be lent: there is nothing to hand over.
   if (keptSomewhere(schema) || copy.loan) setupLoan(copy);
   activityLog(copy);

@@ -26,6 +26,7 @@ It is a plain web page with no build step, no installation and no paid service.
 - [Corrections & archives](#corrections--archives)
 - [Backups & sharing](#backups--sharing)
 - [Using it without a connection](#using-it-without-a-connection)
+- [New versions](#new-versions)
 - [What leaves your device](#what-leaves-your-device)
 - [Security](#security)
 - [Setting up the private repository](#setting-up-the-private-repository)
@@ -436,6 +437,10 @@ Open the picker at the top of the collection page to switch between Books, Puzzl
 
 - **Create collection** starts from a blank layout or a template: Puzzles, Movies or Games. Fields can be text, number, date, photo, checkbox or choice. Choose which field is the card title, which photo is the cover, and up to three details to show on the card. The preview uses a saved item when there is one.
 - The Games template is for games bought to download: genre, how many play, a status, the platform, the day you got it, and ticks for all achievements and a favourite. It has no storage place, so its page counts games and how many are played instead of shelves and loans, and a game cannot be lent. A game that carries its **Steam app ID** (the number in its address in the Steam shop) has three links on its page. **Open in Steam** opens it in the Steam program, and is there on a computer only. **Steam store page** and **Steam news** open its page and its news in the Steam shop on the web, on any device; a phone set to open Steam's links in the Steam app shows them there.
+- **Fill in from Steam**, in a games collection's menu, reads the text of Steam's licences page: on Steam's website, **Account details**, then **View licenses and product key activations**, copied whole and pasted in. It gives each game it can name the day it was got, and lists what the account owns that is not in the collection, to be ticked and added. Nothing is sent anywhere and no password is asked for.
+- **Sort by** puts a collection's page in order: by title, by any field with choices, by a date with the newest first, by a number, or by the family's rating. The order is kept on this device for each collection.
+- **Select**, then **Set…**, gives several things of one collection the same value at once: a status, a genre, a tick. A thing with a **Status** has its choices as buttons at the top of its own page, set in one press.
+- While covers are still arriving from the family's other devices, the page says how many are on this device so far.
 - Every collection's page has a **menu for each field with choices** (a genre, a format, a status) listing the values in use and how many each would show, and a chip for each tick. They narrow the page together with the search.
 - **Edit collection** renames and hides fields. Values are kept under permanent field IDs, so nothing is lost.
 - **Search scope → Everything** searches all collections at once, including copies on loan.
@@ -504,6 +509,12 @@ Signing in is what connects a device, so every open library is syncing unless it
 Sign in online once on each device. When Bookstore mode says **Ready for offline browsing**, that device can open the library without a connection: **Use offline** takes the place of Sign In and opens the device with your password alone. The library, wish list and ISBN matching against your own shelves all work.
 
 While there is a connection, the app always loads its latest version and refreshes the saved copy. The saved copy is used when the connection fails or is too slow to answer. The app and its styles are saved this way. The catalog is kept separately in the device's storage, encrypted.
+
+## New versions
+
+The app keeps a copy of itself on each device, so a new release arrives a little after it is published. When the app notices one, a bar above the bottom bar says **A new version of the library is ready** with **Reload now** and **Later**. Reloading fetches the new release and asks you to sign in again; nothing you have recorded is lost. **Settings** shows which version this device is running, with **Check for a new version**.
+
+For whoever changes the code: `node stamp.cjs` writes the release's fingerprint to `version.js`, and the tests fail until it has been run.
 
 ## What leaves your device
 

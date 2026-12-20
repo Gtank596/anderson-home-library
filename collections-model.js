@@ -89,6 +89,52 @@ function steamLinks(data) {
     news: 'https://store.steampowered.com/news/app/' + id,
   };
 }
+/**
+ * The orders a collection's page can be put in: by title, by each field with choices (in
+ * the order the collection lists them), by each date and number, and by the family's
+ * rating. [[key, label]].
+ */
+function collectionSorts(schema) {
+  const fields = schema.fields.filter((f) => !f.hidden && f.id !== schema.title);
+  return [
+    ['', 'Title'],
+    ...fields.filter((f) => f.type === 'choice').map((f) => [f.id, f.label]),
+    ...fields.filter((f) => f.type === 'date').map((f) => [f.id, f.label + ', newest first']),
+    ...fields.filter((f) => f.type === 'number').map((f) => [f.id, f.label + ', highest first']),
+    ['rating', 'Rating, highest first'],
+  ];
+}
+/**
+ * Items in one of those orders. Those with nothing recorded for it come last, and what is
+ * equal stays in order of title. `rate` gives an item's rating (copyRating in app.js).
+ */
+function sortItems(rows, schema, key, rate = () => ({ count: 0, average: 0 })) {
+  const title = (r) => String(r.data[schema.title] ?? r.data.Title ?? ''),
+    byTitle = (a, b) => title(a).localeCompare(title(b), undefined, { numeric: true }),
+    field = schema.fields.find((f) => f.id === key);
+  // What an item is ordered by, lowest first; null when it has nothing to go by.
+  let rank = () => 0;
+  if (key === 'rating') rank = (r) => (rate(r).count ? -rate(r).average : null);
+  else if (field?.type === 'choice')
+    rank = (r) => {
+      const value = String(r.data[key] ?? ''),
+        at = field.choices.indexOf(value);
+      return !value ? null : at < 0 ? field.choices.length : at;
+    };
+  else if (field?.type === 'date')
+    rank = (r) => (r.data[key] ? -Date.parse(r.data[key]) || null : null);
+  else if (field?.type === 'number')
+    rank = (r) =>
+      r.data[key] === '' || r.data[key] == null || isNaN(Number(r.data[key]))
+        ? null
+        : -Number(r.data[key]);
+  return [...rows].sort((a, b) => {
+    const x = rank(a),
+      y = rank(b);
+    if (x === null || y === null) return (x === null) - (y === null) || byTitle(a, b);
+    return x - y || byTitle(a, b);
+  });
+}
 function templateSchema(template) {
   const schema = {
     id: 'set-' + template,
