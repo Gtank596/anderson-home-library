@@ -67,10 +67,11 @@ function collectionMenus(schema, rows, chosen = {}) {
     .filter((menu) => menu.values.length);
 }
 /**
- * Where a game is on Steam, from its Steam app ID: { app, phone, store }. `app` opens the
- * game in the Steam program, on a computer that has it; `phone` opens its page in the Steam
- * app on a phone; `store` is its page on the web, which opens anywhere. Null when the item
- * carries no such ID. The ID may be a hidden field.
+ * Where a game is on Steam, from its Steam app ID: { app, store, news }. `app` opens the
+ * game in the Steam program, on a computer that has it. `store` and `news` are its page and
+ * its news in the Steam shop on the web, which open anywhere: a phone's Steam app has no
+ * library to open a game in, and takes no address for one. Null when the item carries no
+ * such ID. The ID may be a hidden field.
  */
 function steamLinks(data) {
   const id = Number(data?.steamId);
@@ -82,11 +83,10 @@ function steamLinks(data) {
     id > 4294967295
   )
     return null;
-  const store = 'https://store.steampowered.com/app/' + id + '/';
   return {
     app: 'steam://nav/games/details/' + id,
-    phone: 'steammobile://openurl?url=' + store,
-    store,
+    store: 'https://store.steampowered.com/app/' + id + '/',
+    news: 'https://store.steampowered.com/news/app/' + id,
   };
 }
 function templateSchema(template) {

@@ -1000,7 +1000,7 @@ var filled=migrateHandoff(begun);`);
   // the web. Anything that is not such a number has none.
   assert.equal(
     run("JSON.stringify(steamLinks({ Title: 'Raft', steamId: 648800 }))"),
-    '{"app":"steam://nav/games/details/648800","phone":"steammobile://openurl?url=https://store.steampowered.com/app/648800/","store":"https://store.steampowered.com/app/648800/"}',
+    '{"app":"steam://nav/games/details/648800","store":"https://store.steampowered.com/app/648800/","news":"https://store.steampowered.com/news/app/648800"}',
   );
   assert.equal(
     run("steamLinks({ steamId: '648800' }).store"),

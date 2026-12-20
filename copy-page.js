@@ -354,8 +354,8 @@ function drawItemPage(copy) {
             : '';
     return value ? '<dt>' + esc(f.label) + '</dt><dd>' + value + '</dd>' : '';
   };
-  // A Steam app ID is shown as the way to the game on Steam, not as a number. A phone has
-  // the Steam app where a computer has the Steam program, and each has its own address.
+  // A Steam app ID is shown as the way to the game on Steam, not as a number. Only a
+  // computer has the Steam program to open the game in; a phone gets the pages on the web.
   const steam = steamLinks(copy.data),
     phone =
       steam &&
@@ -396,11 +396,20 @@ function drawItemPage(copy) {
     collectionGlyph('edit') +
     ' Edit item</button>' +
     (steam
-      ? '<a class="link-button" href="' +
-        (phone ? steam.phone : steam.app) +
-        '">Open in Steam</a><a class="link-button" href="' +
-        steam.store +
-        '" target="_blank" rel="noopener noreferrer">Steam store page</a>'
+      ? (phone ? '' : '<a class="link-button" href="' + steam.app + '">Open in Steam</a>') +
+        [
+          [steam.store, 'Steam store page'],
+          [steam.news, 'Steam news'],
+        ]
+          .map(
+            ([href, label]) =>
+              '<a class="link-button" href="' +
+              href +
+              '" target="_blank" rel="noopener noreferrer">' +
+              label +
+              '</a>',
+          )
+          .join('')
       : '') +
     '</div>';
   $('#edit-item').onclick = () => {
