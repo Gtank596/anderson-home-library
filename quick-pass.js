@@ -158,6 +158,10 @@ function passCount(set = '', reader = '') {
  * Without a reader named it is the one this device belongs to, or the only one there is.
  */
 function openPass(set = '', reader = '') {
+  // A kid's device sorts its own reader's books, and leaves a collection to a parent.
+  const kid = typeof deviceIsParent === 'function' && !deviceIsParent();
+  if (kid && set) return void askParent('Sorting a collection');
+  if (kid && devicePref('reader')) reader = devicePref('reader');
   const known = knownReaders();
   if (!set) {
     reader = String(reader || devicePref('reader') || (known.length === 1 ? known[0] : '')).trim();
@@ -170,7 +174,7 @@ function openPass(set = '', reader = '') {
   pass = { set, reader: set ? '' : reader, start: 0, done: 0, undo: [] };
   pass.start = passPile().length;
   const who = $('#pass-who');
-  $('#pass-who-label').hidden = !!set || known.length < 2;
+  $('#pass-who-label').hidden = !!set || known.length < 2 || (kid && !!devicePref('reader'));
   who.innerHTML = known
     .map((name) =>
       optionTag(

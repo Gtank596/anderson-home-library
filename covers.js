@@ -14,6 +14,9 @@ function coversMissing(records) {
 }
 /** Saves a picture in this device's photo store and shows it straight away. */
 async function savePhotoBlob(key, blob) {
+  // The library's pictures are a parent's to change (parent-code.js).
+  if (typeof parentOnly === 'function' && parentOnly('Changing a photo'))
+    throw Error('Changing a photo needs a parent.');
   const db = await photoReady;
   if (!db) throw Error('Photo storage is unavailable.');
   await storePhotos(db, [[key, blob]]);
@@ -102,6 +105,7 @@ function offerCover(id, panel, redraw) {
   const button = document.createElement('button');
   button.type = 'button';
   button.textContent = 'Get cover from Open Library';
+  button.className = 'cover-offer';
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
   panel.prepend(button, status);

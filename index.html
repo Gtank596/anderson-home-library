@@ -87,6 +87,7 @@
     <link rel="preload" as="script" href="tidy.js" />
     <link rel="preload" as="script" href="steam-fill.js" />
     <link rel="preload" as="script" href="quick-pass.js" />
+    <link rel="preload" as="script" href="parent-code.js" />
     <link rel="preload" as="script" href="whats-new.js" />
     <link rel="preload" as="script" href="updates.js" />
     <link rel="preload" as="script" href="navigation.js" />
@@ -794,6 +795,10 @@
             activity where each one came from. Changes made before it had a name stay unsigned. The
             name is kept on this device only.
           </p>
+          <h2>The parent code</h2>
+          <!-- Whether this is a parent's device or a kid's, and the code that says so (parent-code.js). -->
+          <div id="parent-card" class="parent-card"></div>
+          <p id="parent-card-note" class="small" role="status"></p>
         </div>
         <button type="button" id="look-reset" hidden>Back to the usual look and home page</button>
       </section>
@@ -985,7 +990,7 @@
               <button id="csv">Export current CSV</button>
             </div>
           </section>
-          <section class="settings-card">
+          <section class="settings-card restore-card">
             <h2>Restore</h2>
             <p>Restoring a backup shows a preview before anything is merged.</p>
             <label class="import-button"
@@ -1278,6 +1283,30 @@
         <button type="button" id="series-place-undo" class="chip" hidden>Undo</button>
         <button type="button" id="series-place-done" class="chip bookcase-done">Done</button>
       </p>
+    </dialog>
+    <!-- The parent code, asked for when a kid's device is to do what takes a parent (parent-code.js). -->
+    <dialog id="parent-dialog" aria-labelledby="parent-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="parent-heading">The parent code</h2>
+      <p id="parent-why" class="small"></p>
+      <form id="parent-form">
+        <label
+          >Six digits<input
+            name="code"
+            class="code-input"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            autocomplete="off"
+            required
+        /></label>
+        <button>Make this a parent&rsquo;s device</button>
+      </form>
+      <p id="parent-note" class="small" role="status"></p>
     </dialog>
     <!-- One value for several things of a collection at once (select.js). -->
     <dialog id="bulk-set" aria-labelledby="bulk-set-heading">

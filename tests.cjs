@@ -1170,6 +1170,7 @@ var filled=migrateHandoff(begun);`);
     'steam-fill.js',
     'quick-pass.js',
     'history-store.js',
+    'parent-code.js',
     'version.js',
     'whats-new.js',
     'updates.js',
@@ -4540,7 +4541,7 @@ var filled=migrateHandoff(begun);`);
     );
     assert.equal(
       hs('JSON.stringify(sharedMain(whole))'),
-      '{"wishes":[],"version":2,"catalogRevision":"2030-01-15","records":[]}',
+      '{"wishes":[],"version":3,"catalogRevision":"2030-01-15","records":[]}',
     );
     assert.equal(
       hs('JSON.stringify(sharedWhole(sharedMain(whole), whole.history)) === JSON.stringify(whole)'),
@@ -4553,9 +4554,16 @@ var filled=migrateHandoff(begun);`);
       2,
     );
     assert.equal(hs('validateBackup(sharedWhole(sharedMain(whole), [])).version'), 1);
+    // The layouts before this one are read too: the history inside the file, or beside it.
+    assert.equal(
+      hs(
+        '[1, 2, 3].map(v => sharedWhole({ ...sharedMain(whole), version: v }, whole.history).history.length).join()',
+      ),
+      '2,2,2',
+    );
     // A file this app cannot read is refused, and one from a newer app says to update.
     assert.throws(
-      () => hs('sharedWhole({ ...whole, version: 3 }, [])'),
+      () => hs('sharedWhole({ ...whole, version: 4 }, [])'),
       /newer version of this app/,
     );
     assert.throws(
@@ -4747,6 +4755,305 @@ var filled=migrateHandoff(begun);`);
     );
     console.log(
       'PASS: the history in a file for each month, what a device keeps when it meets a cleared one, and a fresh start that loses no fact.',
+    );
+  }
+
+  // ---- The parent code: a device that is a parent's, and what a kid's device may save ---------------
+  {
+    const guarded = withCatalog();
+    guarded.load(...everyPage);
+    const go = guarded.run;
+    // What the app would say is kept, to be looked at.
+    go('var said = []; var toast = (message) => said.push(message)');
+    // A code is six digits, and nothing else.
+    assert.equal(
+      go(
+        "['246810', '000000', '24681', '2468100', 'abcdef', '', ' 246810', '24 810', null].map(validCode).join()",
+      ),
+      'true,true,false,false,false,false,false,false,false',
+    );
+    // What is kept of a code is the code scrambled: never the code, and never the same twice.
+    go('var lockA, lockB');
+    await go("makeLock('246810', 100000).then((lock) => (lockA = lock))");
+    await go("makeLock('246810', 100000).then((lock) => (lockB = lock))");
+    assert.equal(go('Object.keys(lockA).join()'), 'id,key,salt,hash,rounds,at');
+    assert.equal(go("JSON.stringify(lockA).includes('246810')"), false);
+    assert.equal(
+      go('lockA.salt !== lockB.salt && lockA.hash !== lockB.hash && lockA.key !== lockB.key'),
+      true,
+    );
+    assert.equal(await go("opensLock(lockA, '246810')"), true);
+    assert.equal(await go("opensLock(lockB, '246810')"), true);
+    assert.equal(await go("opensLock(lockA, '246811')"), false);
+    assert.equal(await go("opensLock(lockA, '24681')"), false);
+    assert.equal(await go("opensLock(null, '246810')"), false);
+    await assert.rejects(go("makeLock('12345')"), /six digits/);
+    // The library takes one such lock and nothing that is not one.
+    assert.equal(
+      go('validateLocks(undefined) || validateLocks([]) || validateLocks([lockA])'),
+      undefined,
+    );
+    for (const bad of [
+      '[lockA, lockB]',
+      "[{ ...lockA, id: 'child' }]",
+      '[{ ...lockA, rounds: 1000 }]',
+      "[{ ...lockA, hash: 'short' }]",
+      "[{ ...lockA, salt: '' }]",
+      "[{ ...lockA, key: '' }]",
+      '[{ ...lockA, at: 5 }]',
+      '[null]',
+      '{}',
+    ])
+      assert.throws(() => go('validateLocks(' + bad + ')'), /Invalid parent code/, bad);
+    assert.throws(
+      () => go("validateBackup({ ...structuredClone(state), locks: [{ id: 'parent' }] })"),
+      /Invalid parent code/,
+    );
+    assert.equal(go("sharedParts.includes('locks') && waitingParts.locks"), 'The parent code');
+
+    // With no code every device may change the library. Setting one makes this device a
+    // parent's, and a device that has not had the code entered a kid's.
+    assert.equal(go('deviceIsParent()'), true);
+    assert.equal(await go("setParentCode('12345')"), 'Choose six digits.');
+    assert.equal(await go("setParentCode('246810', '246811')"), 'The two do not match.');
+    assert.equal(await go("setParentCode('246810', '246810')"), '');
+    assert.equal(
+      go(
+        "state.locks.length + '|' + (devicePref('parentOf') === parentLock().key) + '|' + deviceIsParent()",
+      ),
+      '1|true|true',
+    );
+    assert.equal(go('validateBackup(structuredClone(state)).locks.length'), 1);
+    go('makeKidDevice()');
+    assert.equal(go('deviceIsParent()'), false);
+
+    // What a kid's device may save. Ann's device may change Ann's own entry on any copy.
+    go("deviceVault.prefs.reader = 'Ann'");
+    const refuses = (change, reader) =>
+      go(
+        '(() => { const x = structuredClone(state); ' +
+          change +
+          '; return kidRefuses(state, x' +
+          (reader === undefined ? '' : ', ' + JSON.stringify(reader)) +
+          '); })()',
+      );
+    const copy = "x.records.find(r => r.id === 'source-row-6')";
+    assert.equal(refuses(copy + ".readers = [{ name: 'Ann', status: 'Reading', note: '' }]"), '');
+    assert.equal(
+      refuses(
+        copy +
+          ".readers = [{ name: 'ann', status: 'Finished', note: 'Loved it', rating: 5 }]; x.history.push({ id: 'source-row-6', action: 'reader note', at: 'now' })",
+      ),
+      '',
+    );
+    assert.equal(
+      refuses(copy + ".readers = [{ name: 'Ben', status: 'Reading', note: '' }]"),
+      'Changing another reader’s reading',
+    );
+    // A device that is nobody's may keep any reader's reading.
+    assert.equal(
+      refuses(copy + ".readers = [{ name: 'Ben', status: 'Reading', note: '' }]", ''),
+      '',
+    );
+    // The library itself is a parent's to change.
+    assert.equal(refuses(copy + ".data.Title = 'Another title'"), 'Changing the details');
+    assert.equal(refuses(copy + ".data['Shelf Code'] = 'P03'"), 'Moving something');
+    assert.equal(
+      refuses(copy + ".loan = { borrower: 'Sam', date: '2026-12-22' }"),
+      'Lending and returning',
+    );
+    assert.equal(refuses(copy + '.deleted = true'), 'Archiving');
+    assert.equal(
+      refuses("x.records.push({ id: 'copy-new', data: { Title: 'New' }, deleted: false })"),
+      'Adding to the library',
+    );
+    assert.equal(refuses('x.records.pop()'), 'Taking something out of the library');
+    // Wishes: anyone may add one, and change or take back the ones they asked for.
+    go(
+      "commit({ ...state, wishes: [{ id: 'w1', title: 'Hers', author: '', edition: '', reason: '', wanter: 'Ann' }, { id: 'w2', title: 'His', author: '', edition: '', reason: '', wanter: 'Ben' }, { id: 'w3', title: 'Anyone’s', author: '', edition: '', reason: '' }] }, undefined, undefined, true)",
+    );
+    assert.equal(
+      refuses(
+        "x.wishes.push({ id: 'w4', title: 'One more', author: '', edition: '', reason: '' })",
+      ),
+      '',
+    );
+    assert.equal(refuses("x.wishes[0].reason = 'For the trip'"), '');
+    assert.equal(refuses('x.wishes.shift()'), '');
+    assert.equal(refuses("x.wishes[1].reason = 'No'"), 'Changing someone else’s wish');
+    assert.equal(refuses('x.wishes.splice(1, 1)'), 'Taking a wish off the list');
+    assert.equal(refuses('x.wishes.pop()'), 'Taking a wish off the list');
+    assert.equal(
+      refuses("x.wishes[0].reason = 'For the trip'", ''),
+      'Changing someone else’s wish',
+    );
+    // Bookmarks, goals and looks: a reader's own, and the family's bookmarks.
+    assert.equal(
+      refuses(
+        "x.bookmarks = [{ id: 'source-row-6|ann', copy: 'source-row-6', reader: 'ann' }, { id: 'source-row-6|', copy: 'source-row-6', reader: '' }]",
+      ),
+      '',
+    );
+    assert.equal(
+      refuses("x.bookmarks = [{ id: 'source-row-6|ben', copy: 'source-row-6', reader: 'ben' }]"),
+      'Changing another reader’s bookmarks',
+    );
+    assert.equal(
+      refuses("x.goals = [{ id: 'ann|2026', reader: 'ann', year: 2026, target: 12 }]"),
+      '',
+    );
+    assert.equal(
+      refuses("x.goals = [{ id: 'ben|2026', reader: 'ben', year: 2026, target: 12 }]"),
+      'Changing another reader’s goal',
+    );
+    assert.equal(
+      refuses("x.goals = [{ id: 'ann|2026', reader: 'ann', year: 2026, target: 12 }]", ''),
+      'Changing another reader’s goal',
+    );
+    assert.equal(refuses("x.profiles = [{ id: 'reader:ann', reader: 'ann', face: 'A' }]"), '');
+    assert.equal(
+      refuses("x.profiles = [{ id: 'reader:ben', reader: 'ben', face: 'B' }]"),
+      'Changing another reader’s look',
+    );
+    assert.equal(refuses("x.profiles = [{ id: 'reader:', reader: '' }]", ''), '');
+    assert.equal(
+      refuses("x.profiles = [{ id: 'reader:', reader: '' }]"),
+      'Changing another reader’s look',
+    );
+    // What the whole family shares is not a kid's device's to change, the code least of all.
+    for (const [change, words] of [
+      ["x.collections = [{ id: 'set-x' }]", 'Changing a collection'],
+      ["x.shelves = [{ id: 's1' }]", 'Changing the saved shelves'],
+      ["x.lists = [{ id: 'l1', name: 'Summer' }]", 'Changing the family’s lists'],
+      ["x.listItems = [{ id: 'l1|source-row-6' }]", 'Changing the family’s lists'],
+      ["x.layouts = [{ id: 'layout:Garage' }]", 'Changing a bookcase'],
+      ['delete x.locks', 'Changing the parent code'],
+      ["x.locks = [{ ...x.locks[0], hash: 'other' }]", 'Changing the parent code'],
+    ])
+      assert.equal(refuses(change), words, change);
+    // The history grows only by what goes with the above.
+    assert.equal(
+      refuses(
+        "x.history.push({ action: 'family activity', at: 'now' }, { action: 'reader pick', at: 'now' }, { action: 'undo', at: 'now' }, { action: 'read before', at: 'now' })",
+      ),
+      '',
+    );
+    assert.equal(
+      refuses(
+        "x.history.push({ action: 'shelf check', at: 'now', location: 'Garage · G02', present: [], loaned: [], missing: [] })",
+      ),
+      'Checking a shelf',
+    );
+    assert.equal(
+      refuses("x.history.push({ action: 'create reader', reader: 'Zed', at: 'now' })"),
+      'Adding a reader',
+    );
+    assert.equal(
+      refuses("x.history.push({ id: 'source-row-6', action: 'move shelf', at: 'now' })"),
+      'Changing the library',
+    );
+    go(
+      "commit({ ...state, history: [...state.history, { action: 'create reader', reader: 'Ann', at: '2026-01-01T10:00:00' }, { action: 'create reader', reader: 'Ben', at: '2026-01-01T10:00:00' }] }, undefined, undefined, true)",
+    );
+    assert.equal(refuses('x.history.pop()'), 'Changing the history');
+    assert.equal(refuses(''), '');
+
+    // The check is made where everything is saved. On Ann's kid's device her own reading
+    // is saved; moving a book or reading for Ben is refused, and says a parent is needed.
+    const before = go('JSON.stringify(state.records)');
+    assert.equal(go("markFinished(['source-row-6'], 'Ann', '2026')"), 1);
+    assert.match(go('said.pop()'), /1 book marked as finished/);
+    assert.equal(go('said.length'), 0);
+    assert.equal(go("moveCopies(['source-row-6'], 'Pretty Side', 'P03')"), false);
+    assert.equal(go('said.pop()'), 'Moving something needs a parent.');
+    assert.equal(go("markFinished(['source-row-8'], 'Ben', '2026')"), 0);
+    assert.equal(go('said.pop()'), 'Changing another reader’s reading needs a parent.');
+    assert.equal(go("passMark(['source-row-8'], 'Ben', 'Reading')"), null);
+    assert.equal(go("saveCubbyCheck('Garage', 'G02', ['source-row-3'], true)"), false);
+    assert.equal(go('said.pop()'), 'Checking a shelf needs a parent.');
+    go('said.length = 0');
+    assert.equal(
+      go(
+        "JSON.stringify(state.records.map(r => r.id === 'source-row-6' ? { ...r, readers: undefined } : r)) === JSON.stringify(JSON.parse(" +
+          JSON.stringify(before) +
+          ").map(r => r.id === 'source-row-6' ? { ...r, readers: undefined } : r))",
+      ),
+      true,
+    );
+    // What arrives from another device was allowed where it was made, and is taken as it is.
+    assert.equal(
+      go(
+        "(() => { const x = structuredClone(state); x.records.find(r => r.id === 'source-row-8').data.Title = 'Renamed elsewhere'; return commit(x, undefined, undefined, true); })()",
+      ),
+      true,
+    );
+    // Other things that take a parent say so, and are not done.
+    assert.equal(go("parentOnly('Signing out')"), true);
+    assert.equal(go('said.pop()'), 'Signing out needs a parent.');
+    // A kid's device that is someone's stays theirs; one that is nobody's may be made
+    // someone's once, by a name the library knows.
+    assert.equal(go("chooseReader('Ben')"), false);
+    assert.equal(go('said.pop()'), 'Changing whose device this is needs a parent.');
+    assert.equal(go('deviceVault.prefs.reader'), 'Ann');
+    go("deviceVault.prefs.reader = ''");
+    assert.equal(go("chooseReader('Zed')"), false);
+    assert.equal(go('said.pop()'), 'Adding a reader needs a parent.');
+    assert.equal(go("chooseReader('Ben') + '|' + deviceVault.prefs.reader"), 'true|Ben');
+    go("deviceVault.prefs.reader = 'Ann'; said.length = 0");
+
+    // Entering the code. A wrong one is counted, and after five each try has to wait.
+    assert.equal(await go("enterParentCode('24681')"), 'The code is six digits.');
+    assert.equal(await go("enterParentCode('111111')"), 'That is not the code.');
+    assert.equal(go('deviceIsParent() + "|" + codeTries().count'), 'false|1');
+    assert.equal(
+      go(
+        '[codeWait(1000, { count: 4, at: 0 }), codeWait(1000, { count: 5, at: 0 }), codeWait(31000, { count: 5, at: 0 }), codeWait(1000, { count: 7, at: 0 }), codeWait(1000, { count: 99, at: 0 })].join()',
+      ),
+      '0,29,0,89,299',
+    );
+    go('setDevicePref("codeTries", { count: 5, at: Date.now() })');
+    assert.match(await go("enterParentCode('246810')"), /^Too many tries\. Wait \d+ seconds/);
+    go('setDevicePref("codeTries", { count: 5, at: Date.now() - 31000 })');
+    assert.equal(await go("enterParentCode('246810')"), '');
+    assert.equal(go('deviceIsParent() + "|" + codeTries().count'), 'true|0');
+    // A parent's device may do it all again.
+    assert.equal(go("moveCopies(['source-row-6'], 'Pretty Side', 'P03')"), true);
+    assert.equal(go("state.records.find(r => r.id === 'source-row-6').data['Shelf Code']"), 'P03');
+
+    // A new code closes every device that was opened with the one before; the device it was
+    // changed on stays a parent's.
+    go('var oldKey = parentLock().key');
+    assert.equal(await go("setParentCode('135790', '135790')"), '');
+    assert.equal(go('deviceIsParent() && parentLock().key !== oldKey'), true);
+    go('setDevicePref("parentOf", oldKey)');
+    assert.equal(go('deviceIsParent()'), false);
+    assert.equal(
+      await go("setParentCode('111111', '111111')"),
+      'Only a parent’s device can change the code.',
+    );
+    assert.equal(await go("enterParentCode('246810')"), 'That is not the code.');
+    assert.equal(go('removeParentCode()'), false);
+    assert.equal(await go("enterParentCode('135790')"), '');
+    // A restored backup never changes the code in force.
+    go('pendingImport = { records: [], history: [], locks: [lockA] }');
+    assert.equal(go('JSON.stringify(mergedBackup().locks) === JSON.stringify(state.locks)'), true);
+    go('pendingImport = null');
+    // Taken away, every device may change the library again.
+    assert.equal(go('removeParentCode() && state.locks === undefined'), true);
+    go('setDevicePref("parentOf", "")');
+    assert.equal(go('deviceIsParent()'), true);
+    // The shared file carries the code in the layout an older app refuses.
+    go(
+      'var lockedLibrary = { version: 1, catalogRevision: "x", records: [], history: [], locks: [lockA] }',
+    );
+    assert.equal(
+      go('sharedMain(lockedLibrary).version + "|" + sharedMain(lockedLibrary).locks.length'),
+      '3|1',
+    );
+    assert.match(script('index.html'), /id="parent-card"/);
+    assert.match(script('index.html'), /<dialog id="parent-dialog"/);
+    console.log(
+      'PASS: a parent code that is kept scrambled, a device that is a parent’s or a kid’s, and what a kid’s device may and may not save.',
     );
   }
 

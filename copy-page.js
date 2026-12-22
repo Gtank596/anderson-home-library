@@ -438,7 +438,9 @@ function drawItemPage(copy) {
     $('#detail').close();
     openItemEditor(schema, copy);
   };
-  for (const chip of $('#detail-body').querySelectorAll('[data-status]'))
+  // Only the chips of the thing's own status: the reader's marks above carry the same
+  // attribute, and are the reader's own (cards.js).
+  for (const chip of $('#detail-body').querySelectorAll('.status-chips [data-status]'))
     chip.onclick = () => {
       // Pressing the one that is set takes it away again.
       const to = chip.dataset.status === copy.data.status ? '' : chip.dataset.status;

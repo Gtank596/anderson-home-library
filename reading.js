@@ -275,6 +275,17 @@ function drawProfile() {
  */
 function chooseReader(name) {
   name = name.trim();
+  // A kid's device may be made someone's once, by choosing a reader the library knows.
+  // Changing whose it is afterwards, or adding a reader, takes a parent (parent-code.js).
+  if (typeof deviceIsParent === 'function' && !deviceIsParent()) {
+    const known =
+      typeof knownReaders === 'function' &&
+      knownReaders().some((reader) => readerKey(reader) === readerKey(name));
+    if (devicePref('reader') || !known) {
+      askParent(devicePref('reader') ? 'Changing whose device this is' : 'Adding a reader');
+      return false;
+    }
+  }
   if (
     name &&
     !state.history.some(
@@ -384,6 +395,9 @@ function setReaderRating(id, name, rating, quiet = false) {
 }
 $('#profile-form').onsubmit = (e) => {
   e.preventDefault();
+  // A kid's device that is someone's shows another reader's room without becoming theirs.
+  if (typeof deviceIsParent === 'function' && !deviceIsParent() && devicePref('reader'))
+    return drawProfile();
   chooseReader($('#reader-name').value);
 };
 $('#reader-name').value = devicePref('reader') || '';

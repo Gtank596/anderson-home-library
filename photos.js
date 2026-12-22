@@ -156,6 +156,7 @@ function showCopyPhotos(id) {
     e.preventDefault();
     const file = form.elements.image.files[0];
     if (!file) return;
+    if (typeof parentOnly === 'function' && parentOnly('Changing a photo')) return form.reset();
     const key = photoKey(id, form.elements.kind.value);
     const button = form.querySelector('button');
     button.disabled = true;

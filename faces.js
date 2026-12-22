@@ -96,6 +96,13 @@ function switchReader(name) {
   );
 }
 $('#reader-chip').onclick = () => {
+  // On a kid's device that is already someone's, whose it is takes a parent to change.
+  if (
+    typeof parentOnly === 'function' &&
+    devicePref('reader') &&
+    parentOnly('Changing whose device this is')
+  )
+    return;
   drawReaderChoices();
   $('#reader-new').elements.name.value = '';
   $('#reader-dialog').showModal();

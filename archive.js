@@ -150,6 +150,10 @@ $('#import').onchange = async (e) => {
   const input = e.target,
     file = input.files[0];
   if (!file) return;
+  if (typeof parentOnly === 'function' && parentOnly('Restoring a backup')) {
+    input.value = '';
+    return;
+  }
   input.disabled = true;
   pendingImport = null;
   restorePhotos = [];
@@ -220,6 +224,7 @@ async function commitArchive(next, photos) {
 }
 $('#confirm-import').onclick = async () => {
   if (importing || !pendingImport) return;
+  if (typeof parentOnly === 'function' && parentOnly('Restoring a backup')) return;
   const dialog = $('#import-dialog'),
     close = dialog.querySelector('.close'),
     button = $('#confirm-import');

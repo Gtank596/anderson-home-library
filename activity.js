@@ -607,6 +607,10 @@ $('#activity-list').onclick = (e) => {
 $('#device-name').value = devicePref('deviceName') || '';
 $('#device-form').onsubmit = (e) => {
   e.preventDefault();
+  if (typeof parentOnly === 'function' && parentOnly('Naming this device')) {
+    $('#device-name').value = devicePref('deviceName') || '';
+    return;
+  }
   const name = $('#device-name').value.trim();
   $('#device-name').value = name;
   setDevicePref('deviceName', name);

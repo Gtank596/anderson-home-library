@@ -2980,3 +2980,76 @@ button.series-cubby:focus-visible {
   display: block;
   width: 100%;
 }
+
+/* ---- The parent code, and what a kid's device leaves off the page (parent-code.js) ---------------- */
+.parent-card form {
+  display: grid;
+  gap: 0.6rem;
+  max-width: 22rem;
+  margin: 0.75rem 0;
+}
+.parent-card details {
+  margin-top: 0.5rem;
+}
+.code-input {
+  display: block;
+  width: 100%;
+  font-size: 1.3rem;
+  letter-spacing: 0.4em;
+  -webkit-text-security: disc;
+}
+#parent-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 20rem;
+}
+/* What takes a parent is not offered. The check itself is made where everything is saved. */
+.kid-device #add,
+.kid-device #custom-add,
+.kid-device #collection-options [data-create],
+.kid-device #collection-options [data-shelving],
+.kid-device #collection-options [data-move-stack],
+.kid-device #collection-options [data-scan-stack],
+.kid-device #collection-options [data-inventory],
+.kid-device #collection-options [data-csv],
+.kid-device #collection-options [data-steam-fill],
+.kid-device #collection-options [data-pass],
+.kid-device #collection-options [data-configure],
+.kid-device #custom-stages [data-pass],
+.kid-device #photograph-books,
+.kid-device #photograph-items,
+.kid-device #select-bar [data-do='lend'],
+.kid-device #select-bar [data-do='return'],
+.kid-device #select-bar [data-do='move'],
+.kid-device #select-bar [data-do='lists'],
+.kid-device #select-bar [data-do='set'],
+.kid-device #edit-copy,
+.kid-device #remove-copy,
+.kid-device #edit-item,
+.kid-device #loan-controls,
+.kid-device #copy-photos details,
+.kid-device .cover-offer,
+.kid-device .detail-marks [data-lists],
+.kid-device #bookcase-tools,
+.kid-device #shelf-map-move,
+.kid-device #cubby-open [data-check],
+.kid-device #cubby-open [data-shelve],
+.kid-device #cubby-open [data-bring],
+.kid-device #loan-start,
+.kid-device [data-return],
+.kid-device .due-edit,
+.kid-device #tidy-sections .chip,
+.kid-device #tidy-sections form,
+.kid-device #isbn-pass-start,
+.kid-device #covers-start,
+.kid-device #sync-off,
+.kid-device #device-form,
+.kid-device #device-form + p,
+.kid-device #reader-new,
+.kid-device .restore-card {
+  display: none !important;
+}
+/* How far along a thing is can be seen on a kid's device, and not pressed. */
+.kid-device .status-chips {
+  pointer-events: none;
+}

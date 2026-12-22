@@ -464,9 +464,11 @@
           ? 'Shelf ' + (item?.name || id)
           : part === 'lists'
             ? 'List ' + (item?.name || id)
-            : part === 'goals' && item
-              ? item.reader + '’s ' + item.year + ' goal for ' + goalWords(item.set).things
-              : part + ' ' + id;
+            : part === 'locks'
+              ? 'The parent code'
+              : part === 'goals' && item
+                ? item.reader + '’s ' + item.year + ' goal for ' + goalWords(item.set).things
+                : part + ' ' + id;
       // Merges this device's catalog with the shared one. `resolve` is asked about every
       // value that both sides changed since the last sync, always in the same order.
       const merge = (resolve) => {
@@ -776,6 +778,8 @@
   }
   $('#sync-now').onclick = () => (session ? sync(true) : notice('Sign in with your token first.'));
   $('#sync-off').onclick = () => {
+    // Signing out locks the device until someone types the GitHub password again.
+    if (typeof parentOnly === 'function' && parentOnly('Signing out')) return;
     if (!busy) {
       session = null;
       lastError = '';

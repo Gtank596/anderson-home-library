@@ -25,6 +25,7 @@ It is a plain web page with no build step, no installation and no paid service.
 - [Puzzles, movies and your own collections](#puzzles-movies-and-your-own-collections)
 - [Corrections & archives](#corrections--archives)
 - [Backups & sharing](#backups--sharing)
+- [The parent code](#the-parent-code)
 - [Using it without a connection](#using-it-without-a-connection)
 - [New versions](#new-versions)
 - [What leaves your device](#what-leaves-your-device)
@@ -514,6 +515,18 @@ How it behaves:
 
 Signing in is what connects a device, so every open library is syncing unless it has no connection.
 
+## The parent code
+
+Six digits that make a device a parent's, set on **Profile** under **This device**. Once the library has a code, every device is a kid's device until the code is entered on it, and a new device starts as one. With no code, every device can change the library, as before.
+
+- **A kid's device reads and searches everything**, and keeps what is its reader's own: their reading, ratings and notes, their bookmarks, goals and look, and the wishes they asked for. It can add a wish, log an activity and pick a book for someone.
+- **It cannot change the library itself.** It cannot add, edit, move, lend or archive anything; check or scan a shelf; change a collection, a bookcase, a list or a saved shelf; take or fetch a photo; restore a backup; name the device; or sign out. A thing's own Status, such as a game's, is the library's too.
+- **Whose device it is stays put.** A kid's device that is nobody's can be made someone's once, by choosing a reader the library knows. Changing it afterwards, or adding a reader, takes a parent. It can still open another reader's Reading room to look.
+- **What takes a parent says so**, with **Enter the code**; the main buttons a kid's device cannot use are left off the page. The rule itself is applied where everything is saved, so it holds whichever button was pressed. What arrives from other devices was allowed where it was made.
+- **Make it a kid's device** hands a parent's device back. **Change the code** makes every other device a kid's until the new code is entered there, and **Remove the code** lets every device change the library again.
+- **The code is kept nowhere.** The library holds it scrambled (PBKDF2 with SHA-256, 600,000 rounds, a random salt), and a device holds only which code it was opened with. After five wrong tries, each further one has to wait.
+- **It is a guard rail in the app, not a lock on the repository.** Every signed-in device holds the same GitHub password, and a device learns of the code at its next sync. Whoever owns the repository can take a forgotten code away by removing `locks` from `anderson-library-sync.json`.
+
 ## Using it without a connection
 
 Sign in online once on each device. When Bookstore mode says **Ready for offline browsing**, that device can open the library without a connection: **Use offline** takes the place of Sign In and opens the device with your password alone. The library, wish list and ISBN matching against your own shelves all work.
@@ -613,7 +626,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 
 **Layout.** Every script is a plain file; there are no modules and no bundler. `index.html` lists the scripts. `vault.js` encrypts what the device saves; `boot.js` asks for the password when the device is locked, loads the catalog saved on it and then runs the other scripts in order. `app.js` holds the catalog, storage and filtering, `navigation.js` the pages, `family-sync.js` shared updates, and the other scripts one feature each. `qr-label-code.js` is third-party (see `QR-LICENSE.txt`).
 
-**The shared library.** `history-store.js` says how the library lies in the private repository: the shared file in layout 2, without the history, and the history in its monthly files. A device's history meets the shared one by a three-way merge, so an entry removed from the repository is removed on every device at its next sync, and is not put back by one that still held it. An app from before layout 2 refuses the shared file and never writes over it. `freshStart`, in the same file, clears a history down to what the app still goes by: the latest check of each place, readers, loans and each copy's day of arrival. It writes finish days onto the readers' own entries first, and leaves one entry for each year with the numbers the Year in review shows. It has no button in the app; it is meant to be run over the repository's files.
+**The shared library.** `history-store.js` says how the library lies in the private repository: the shared file in layout 3, without the history, and the history in its monthly files. (Layout 2 was the same without the parent code, and layout 1 kept the history inside the file; both are still read.) A device's history meets the shared one by a three-way merge, so an entry removed from the repository is removed on every device at its next sync, and is not put back by one that still held it. An app refuses a layout later than it knows and never writes over it, so one that would drop the parent code, or not keep to it, cannot sync until it has taken the update. `freshStart`, in the same file, clears a history down to what the app still goes by: the latest check of each place, readers, loans and each copy's day of arrival. It writes finish days onto the readers' own entries first, and leaves one entry for each year with the numbers the Year in review shows. It has no button in the app; it is meant to be run over the repository's files.
 
 **No inline code.** The Content-Security-Policy blocks inline scripts, inline event handlers and inline styles. Put behaviour in a script file and appearance in a stylesheet.
 

@@ -5,6 +5,16 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-22T15:58',
+    notes: [
+      'A parent code: six digits that make a device a parent’s. Set it on Profile, under This device.',
+      'Until the code is entered on it, a device is a kid’s: it reads everything and keeps its own reader’s reading, ratings, bookmarks and wishes, and cannot change the library.',
+      'What takes a parent says so, and offers to enter the code.',
+      'Pressing Played on a game no longer also sets the game’s own status to Finished.',
+      'Every device needs this version to sync.',
+    ],
+  },
+  {
     at: '2026-12-22T15:32',
     notes: [
       'The history of changes now has files of its own, one for each month, so the shared library no longer fills up as changes are made.',

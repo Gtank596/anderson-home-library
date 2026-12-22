@@ -41,7 +41,17 @@ const KEY = 'anderson-library-v1';
  * the wishes and the collections. Each is shared between devices thing by thing, and a
  * backup's are merged in the same way.
  */
-const sharedParts = ['shelves', 'bookmarks', 'lists', 'listItems', 'goals', 'profiles', 'layouts'];
+const sharedParts = [
+  'shelves',
+  'bookmarks',
+  'lists',
+  'listItems',
+  'goals',
+  'profiles',
+  'layouts',
+  // The parent code, scrambled (parent-code.js).
+  'locks',
+];
 // How the library can be made to look, and the panels of the home page by name.
 const lookChoices = {
   theme: ['dark', 'light'],
@@ -186,6 +196,7 @@ function validateBackup(x) {
   validateGoals(x.goals);
   validateProfiles(x.profiles);
   validateLayouts(x.layouts);
+  validateLocks(x.locks);
   validateCatalogs(x);
   const seen = new Set();
   for (const r of x.records) {
@@ -299,6 +310,15 @@ function commit(next, undoLabel, message, foreign = false) {
   if (storageError) {
     alert('Saving is disabled because the previous browser data could not be loaded.');
     return false;
+  }
+  // A kid's device saves only what is its reader's own (parent-code.js). What arrives from
+  // other devices was allowed where it was made.
+  if (!foreign && typeof kidRefuses === 'function' && !deviceIsParent()) {
+    const why = kidRefuses(state, next);
+    if (why) {
+      askParent(why);
+      return false;
+    }
   }
   try {
     if (!foreign) signHistory(next);
@@ -579,6 +599,8 @@ function render() {
   }
   // Whose device this is, in the header (faces.js).
   if (typeof drawReaderChip === 'function') drawReaderChip();
+  // And whether it is a parent's or a kid's (parent-code.js).
+  if (typeof drawDeviceRole === 'function') drawDeviceRole();
   // Cards are only being selected on the pages that have them (select.js).
   if (typeof selecting !== 'undefined' && selecting && view !== 'catalog' && view !== 'pretty') {
     selecting = false;
@@ -796,8 +818,9 @@ function mergedBackup() {
   }
   next.collections = mergeImportedWishes(next.collections, pendingImport.collections);
   next.wishes = mergeImportedWishes(next.wishes, pendingImport.wishes);
+  // A restored backup never changes the parent code: the one in force stays.
   for (const part of sharedParts)
-    if (next[part] || pendingImport[part])
+    if (part !== 'locks' && (next[part] || pendingImport[part]))
       next[part] = mergeImportedWishes(next[part], pendingImport[part]);
   for (const h of pendingImport.history) {
     if (!next.history.some((old) => JSON.stringify(old) === JSON.stringify(h)))
@@ -1081,6 +1104,33 @@ function copyRating(r) {
     count: stars.length,
     average: stars.length ? stars.reduce((sum, n) => sum + n, 0) / stars.length : 0,
   };
+}
+/**
+ * The parent code (parent-code.js): at most one, and never the code itself. What is kept is
+ * the code scrambled with a salt, many rounds over, and a key that says which code a device
+ * was opened with.
+ */
+function validateLocks(items) {
+  const text = (value, min, max) =>
+    typeof value === 'string' && value.length >= min && value.length <= max;
+  if (items === undefined) return;
+  if (
+    !Array.isArray(items) ||
+    items.length > 1 ||
+    items.some(
+      (lock) =>
+        !lock ||
+        lock.id !== 'parent' ||
+        !text(lock.key, 8, 64) ||
+        !/^[A-Za-z0-9+/]{22}==$/.test(lock.salt) ||
+        !/^[A-Za-z0-9+/]{43}=$/.test(lock.hash) ||
+        !Number.isInteger(lock.rounds) ||
+        lock.rounds < 100000 ||
+        lock.rounds > 10000000 ||
+        !text(lock.at, 10, 40),
+    )
+  )
+    throw Error('Invalid parent code.');
 }
 function mergeImportedWishes(current = [], incoming = []) {
   return [...new Map([...current, ...incoming].map((item) => [item.id, item])).values()];

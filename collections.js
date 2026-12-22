@@ -245,7 +245,10 @@ function renderCollections() {
   // What has no stage yet can be given one a thing at a time (quick-pass.js).
   const unset = stage ? rows.filter((r) => !stage.choices.includes(r.data[stage.id])).length : 0,
     passChip =
-      unset && typeof openPass === 'function'
+      // Sorting a collection is a parent's to do (parent-code.js).
+      unset &&
+      typeof openPass === 'function' &&
+      (typeof deviceIsParent !== 'function' || deviceIsParent())
         ? '<button type="button" class="chip" data-pass>Quick pass · ' + unset + ' to sort</button>'
         : '';
   $('#custom-stages').hidden = stages.length < 2 && !passChip;
@@ -802,6 +805,8 @@ function itemInput(f, data) {
   );
 }
 async function saveItemPhoto(file) {
+  if (typeof parentOnly === 'function' && parentOnly('Changing a photo'))
+    throw Error('Changing a photo needs a parent.');
   const db = await photoReady;
   if (!db) throw Error('Photo storage is unavailable on this device.');
   const key = 'item-photo/' + crypto.randomUUID(),

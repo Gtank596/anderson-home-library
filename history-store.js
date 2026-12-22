@@ -13,9 +13,11 @@
 
 const sharedFile = 'anderson-library-sync.json',
   historyFolder = 'history',
-  // The layout the shared file is written in. Layout 1 kept the history inside the file.
-  // An app from before the change reads only layout 1, so it cannot write over layout 2.
-  sharedLayout = 2,
+  // The layout the shared file is written in. Layout 1 kept the history inside the file;
+  // layout 2 moved it out; layout 3 may carry the parent code. An app reads the layouts it
+  // knows and refuses a later one, so one that would drop what it does not know of, or not
+  // keep to it, never writes over the file.
+  sharedLayout = 3,
   // How long a month's file may get, in characters, before the month starts another.
   historyPartSize = 400000;
 
@@ -140,7 +142,7 @@ const sharedOwnHistory = (main) => (Array.isArray(main?.history) ? main.history 
 function sharedWhole(main, history) {
   if (!main || typeof main !== 'object' || Array.isArray(main))
     throw Error('The shared file is not in the expected format.');
-  if (![1, sharedLayout].includes(main.version))
+  if (![1, 2, sharedLayout].includes(main.version))
     throw Error(
       Number(main.version) > sharedLayout
         ? 'The shared library was saved by a newer version of this app. Take the update to sync again: Settings, then Check for a new version.'
