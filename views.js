@@ -253,6 +253,16 @@ function barFor(reader = bookmarkReader()) {
     ? chosen
     : usualBar;
 }
+/**
+ * The bar as this device shows it. A kid's device has no use for Loans, so the Reading
+ * room, or the next page that is not in the bar already, stands in its place.
+ */
+function barShown(pages = barFor()) {
+  if (typeof deviceIsParent !== 'function' || deviceIsParent() || !pages.includes('loans'))
+    return pages;
+  const spare = ['reading', 'bookmarks', 'wishes', 'series'].find((p) => !pages.includes(p));
+  return pages.map((p) => (p === 'loans' ? spare : p));
+}
 // What the bar was last drawn from, so it is only rebuilt when that changes.
 let barDrawn = '';
 /**
@@ -261,7 +271,7 @@ let barDrawn = '';
  * on More when Loans is not in the bar.
  */
 function drawTabbar() {
-  const pages = barFor(),
+  const pages = barShown(),
     inner = $('.tabbar-inner');
   if (!inner) return;
   if (barDrawn !== pages.join()) {

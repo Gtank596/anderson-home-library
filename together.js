@@ -328,7 +328,8 @@ function drawExplore() {
     ],
   ];
   // A main page the reader moved out of the bottom bar is reached from here instead.
-  const bar = typeof barFor === 'function' ? barFor() : ['catalog', 'store', 'loans'],
+  const kid = typeof deviceIsParent === 'function' && !deviceIsParent(),
+    bar = typeof barShown === 'function' ? barShown() : ['catalog', 'store', 'loans'],
     out = everything.filter((r) => r.loan).length;
   const mains = [
     [
@@ -346,6 +347,12 @@ function drawExplore() {
     ],
   ].filter(([page]) => !bar.includes(page));
   tiles.unshift(...mains);
+  // A kid's device leaves out the pages it has nothing to do on (parent-code.js).
+  if (kid)
+    for (const page of ['tidy', 'loans']) {
+      const at = tiles.findIndex(([name]) => name === page);
+      if (at >= 0) tiles.splice(at, 1);
+    }
   $('#explore-tiles').innerHTML = tiles
     .map(
       ([page, icon, name, line]) =>

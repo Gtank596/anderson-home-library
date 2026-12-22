@@ -703,19 +703,48 @@ function drawToday() {
       ),
     );
 
+  // The kids at a glance, on a parent's device (parent-code.js).
+  const kids = typeof kidsGlance === 'function' ? kidsGlance(everything, today) : [];
+  if (kids.length)
+    put(
+      'kids',
+      panel(
+        kids.length === 1 ? kids[0].name : 'The kids',
+        list(
+          kids.map((k) =>
+            row(
+              (typeof faceHtml === 'function' ? faceHtml(k.name) + ' ' : '') +
+                (kids.length > 1 ? '<strong>' + esc(k.name) + '</strong> ' : '') +
+                esc(k.words),
+              act('data-room', k.name, 'Their reading'),
+            ),
+          ),
+        ),
+      ),
+    );
+
   const order =
     typeof homeLayout === 'function'
       ? homeLayout()
           .filter((p) => p.shown)
           .map((p) => p.name)
       : Object.keys(homePanelNames);
+  // A kid's home page is about them: their reading, their list, what was picked for them
+  // and what is new. What the library lent, moved and still lacks is left to the parents.
+  const kid = typeof deviceIsParent === 'function' && !deviceIsParent(),
+    shown = kid ? order.filter((name) => !kidLeavesOut.includes(name)) : order;
   const html =
-    (sections.news || '') +
+    (kid ? '' : sections.news || '') +
     (sections.notes || '') +
-    order.map((name) => sections[name] || '').join('');
+    (sections.kids || '') +
+    shown.map((name) => sections[name] || '').join('');
   $('#today').innerHTML = html;
   $('#today').hidden = !html;
 }
+
+// The panels a kid's home page leaves out: loans due, the week's changes, series to
+// complete and the saved shelves.
+const kidLeavesOut = ['due', 'week', 'series', 'shelves'];
 
 // ---- Doing things from the page -----------------------------------------------------------
 /** Adds a wish for one missing volume of a series. */
@@ -750,6 +779,11 @@ $('#today').onclick = (e) => {
   } else if (data.time) {
     tonightMinutes = Number(data.time);
     drawToday();
+  } else if (data.room) {
+    // Another reader's Reading room, without the device becoming theirs.
+    navigate('reading');
+    $('#reader-name').value = data.room;
+    drawProfile();
   } else if (data.noteDone || data.noteNo || data.noteSeen) {
     // A note to a parent, answered or put away (parent-code.js).
     if (

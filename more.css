@@ -3130,3 +3130,22 @@ button.series-cubby:focus-visible {
   flex: none;
   gap: 0.4rem;
 }
+
+/* ---- The last syncs, and what a kid's Settings leaves out -------------------------------------------- */
+.sync-report:not([hidden]) {
+  margin-top: 1rem;
+}
+.sync-report ol {
+  margin: 0.5rem 0 0.75rem;
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.sync-report li {
+  margin: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+.kid-device #settings a[href='#/history'],
+.kid-device #settings a[href='#/join'] {
+  display: none !important;
+}

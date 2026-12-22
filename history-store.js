@@ -156,6 +156,23 @@ function sharedWhole(main, history) {
   return { ...main, version: 1, history };
 }
 
+/**
+ * How what was read back differs from what was written, in a few words; '' when it does not.
+ * `what` names it: the shared file, or one of the history's files.
+ */
+function writtenDifference(what, wrote, read) {
+  if (JSON.stringify(wrote) === JSON.stringify(read)) return '';
+  const count = (value) =>
+    Array.isArray(value)
+      ? value.length + ' entries'
+      : Array.isArray(value?.records)
+        ? value.records.length + ' copies'
+        : 'nothing that can be read';
+  return count(wrote) === count(read)
+    ? what + ': the same count, other contents'
+    : what + ': ' + count(wrote) + ' written, ' + count(read) + ' read back';
+}
+
 // ---- A fresh start ------------------------------------------------------------------------------
 // The history is partly a diary (this was moved, that was edited) and partly the only
 // place some facts are kept: when a shelf was last checked and what was on it, which readers

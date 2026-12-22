@@ -1047,6 +1047,12 @@
         <button id="sync-now" hidden>Sync now</button>
         <button id="sync-off" hidden>Sign out</button>
         <p id="sync-status" role="status"></p>
+        <!-- What the last syncs read and wrote, for when one goes wrong (sync-panel.js). -->
+        <details id="sync-report" class="sync-report" hidden>
+          <summary>The last syncs</summary>
+          <ol id="sync-report-list"></ol>
+          <button type="button" id="sync-report-copy" class="chip">Copy this report</button>
+        </details>
         <!-- Shown only after a password fails to open a sealed device. -->
         <div id="reset-device" hidden>
           <p class="small">

@@ -601,6 +601,8 @@ function render() {
   if (typeof drawReaderChip === 'function') drawReaderChip();
   // And whether it is a parent's or a kid's (parent-code.js).
   if (typeof drawDeviceRole === 'function') drawDeviceRole();
+  // What the last syncs did, on Backups & sharing (sync-panel.js).
+  if (view === 'backup' && typeof drawSyncReport === 'function') drawSyncReport();
   // Cards are only being selected on the pages that have them (select.js).
   if (typeof selecting !== 'undefined' && selecting && view !== 'catalog' && view !== 'pretty') {
     selecting = false;

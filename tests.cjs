@@ -5212,6 +5212,146 @@ var filled=migrateHandoff(begun);`);
     );
   }
 
+  // ---- What the last syncs did, a check of what was written, a kid's own pages, the kids at a glance ----
+  {
+    const seen = withCatalog();
+    seen.load(...everyPage);
+    const go = seen.run;
+    go('var said = []; var toast = (message) => said.push(message)');
+    // A sync that read nothing, wrote nothing and had no trouble leaves the list as it was.
+    go(
+      "var quietSync = { at: '2026-12-22T16:41:00', ms: 420, read: [], wrote: [], arrived: 0, problem: '' }, log0 = []",
+    );
+    assert.equal(go('noteSyncReport(log0, quietSync) === log0'), true);
+    go(
+      "var wroteSync = { ...quietSync, ms: 1260, read: ['the shared file'], wrote: ['the shared file (607 changed copies)'], arrived: 3 }, log1 = noteSyncReport(log0, wroteSync)",
+    );
+    assert.equal(go('log1.length'), 1);
+    // The same trouble again is counted on the line it has; other trouble has its own.
+    go(
+      "var failed = { ...quietSync, problem: 'GitHub returned 500.' }, log2 = noteSyncReport(noteSyncReport(noteSyncReport(log1, failed), failed), { ...failed, at: '2026-12-22T16:43:00' })",
+    );
+    assert.equal(
+      go("log2.length + '|' + log2[1].times + '|' + log2[1].lastAt"),
+      '2|3|2026-12-22T16:43:00',
+    );
+    assert.equal(go("noteSyncReport(log2, { ...failed, problem: 'Other trouble.' }).length"), 3);
+    assert.equal(
+      go("noteSyncReport(log2, { ...failed, wrote: ['history 2026-12.json (3 entries)'] }).length"),
+      3,
+    );
+    // Only the last ten are kept.
+    assert.equal(
+      go(
+        "Array.from({ length: 14 }, (_, i) => ({ ...wroteSync, at: '2026-12-22T17:' + String(10 + i) + ':00' })).reduce((log, e) => noteSyncReport(log, e), []).map(e => e.at.slice(14, 16)).join()",
+      ),
+      '14,15,16,17,18,19,20,21,22,23',
+    );
+    // A sync in a line: how long, what it read and wrote, what arrived, and any trouble.
+    assert.match(
+      go('syncReportLine(wroteSync)'),
+      / · 1\.3 s · read the shared file · wrote the shared file \(607 changed copies\) · 3 changes arrived$/,
+    );
+    assert.match(
+      go('syncReportLine(log2[1])'),
+      / · 0\.4 s · stopped: GitHub returned 500\. \(3 times\)$/,
+    );
+    assert.equal(
+      go(
+        "syncReportLine({ ...quietSync, at: 'no time', arrived: 1, read: ['history 2026-12.json'] })",
+      ),
+      'no time · 0.4 s · read history 2026-12.json · 1 change arrived',
+    );
+    // The report to copy says what the device runs, then the syncs, the latest first.
+    assert.equal(
+      go(
+        "syncReportText(log2, ['About this device']).split('\\n').map(line => line.split(' · ').pop()).join(' | ')",
+      ),
+      'About this device | stopped: GitHub returned 500. (3 times) | 3 changes arrived',
+    );
+    assert.match(
+      go("syncReportAbout().join(' / ')"),
+      /^Anderson Home Library · version [0-9a-f]+ · layout 3 \/ No parent code · \d+ copies · \d+ history entries$/,
+    );
+
+    // What was read back against what was written: the same, or how it differs.
+    assert.equal(
+      go(
+        "writtenDifference('the shared file', { version: 3, records: [{ id: 'a' }] }, { version: 3, records: [{ id: 'a' }] })",
+      ),
+      '',
+    );
+    assert.equal(
+      go(
+        "writtenDifference('the shared file', { version: 3, records: [{ id: 'a' }, { id: 'b' }] }, { version: 3, records: [{ id: 'a' }] })",
+      ),
+      'the shared file: 2 copies written, 1 copies read back',
+    );
+    assert.equal(
+      go(
+        "writtenDifference('the shared file', { version: 3, records: [{ id: 'a' }] }, { version: 3, records: [{ id: 'b' }] })",
+      ),
+      'the shared file: the same count, other contents',
+    );
+    assert.equal(
+      go(
+        "writtenDifference('history 2026-12.json', [{ action: 'add' }, { action: 'undo' }], [{ action: 'add' }])",
+      ),
+      'history 2026-12.json: 2 entries written, 1 entries read back',
+    );
+    assert.equal(
+      go("writtenDifference('history 2026-12.json', [{ action: 'add' }], null)"),
+      'history 2026-12.json: 1 entries written, nothing that can be read read back',
+    );
+
+    // A kid's own pages. On a parent's device, or with no code, the bar is as it was chosen.
+    assert.equal(go('barShown().join()'), 'catalog,store,loans');
+    go(
+      "commit({ ...state, history: [...state.history, { action: 'create reader', reader: 'Ann', at: '2026-01-01T10:00:00' }] })",
+    );
+    go("deviceVault.prefs.reader = 'Ann'");
+    assert.equal(await go("setParentCode('246810', '246810')"), '');
+    assert.equal(go("barShown().join() + '|' + kidsGlance().length"), 'catalog,store,loans|0');
+    // Handing the device to Mia marks her as a kid; on her device the bar has the Reading
+    // room where Loans was, or the next page when the Reading room is there already.
+    assert.equal(go("handToKid('Mia', '🦊')"), '');
+    assert.equal(
+      go("profileOf('mia').kid + '|' + validateBackup(structuredClone(state)).profiles.length"),
+      'true|1',
+    );
+    assert.equal(go('barShown().join()'), 'catalog,store,reading');
+    assert.equal(
+      go(
+        "barShown(['loans', 'reading', 'catalog']).join() + '|' + barShown(['catalog', 'store', 'series']).join()",
+      ),
+      'bookmarks,reading,catalog|catalog,store,series',
+    );
+    assert.equal(go('kidLeavesOut.join()'), 'due,week,series,shelves');
+    // Her own device shows nothing of the kids; it is hers.
+    assert.equal(go('kidsGlance().length'), 0);
+    // Mia reads, sets a goal and leaves a note.
+    assert.equal(go("setReaderStatus('source-row-6', 'Mia', 'Reading')"), true);
+    assert.equal(go("markFinished(['source-row-8'], 'Mia', String(new Date().getFullYear()))"), 1);
+    assert.equal(go("leaveNote('May I have a new bookmark?')"), true);
+    // A parent's device has her at a glance: what she reads, her year, her note.
+    assert.equal(await go("enterParentCode('246810', 0)"), '');
+    go("deviceVault.prefs.reader = 'Ann'");
+    assert.equal(
+      go("kidsGlance().map(k => k.name + ': ' + k.words).join(' | ')"),
+      'Mia: Reading Starfall, Vol. 1 · 1 book finished this year · 1 note waiting',
+    );
+    go(
+      "commit({ ...state, goals: [{ id: 'mia|' + new Date().getFullYear(), reader: 'mia', year: new Date().getFullYear(), target: 12 }] })",
+    );
+    assert.equal(go("kidsGlance()[0].words.split(' · ')[1]"), '1 of 12 books this year');
+    // Ann is a parent: she was never handed a device, so she is not listed.
+    assert.equal(go("kidsGlance().some(k => k.name === 'Ann')"), false);
+    assert.match(script('index.html'), /<details id="sync-report"/);
+    console.log(
+      'PASS: the last syncs in words, what was written against what was read back, a kid’s own bar and home page, and the kids at a glance.',
+    );
+  }
+
   // ---- The page itself ---------------------------------------------------------
   // The offline worker saves the scripts index.html lists; each must exist, and none may be inline.
   const html = script('index.html');

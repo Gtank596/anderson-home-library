@@ -263,7 +263,15 @@
     updateSyncChip();
     const s = session,
       path = '/contents/' + sharedFile;
+    // What this sync read and wrote, for the report on Backups & sharing (sync-panel.js).
+    const report = { at: new Date().toISOString(), read: [], wrote: [], arrived: 0, problem: '' },
+      began = Date.now();
     try {
+      // A device that read back something other than it wrote waits to be told to go on.
+      if (devicePref('syncHold')) {
+        if (!manual) throw Error(devicePref('syncHold'));
+        setDevicePref('syncHold', '');
+      }
       notice('Checking shared updates…');
       const meta = await check(await request(s, ''));
       if (!meta.private || !meta.permissions?.push)
@@ -294,6 +302,7 @@
       const entry = Array.isArray(listing) ? listing.find((f) => f.name === catalogFile) : null;
       if (entry && entry.sha !== storedCatalog?.sha) {
         notice('Loading the catalog…');
+        report.read.push('the catalog');
         // The same request the shared file uses. GitHub leaves the content out of the
         // answer for files over its inline size, so those are asked for directly.
         const info = await check(await request(s, '/contents/' + catalogFile));
@@ -381,6 +390,7 @@
       if (mainEntry && seen && seen.main === mainEntry.sha) mainDoc = sharedMain(state.syncBase);
       else if (mainEntry) {
         const info = await check(await request(s, path));
+        report.read.push('the shared file');
         if (!info.content || info.encoding !== 'base64')
           throw Error(
             'Shared file exceeds the supported GitHub inline size or has an unsupported format.',
@@ -394,6 +404,7 @@
         files = seen.files.map(([name]) => ({ name, ...known.get(name) }));
       else if (folder) {
         const tree = await check(await request(s, '/git/trees/' + folder.sha));
+        report.read.push('the list of history files');
         if (tree.truncated || !Array.isArray(tree.tree))
           throw Error('The history folder in the repository could not be listed.');
         const listed = tree.tree
@@ -407,6 +418,7 @@
           }
           notice('Reading the shared history…');
           const blob = await check(await request(s, '/git/blobs/' + f.sha));
+          report.read.push('history ' + f.path);
           if (blob.encoding !== 'base64' || typeof blob.content !== 'string')
             throw Error('The history file ' + f.path + ' could not be read.');
           files.push({
@@ -609,6 +621,7 @@
           }
         }
         const count = Math.max(arrived.length, news.length, more ? 1 : 0);
+        report.arrived = count;
         if (count)
           toast(
             count + (count === 1 ? ' change' : ' changes') + ' arrived from another device.',
@@ -631,6 +644,7 @@
             }),
           );
           shas.set(name, done.content?.sha || null);
+          report.wrote.push('history ' + name + ' (' + entries.length + ' entries)');
         }
         if (mainChanged) {
           const done = await check(
@@ -641,6 +655,35 @@
             }),
           );
           mainSha = done.content?.sha || null;
+          report.wrote.push('the shared file (' + mainNew.records.length + ' changed copies)');
+        }
+        // After writing the library in a new layout, what GitHub now holds is read back by
+        // the fingerprints it gave, and compared with what was sent. A difference stops
+        // this device from writing again until it is told to.
+        if (mainDoc && mainDoc.version !== sharedLayout && mainSha) {
+          notice('Checking what was written…');
+          const blobOf = async (sha) => {
+            const blob = await check(await request(s, '/git/blobs/' + sha));
+            return JSON.parse(decodeText(blob.content));
+          };
+          const differences = [
+            writtenDifference('the shared file', mainNew, await blobOf(mainSha)),
+          ];
+          for (const [name, entries] of fileWrites)
+            if (shas.get(name))
+              differences.push(
+                writtenDifference('history ' + name, entries, await blobOf(shas.get(name))),
+              );
+          const wrong = differences.filter(Boolean);
+          if (wrong.length) {
+            const words =
+              'What GitHub holds is not what this device wrote (' +
+              wrong.join('; ') +
+              '). Nothing more is written from here until you press Sync now.';
+            setDevicePref('syncHold', words);
+            throw Error(words);
+          }
+          report.read.push('back what it wrote, which was the same');
         }
         if (
           !commit(
@@ -703,6 +746,10 @@
           clearTimeout(followUp);
           followUp = setTimeout(() => sync(), 3000);
         }
+        if (shared?.sent)
+          report.wrote.push(shared.sent + (shared.sent === 1 ? ' photo' : ' photos'));
+        if (shared?.fetched)
+          report.read.push(shared.fetched + (shared.fetched === 1 ? ' photo' : ' photos'));
         if (shared && (shared.sent || shared.fetched))
           photoNote =
             ' · Photos: ' +
@@ -715,6 +762,7 @@
         photoNote =
           ' · Photos were not shared: ' +
           (error instanceof TypeError ? 'GitHub could not be reached.' : error.message);
+        report.problem = photoNote.slice(3);
       }
       notice(
         'Connected to ' + s.repo + ' · Last checked ' + new Date().toLocaleTimeString() + photoNote,
@@ -732,6 +780,7 @@
           ? 'This device needs the new version to sync. It is taking it now.'
           : error.message;
       notice(lastError);
+      report.problem = lastError;
       // A problem is said once, not at every check. A lost connection has its own message.
       if (!appLocked && !unreachable && !updating && lastError !== announced) {
         announced = lastError;
@@ -748,6 +797,13 @@
     } finally {
       busy = false;
       updateSyncChip();
+      // A sync that read nothing, wrote nothing and had no trouble is not worth a line.
+      const log = devicePref('syncLog') || [],
+        noted = noteSyncReport(log, { ...report, ms: Date.now() - began });
+      if (noted !== log) {
+        setDevicePref('syncLog', noted);
+        if (typeof drawSyncReport === 'function') drawSyncReport();
+      }
     }
   }
   $('#sync-form').onsubmit = (e) => {

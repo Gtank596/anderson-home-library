@@ -5,6 +5,15 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-22T16:50',
+    notes: [
+      'The last syncs, on Backups & sharing: what each read and wrote, and any trouble, with a button to copy the report.',
+      'After the library is written in a new layout, the device reads it back and checks it is what it sent.',
+      'A kid’s device has a home page and a bottom bar of its own, without loans, loose ends and the like.',
+      'A parent’s home page shows each kid at a glance: what they are reading, their goal, and any note waiting.',
+    ],
+  },
+  {
     at: '2026-12-22T16:33',
     notes: [
       'Entering the parent code unlocks a device for ten minutes, then it is a kid’s device again by itself. “Until I lock it again” is still there.',

@@ -257,9 +257,52 @@ function handToKid(name, mark = '') {
   if (!deviceIsParent()) return 'Only a parent’s device can do this.';
   if (!reader) return 'Say whose device it will be.';
   if (!chooseReader(reader)) return 'The reader could not be saved.';
-  if (mark && typeof saveProfile === 'function') saveProfile({ face: mark });
+  // The reader is marked as a kid, which is what a parent's home page goes by (kidsGlance).
+  if (typeof saveProfile === 'function')
+    saveProfile({ kid: true, ...(mark ? { face: mark } : {}) });
   makeKidDevice();
   return '';
+}
+/**
+ * The kids at a glance, for a parent's home page: [{ name, words }], a line for each reader
+ * a device was handed to. It says what they are reading, how their year is going against
+ * their goal when they have one, and whether a note of theirs is waiting. Nothing on a
+ * kid's device, or while there is no code.
+ */
+function kidsGlance(records = lendable(), today = localDay()) {
+  if (!parentLock() || !deviceIsParent()) return [];
+  const year = Number(today.slice(0, 4)),
+    waiting = parentNotes().filter((n) => !n.answer),
+    plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  return knownReaders()
+    .filter((name) =>
+      (state.profiles || []).some((p) => p.reader === readerKey(name) && p.kid === true),
+    )
+    .map((name) => {
+      const key = readerKey(name),
+        reading = records.filter((r) =>
+          (r.readers || []).some((n) => readerKey(n.name) === key && n.status === 'Reading'),
+        ),
+        done = booksFinishedIn(state.history, records, year, name).length,
+        goal = (state.goals || []).find((g) => g.reader === key && g.year === year && !g.set),
+        notes = waiting.filter((n) => readerKey(n.from) === key).length;
+      return {
+        name,
+        words: [
+          reading.length
+            ? 'Reading ' +
+              copyTitle(reading[0]) +
+              (reading.length > 1 ? ' and ' + (reading.length - 1) + ' more' : '')
+            : 'Nothing on the go',
+          goal
+            ? done + ' of ' + goal.target + ' books this year'
+            : plural(done, 'book', 'books') + ' finished this year',
+          notes ? plural(notes, 'note', 'notes') + ' waiting' : '',
+        ]
+          .filter(Boolean)
+          .join(' \u00b7 '),
+      };
+    });
 }
 
 // ---- Notes to a parent ---------------------------------------------------------------------------
