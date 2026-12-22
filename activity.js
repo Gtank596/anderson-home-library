@@ -16,7 +16,7 @@
 const activityGroups = {
   shelving: ['move shelf'],
   loans: ['lend', 'return', 'loan due date'],
-  reading: ['reader note', 'reader pick', 'create reader'],
+  reading: ['reader note', 'read before', 'reader pick', 'create reader'],
   catalog: [
     'add',
     'edit',
@@ -167,6 +167,9 @@ function describeChange(h, title = 'a copy', collectionId = '') {
       return say('Added ' + t + ' by barcode', 'catalog');
     case 'save scanned ISBN':
       return say('Saved the ISBN of ' + t, 'catalog');
+    // A book read some time ago, when is not known (the quick pass, quick-pass.js).
+    case 'read before':
+      return say((h.reader || 'Someone') + ' had read ' + t + ' before', 'reading');
     case 'undo':
       return say('Undid: ' + (h.label || 'a change'), 'catalog');
     // A catalog update touches hundreds of copies at once; it is listed under Corrections.
@@ -195,6 +198,11 @@ function runOf(h) {
       return run('restore', (n) => 'Restored ' + copies(n) + ' from a backup');
     case 'archive':
       return run('archive', (n) => 'Archived ' + copies(n));
+    case 'read before':
+      return run(
+        'read before|' + readerKey(h.reader || ''),
+        (n) => (h.reader || 'Someone') + ' had read ' + copies(n) + ' before',
+      );
     case 'save scanned ISBN':
       return run('isbn', (n) => 'Saved the ISBNs of ' + copies(n));
     case 'edit item':
@@ -252,6 +260,7 @@ function entryReaders(h) {
     case 'reader pick':
       return keys([h.sender, h.reader]);
     case 'create reader':
+    case 'read before':
       return keys([h.reader]);
     case 'family activity':
       return keys(String(h.people || '').split(/,|&|\band\b/i));

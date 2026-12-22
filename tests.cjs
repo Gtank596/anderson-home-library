@@ -1135,8 +1135,7 @@ var filled=migrateHandoff(begun);`);
   // ---- What keeps itself up to date -----------------------------------------------
   // Filters that count, saved shelves, undo, the activity list, the home page's panels,
   // the charts' numbers and the shelf map, on a fresh copy of the invented catalog.
-  const live = withCatalog();
-  live.load(
+  const everyPage = [
     'cards.js',
     'lists.js',
     'select.js',
@@ -1169,10 +1168,13 @@ var filled=migrateHandoff(begun);`);
     'shelve.js',
     'tidy.js',
     'steam-fill.js',
+    'quick-pass.js',
     'version.js',
     'whats-new.js',
     'updates.js',
-  );
+  ];
+  const live = withCatalog();
+  live.load(...everyPage);
   const now = live.run;
   now("var ctx = { today: '2026-03-10', added: addedDates() }");
   now("var q = (parts) => ({ search: '', quality: '', sort: 'source', fields: {}, ...parts })");
@@ -4241,6 +4243,191 @@ var filled=migrateHandoff(begun);`);
   assert.equal(now("Object.keys(homePanelNames).includes('collections')"), true);
   console.log(
     'PASS: what is new since a device last looked, how far along a collection is, and three games for tonight.',
+  );
+
+  // ---- The quick pass, a series placed at once, the library's own year, and charts for every collection ----
+  // A collection's pile is what has no stage yet, by title; an answer takes a thing off it.
+  assert.equal(
+    now('passItems(games(), steamSet).map(r => r.data.Title).join()'),
+    'Subnautica,Subnautica 2,Windrose',
+  );
+  assert.equal(now("passItems(games(), steamSet, ['item-sub']).length"), 2);
+  assert.equal(now("passItems(games(), catalogSchema('set-puzzles')).length"), 0);
+  // Charts for a collection: every field with choices that is in use, its ticks, and the
+  // years of its dates, the latest first.
+  assert.equal(
+    now(
+      "(c => c.choices.map(x => x.field.id + ':' + x.rows.map(r => r.join('=')).join(',')).join(' | '))(collectionCharts(steamSet, games()))",
+    ),
+    'genre:Survival=3,Action=1,Puzzle=1 | players:Single-player & co-op=3,Single-player=2 | status:Finished=1,Playing=1,Set aside=1',
+  );
+  assert.equal(
+    now(
+      "(c => c.ticks.map(([f, n]) => f.id + '=' + n).join() + ' | ' + c.years.map(y => y.field.id + ':' + y.rows.map(r => r.join('=')).join(',')).join())(collectionCharts(steamSet, games()))",
+    ),
+    'achievements=1,favourite=1 | acquired:2026=2,2020=1,2019=1,2012=1',
+  );
+  assert.equal(now("collectionCharts(catalogSchema('set-puzzles'), []).choices.length"), 0);
+  assert.equal(now('itemAddedDays(state.history, games()).length'), 1);
+
+  // An answer gives a thing its stage, and a star with it; one the collection does not
+  // list is not saved. What comes back is the change, to be taken back.
+  now("var passed = passSetItem('item-sub', 'Endless', true)");
+  assert.equal(
+    now("(r => r.data.status + '|' + r.data.favourite)(games().find(r => r.id === 'item-sub'))"),
+    'Endless|true',
+  );
+  assert.equal(now('passItems(games(), steamSet).length'), 2);
+  assert.equal(now("passSetItem('item-sub2', 'Asleep')"), null);
+  assert.equal(now('passed.after === state && passed.before !== state'), true);
+
+  // Books, on a fresh copy of the invented catalog.
+  const sorting = withCatalog();
+  sorting.load(...everyPage);
+  const go = sorting.run;
+  const short = (ids) => ids.replaceAll('source-row-', '').replace(/acquisition-[\w-]+/, 'new');
+  const pile = (extra = '') =>
+    short(go("passBooks(active(), 'Ann', shelfWalk()" + extra + ').map(r => r.id).join()'));
+  // In the order the books stand, shelf by shelf; then those with no shelf, a series
+  // together and in the order of its volumes.
+  assert.equal(pile(), 'new,2,3,10,12,6,8,7,9,4,11');
+  assert.equal(pile(", ['source-row-3', 'source-row-6']"), 'new,2,10,12,8,7,9,4,11');
+  assert.equal(
+    short(
+      go(
+        "(p => passSeries(p, p.find(r => r.id === 'source-row-6')).map(r => r.id).join())(passBooks(active(), 'Ann', shelfWalk()))",
+      ),
+    ),
+    '8,7',
+  );
+  assert.equal(go("passSeries(active(), active().find(r => r.id === 'source-row-2')).length"), 0);
+  // Read this year counts in this year; read before counts in no year at all.
+  const thisYear = String(new Date().getFullYear());
+  go("var read = passMark(['source-row-6', 'source-row-8'], 'Ann', 'year')");
+  assert.equal(
+    go("JSON.stringify(state.records.find(r => r.id === 'source-row-6').readers)"),
+    JSON.stringify([{ name: 'Ann', status: 'Finished', note: '', finished: thisYear }]),
+  );
+  assert.equal(go('booksFinishedIn(state.history, lendable(), ' + thisYear + ", 'Ann').length"), 2);
+  go("var before = passMark(['source-row-2'], 'Ann', 'before')");
+  assert.equal(
+    go("JSON.stringify(state.records.find(r => r.id === 'source-row-2').readers)"),
+    JSON.stringify([{ name: 'Ann', status: 'Finished', note: '' }]),
+  );
+  assert.equal(go("finishes(state.history, lendable()).filter(f => f.key === 'ann').length"), 2);
+  assert.equal(go("finishedWhen('source-row-2', 'Ann')"), null);
+  assert.equal(go('JSON.stringify(state.history.at(-1))').includes('"action":"read before"'), true);
+  assert.equal(
+    go("describeChange(state.history.at(-1), 'The Lighthouse Almanac').text"),
+    'Ann had read The Lighthouse Almanac before',
+  );
+  assert.equal(go('entryReaders(state.history.at(-1)).join()'), 'ann');
+  go(
+    "passMark(['source-row-3'], 'Ann', 'Reading'); passMark(['source-row-10'], 'Ann', 'Want to read')",
+  );
+  assert.equal(pile(), 'new,12,7,9,4,11');
+  // What is saved is a library every device accepts; another reader's pile is untouched.
+  assert.equal(go('validateBackup(structuredClone(state)).records.length > 0'), true);
+  assert.equal(
+    short(go("passBooks(active(), 'Ben', shelfWalk()).map(r => r.id).join()")).split(',').length,
+    11,
+  );
+  assert.equal(
+    go("passMark(['source-row-12'], 'Ann', 'Asleep') || passMark(['source-row-12'], '', 'year')"),
+    null,
+  );
+  // An answer already given is not saved twice, and the latest can be taken back.
+  assert.equal(go("passMark(['source-row-2'], 'Ann', 'before')"), null);
+  go('undoLast(state.undoNothing)');
+  go("var last = passMark(['source-row-12'], 'Ann', 'year'); undoLast(last)");
+  assert.equal(pile(), 'new,12,7,9,4,11');
+
+  // A series waiting for a shelf is one row, in the order of its volumes.
+  assert.equal(
+    short(
+      go(
+        "unshelvedSeries(looseEnds().misplaced).map(g => g.series + ':' + g.copies.map(r => r.id).join('+')).join()",
+      ),
+    ),
+    'Starfall:6+8+7',
+  );
+  assert.equal(
+    go(
+      "(c => [volumeSpan(c), volumeSpan(c.slice(0, 2)), volumeSpan(c.slice(0, 1)), volumeSpan([])].join('|'))(unshelvedSeries(looseEnds().misplaced)[0].copies)",
+    ),
+    '|volumes 1 to 7|volume 1|',
+  );
+  // It is offered the bookcase with the fewest books, or the one that holds some of it.
+  go('var cases = shelfAreas(active()).filter(a => !noBookcase.includes(a))');
+  assert.equal(go("seriesBookcase(active(), 'Starfall', cases)"), 'Garage');
+  go("var placed = placeTogether(['source-row-6', 'source-row-8'], 'Pretty Side', 'P03')");
+  assert.equal(go('placed.moved'), 2);
+  assert.equal(
+    go("active().filter(r => r.data['Shelf Code'] === 'P03').map(r => r.data.Title).join()"),
+    'Starfall, Vol. 1,Starfall, Vol. 7',
+  );
+  assert.equal(
+    go("state.history.slice(-2).map(h => h.action + ':' + h.after).join()"),
+    'move shelf:Pretty Side · P03,move shelf:Pretty Side · P03',
+  );
+  assert.equal(go("seriesBookcase(active(), 'Starfall', cases)"), 'Pretty Side');
+  // One left is no longer a series of its own; putting books where they are moves nothing.
+  assert.equal(go('unshelvedSeries(looseEnds().misplaced).length'), 0);
+  assert.equal(go("placeTogether(['source-row-6'], 'Pretty Side', 'P03')"), null);
+  go('undoLast(placed)');
+  assert.equal(go('unshelvedSeries(looseEnds().misplaced)[0].copies.length'), 3);
+
+  // The library's own year, from its history: what was shelved, checked and added, on how
+  // many days, and the day most was done. Another year's work and an undo are left out.
+  go(`var told = [
+    { id: 'a', action: 'move shelf', at: '2026-03-01T12:00:00' },
+    { id: 'a', action: 'move shelf', at: '2026-03-01T13:00:00' },
+    { id: 'b', action: 'move shelf', at: '2026-03-02T12:00:00' },
+    { action: 'shelf check', location: 'Garage · G01', at: '2026-03-01T14:00:00' },
+    { action: 'shelf check', location: 'Garage · G01', at: '2026-04-09T14:00:00' },
+    { id: 'c', action: 'add', at: '2026-04-09T15:00:00' },
+    { id: 'g', action: 'add item', at: '2026-04-09T15:00:00' },
+    { id: 'h', action: 'add item', at: '2026-04-09T15:00:00' },
+    { id: 'c', action: 'archive', at: '2026-04-09T16:00:00' },
+    { action: 'undo', at: '2026-04-09T17:00:00' },
+    { id: 'z', action: 'move shelf', at: '2025-03-01T12:00:00' },
+    { id: 'y', action: 'move shelf', at: 'never' },
+    null,
+  ], things = [{ id: 'g', collectionId: 'set-games' }, { id: 'h', collectionId: 'set-games' }, { id: 'c' }]`);
+  assert.equal(
+    go(
+      "(y => [y.changes, y.shelved, y.moves, y.shelves, y.checks, y.books, y.items.map(i => i.join(':')).join(), y.archived, y.days, y.busiest.day, y.busiest.count].join('|'))(libraryYear(told, things, 2026))",
+    ),
+    '9|2|3|1|2|1|set-games:2|1|3|2026-04-09|5',
+  );
+  assert.equal(
+    go("libraryYear(told, things, 2026).months.filter(([, n]) => n).map(m => m.join('=')).join()"),
+    '2026-03=4,2026-04=5',
+  );
+  assert.equal(go('libraryYear(told, things, 2024).busiest'), null);
+  assert.equal(
+    go(
+      'libraryBuilt(libraryYear(told, things, 2026)) + "|" + libraryBuilt(libraryYear([...told, ...Array.from({ length: 6 }, (_, i) => ({ id: "m" + i, action: "move shelf", at: "2026-05-01T10:00:00" }))], things, 2026))',
+    ),
+    'false|true',
+  );
+  assert.equal(
+    go('libraryLine(libraryYear(told, things, 2026), 2026)'),
+    'In 2026 the library itself took shape: 2 copies put on a shelf, 1 shelf checked, 3 things added, over 3 days.',
+  );
+  assert.equal(go('libraryLine(libraryYear(told, things, 2024), 2024)'), '');
+  // Its title card shows what came in or was shelved that year, each thing once.
+  assert.equal(
+    go(
+      "libraryCovers([...told, { id: 'g', action: 'move shelf', at: '2026-06-01T10:00:00' }], things, 2026).map(r => r.id).join()",
+    ),
+    'g,c,h',
+  );
+  // The page has what these are drawn in.
+  for (const id of ['pass-dialog', 'series-place', 'insight-set', 'review-pass', 'pass-books'])
+    assert.match(script('index.html'), new RegExp('id="' + id + '"'), id);
+  console.log(
+    'PASS: a pile sorted one press at a time, a series placed at once, the year the library was built, and charts for every collection.',
   );
 
   // ---- The page itself ---------------------------------------------------------

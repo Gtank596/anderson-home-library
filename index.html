@@ -85,6 +85,7 @@
     <link rel="preload" as="script" href="shelve.js" />
     <link rel="preload" as="script" href="tidy.js" />
     <link rel="preload" as="script" href="steam-fill.js" />
+    <link rel="preload" as="script" href="quick-pass.js" />
     <link rel="preload" as="script" href="whats-new.js" />
     <link rel="preload" as="script" href="updates.js" />
     <link rel="preload" as="script" href="navigation.js" />
@@ -589,6 +590,10 @@
               maxlength="80" /></label
           ><datalist id="reader-names"></datalist><button>Open profile</button>
         </form>
+        <!-- Says what a reader has read, a book at a time (quick-pass.js). -->
+        <button type="button" id="pass-books" class="chip bookcase-done">
+          Quick pass: say what you have read
+        </button>
         <section id="profile-lists" aria-live="polite"></section>
         <button id="family-timeline">
           <svg class="ui-icon" aria-hidden="true"><use href="#icon-archive"></use></svg> Family
@@ -821,6 +826,9 @@
         </div>
         <!-- All time: the collection, the lending and the reading in charts (insights.js). -->
         <div id="review-all" hidden>
+          <label id="insight-set-label" class="insight-set" hidden
+            >Charts of<select id="insight-set"></select
+          ></label>
           <div id="insight-figures" class="stats"></div>
           <div id="insight-charts" class="insight-grid"></div>
         </div>
@@ -850,6 +858,9 @@
             books on the Collection and choose <strong>Finished&hellip;</strong> to say they were
             read in a year gone by.
           </p>
+          <button type="button" id="review-pass" class="chip bookcase-done" hidden>
+            Quick pass: say what you have read
+          </button>
         </div>
       </section>
       <!-- What is left to put right once the shelves are scanned (tidy.js). -->
@@ -1222,6 +1233,50 @@
       <h2 id="whats-new-heading">What&rsquo;s new</h2>
       <div id="whats-new-body" class="whats-new-body"></div>
       <button type="button" id="whats-new-done" class="chip bookcase-done">Got it</button>
+    </dialog>
+    <!-- A pile gone through one thing at a time, one press each (quick-pass.js). -->
+    <dialog id="pass-dialog" class="pass" aria-labelledby="pass-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="pass-heading">Quick pass</h2>
+      <label id="pass-who-label" hidden>Whose reading<select id="pass-who"></select></label>
+      <p id="pass-progress" class="small" role="status"></p>
+      <div class="pass-track" aria-hidden="true"><span id="pass-bar"></span></div>
+      <div id="pass-card" class="pass-card"></div>
+      <div id="pass-buttons" class="pass-buttons"></div>
+      <p class="pass-foot">
+        <button type="button" id="pass-back" class="chip">Back</button>
+        <button type="button" id="pass-skip" class="chip">Skip</button>
+      </p>
+    </dialog>
+    <!-- A whole series put on a shelf with one press of its cubby (tidy.js). -->
+    <dialog id="series-place" class="series-place" aria-labelledby="series-place-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="series-place-heading">Place a series</h2>
+      <p id="series-place-what" class="small" role="status"></p>
+      <div id="series-place-tools" class="series-place-tools">
+        <label>Bookcase<select id="series-place-area"></select></label>
+        <label id="series-place-upto-label"
+          >This press takes<select id="series-place-upto"></select
+        ></label>
+      </div>
+      <p id="series-place-hint" class="small">
+        Press the cubby they go in. To split a long run, choose where this press stops: the rest
+        wait for the next one.
+      </p>
+      <div id="series-place-grid" class="series-place-grid"></div>
+      <p class="series-place-foot">
+        <span id="series-place-said" role="status"></span>
+        <button type="button" id="series-place-undo" class="chip" hidden>Undo</button>
+        <button type="button" id="series-place-done" class="chip bookcase-done">Done</button>
+      </p>
     </dialog>
     <!-- One value for several things of a collection at once (select.js). -->
     <dialog id="bulk-set" aria-labelledby="bulk-set-heading">

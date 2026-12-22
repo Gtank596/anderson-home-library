@@ -173,6 +173,9 @@ function renderCollections() {
         collectionGlyph('calendar') +
         ' Fill in from Steam</button>'
       : '') +
+    (schema && stageField(schema) && typeof openPass === 'function'
+      ? '<button type="button" data-pass>' + collectionGlyph('edit') + ' Quick pass</button>'
+      : '') +
     (schema
       ? '<button type="button" data-configure>' +
         collectionGlyph('edit') +
@@ -239,10 +242,21 @@ function renderCollections() {
   // How far along the collection is, a stage at a time. A press narrows the page to one.
   const stage = stageField(schema),
     stages = stageCounts(schema, rows);
-  $('#custom-stages').hidden = stages.length < 2;
+  // What has no stage yet can be given one a thing at a time (quick-pass.js).
+  const unset = stage ? rows.filter((r) => !stage.choices.includes(r.data[stage.id])).length : 0,
+    passChip =
+      unset && typeof openPass === 'function'
+        ? '<button type="button" class="chip" data-pass>Quick pass · ' + unset + ' to sort</button>'
+        : '';
+  $('#custom-stages').hidden = stages.length < 2 && !passChip;
   $('#custom-stages').innerHTML =
     stages.length < 2
-      ? ''
+      ? passChip &&
+        '<p class="small">None of these has a ' +
+          esc(stage.label.toLowerCase()) +
+          ' yet. A quick pass asks about each in turn, one press each.</p><div class="stage-keys">' +
+          passChip +
+          '</div>'
       : '<div class="stage-bar" aria-hidden="true">' +
         stages.map(([name]) => '<span data-stage-part="' + esc(name) + '"></span>').join('') +
         '</div><div class="stage-keys">' +
@@ -263,6 +277,7 @@ function renderCollections() {
               '</span></button>',
           )
           .join('') +
+        passChip +
         '</div>';
   // A part's width is its share, and its shade its place in the order: set here, since
   // the page allows no styles written into its markup.
@@ -415,6 +430,7 @@ $('#custom-filters').onchange = (e) => {
   renderCollections();
 };
 $('#custom-stages').onclick = (e) => {
+  if (e.target.closest('[data-pass]')) return openPass(selectedSet);
   const button = e.target.closest('[data-stage]'),
     stage = stageField(catalogSchema(selectedSet));
   if (!button || !stage) return;
@@ -527,7 +543,10 @@ $('#collection-options').onclick = (e) => {
   else if (b.hasAttribute('data-csv')) importCollectionCSV(catalogSchema(selectedSet));
   else if (b.hasAttribute('data-retail')) retailScanner(catalogSchema(selectedSet));
   else if (b.hasAttribute('data-steam-fill')) openSteamFill(catalogSchema(selectedSet));
-  else if (b.dataset.set) chooseCollection(b.dataset.set);
+  else if (b.hasAttribute('data-pass')) {
+    $('#collection-menu').open = false;
+    openPass(selectedSet);
+  } else if (b.dataset.set) chooseCollection(b.dataset.set);
   else {
     $('#collection-menu').open = false;
     openBuilder(b.hasAttribute('data-configure') ? catalogSchema(selectedSet) : null);

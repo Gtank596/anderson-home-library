@@ -251,7 +251,7 @@ const undoParts = ['records', 'wishes', 'collections', 'shelves', 'layouts'];
  * Takes back the last change that offered an undo. It still applies after the change has
  * been shared, as long as nothing else has changed the library since.
  */
-function undoLast(change = undoChange) {
+function undoLast(change = undoChange, quiet = false) {
   if (!change) return;
   undoChange = null;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -272,7 +272,8 @@ function undoLast(change = undoChange) {
     options();
     render();
     $('#loan-notice').textContent = '';
-    if (typeof toast === 'function') toast('Undone.');
+    // A page that shows the change going back itself asks for no message.
+    if (!quiet && typeof toast === 'function') toast('Undone.');
   }
 }
 /**

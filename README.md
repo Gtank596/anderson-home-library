@@ -299,7 +299,7 @@ A book found there that belongs elsewhere can be moved in without leaving the ch
 - **Possible doubles**: two entries that look like one book, one of them added in the app. **Merge** keeps the fuller entry, the shelf it was scanned on and its ISBN, and archives the other, which can be brought back from Corrections & archives. **They are two books** takes the pair off the list on this device. Two copies the catalog itself lists are never offered, nor are entries with different ISBNs or bindings.
 - **Shelves to finish**: shelves with books put on them since their last check. **Mark it done** records every book placed there as found.
 - **Never scanned**: listed on a checked shelf and not found there. **It is here** records it; **Misplaced** sends it to wait.
-- **Not on a shelf**: Misplaced, or with no place. **Place it** puts one on a shelf by hand.
+- **Not on a shelf**: Misplaced, or with no place. **Place it** puts one on a shelf by hand. A series with two or more books waiting has a row of its own: **Place the series** shows a bookcase, and a press on a cubby puts the books there. It offers the bookcase that already holds some of the series, or else the emptiest one. To split a long run, choose where the press stops ("volume 23"); the rest wait for the next press. **Undo** takes the latest press back.
 - **Thin details**: a book added in the app without an author or binding, or with an untidy title. **Look it up** asks Open Library by its ISBN and shows what it would add; nothing is saved until you press **Save**.
 - **Without an ISBN**: books that have a place and no ISBN, with the way into **Add ISBNs shelf by shelf**. These are not counted as loose ends, since older books never have one.
 
@@ -349,6 +349,8 @@ Things to know:
 
 On any book's page you can also set **Want to read**, **Reading** or **Finished** for any reader and save a note.
 
+**Quick pass**, at the top of the Reading room, asks a reader what they have read, one book at a time and one press each: **Read this year**, **Read before**, **Reading now** or **Want to read**. It goes shelf by shelf in the order the books stand, one copy standing for every copy of the same book. A tick under a book of a series gives the same answer to the rest of the series still in the pile. **Skip** leaves a book for later, on this device only, and **Back** takes the latest answer back. Whatever has an answer has left the pile, so a pass can be stopped anywhere and picked up again. A book read this year counts towards the year's goal; one read before counts in no year, until its page is told when. At a keyboard the answers are also the keys 1 to 4.
+
 **What next?** works from ratings. In order, it suggests:
 
 1. the next volume of a series the reader is in;
@@ -380,7 +382,7 @@ A year with no day counts for goals and the Year in review, but cannot be placed
 - month by month;
 - the genres and authors read most;
 - the year's awards: the top-rated book, the series most read, the most-lent book and the longest loan, and for the family the reader who read most;
-- what the library gained and lent.
+- what was done to the library itself, from its history: how many copies were put on a shelf, how many shelves were checked, what was added to each collection and lent, how many days it was worked on and which was the biggest, and the work month by month. In a year with fewer than five books read this comes straight after the title; in a year with none, the title card itself is **The year the library was built**.
 
 Under the cards is everything finished that year. **Save as a picture** downloads a summary with up to four covers, in the colours you are using. In December a line on the home screen leads to the year so far, and in January to the year just ended.
 
@@ -421,6 +423,8 @@ The change history every device already keeps and shares, in plain words and new
 - **Added, month by month** and **Lent, month by month**, over the last twelve months, each with a table of the same numbers. A loan that was undone is still counted in the month it was made.
 - **Finished, by reader**, from the reading statuses saved on each book.
 
+**Charts of** chooses another collection. Its page has a ranked list for every field with choices that has two or more in use (a genre, how many play, a status), one for each date by year, what was added month by month, and what each reader has watched, played or completed. A bar opens that collection narrowed to it.
+
 The catalog's original copies carry no date of their own, so "added" counts copies added through the app and acquisitions the catalog dates.
 
 ## Puzzles, movies and your own collections
@@ -438,6 +442,7 @@ Open the picker at the top of the collection page to switch between Books, Puzzl
 - **Create collection** starts from a blank layout or a template: Puzzles, Movies or Games. Fields can be text, number, date, photo, checkbox or choice. Choose which field is the card title, which photo is the cover, and up to three details to show on the card. The preview uses a saved item when there is one.
 - The Games template is for games bought to download: genre, how many play, a status, the platform, the day you got it, and ticks for all achievements and a favourite. It has no storage place, so its page counts games and how many are played instead of shelves and loans, and a game cannot be lent. A game that carries its **Steam app ID** (the number in its address in the Steam shop) has three links on its page. **Open in Steam** opens it in the Steam program, and is there on a computer only. **Steam store page** and **Steam news** open its page and its news in the Steam shop on the web, on any device; a phone set to open Steam's links in the Steam app shows them there.
 - **Fill in from Steam**, in a games collection's menu, reads the text of Steam's licences page: on Steam's website, **Account details**, then **View licenses and product key activations**, copied whole and pasted in. It gives each game it can name the day it was got, and lists what the account owns that is not in the collection, to be ticked and added. Nothing is sent anywhere and no password is asked for.
+- **Quick pass**, for a collection whose things have a **Status**: one thing at a time, with a button for each status and a tick for a favourite. It is in the collection's menu and beside the strip of stages, which says how many are left to sort.
 - **Sort by** puts a collection's page in order: by title, by any field with choices, by a date with the newest first, by a number, or by the family's rating. The order is kept on this device for each collection.
 - **Select**, then **Set…**, gives several things of one collection the same value at once: a status, a genre, a tick. A thing with a **Status** has its choices as buttons at the top of its own page, set in one press.
 - While covers are still arriving from the family's other devices, the page says how many are on this device so far.

@@ -2828,3 +2828,155 @@ button.sync-chip:hover {
   width: auto;
   margin-top: 0.7rem;
 }
+
+/* ---- The quick pass: one thing at a time, one press each (quick-pass.js) ----------------------- */
+.pass {
+  max-width: 34rem;
+}
+.pass-track {
+  height: 6px;
+  margin: 0.4rem 0 1.1rem;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+#pass-bar {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+  transition: width 0.2s;
+}
+.pass-card {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  min-height: 12rem;
+}
+.pass-cover {
+  flex: 0 0 7.5rem;
+}
+.pass-words {
+  flex: 1;
+  min-width: 0;
+}
+.pass-words h3 {
+  margin: 0 0 0.3rem;
+  font:
+    1.25rem/1.25 Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.pass-words p {
+  margin: 0 0 0.3rem;
+}
+.pass-tick {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 0.4rem;
+}
+.pass-end {
+  font-size: 1.1rem;
+}
+.pass-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+.pass-answer {
+  min-height: 3.4rem;
+  font-weight: 600;
+}
+.pass-buttons .pass-answer:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.pass-foot,
+.series-place-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1rem 0 0;
+}
+#pass-books,
+#review-pass {
+  margin: 0.75rem 0;
+}
+
+/* ---- A series put on a shelf with one press of its cubby (tidy.js) ------------------------------ */
+.tidy-series {
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.series-place-tools:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+.series-place-tools label {
+  flex: 1 1 11rem;
+}
+.series-place-tools select {
+  display: block;
+  width: 100%;
+}
+.series-place-grid:not([hidden]) {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+}
+.series-cubby {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  align-items: flex-start;
+  min-width: 0;
+  min-height: 3.6rem;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+}
+button.series-cubby:hover,
+button.series-cubby:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-ring);
+}
+.series-cubby small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.series-cubby--other {
+  border-style: dashed;
+  opacity: 0.7;
+}
+@media (max-width: 560px) {
+  .series-place-grid--tight .series-cubby {
+    padding: 0.35rem 0.3rem;
+  }
+  .series-place-grid--tight .series-cubby-word {
+    display: none;
+  }
+}
+#series-place-said {
+  flex: 1 1 12rem;
+}
+
+/* ---- Which collection the charts are about (insights.js) ----------------------------------------- */
+.insight-set:not([hidden]) {
+  display: block;
+  max-width: 20rem;
+  margin-top: 1rem;
+}
+.insight-set select {
+  display: block;
+  width: 100%;
+}

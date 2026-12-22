@@ -5,6 +5,16 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-22T14:55',
+    notes: [
+      'Quick pass, in the Reading room: one book at a time, one press each, to say what you have read. Books read this year count towards your goal.',
+      'Quick pass for a collection with a status: sort your games into playing, finished and the rest, and star your favourites.',
+      'Loose ends can place a whole series at once: press its cubby on the bookcase, and split a long run across two.',
+      'The Year in review tells how the library itself was built: what was shelved, checked and added, and on which day most.',
+      'All time has charts for every collection, not only books.',
+    ],
+  },
+  {
     at: '2026-12-20T21:00',
     notes: [
       'Taking a new version no longer asks you to sign in again.',

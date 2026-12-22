@@ -102,6 +102,106 @@ function yearReview(history, records, year, reader = '', today = localDay(), add
     added: [...added.values()].filter(inYear).length,
   };
 }
+/**
+ * What was done to the library itself in a year, as its history tells it:
+ * { changes, shelved, moves, shelves, checks, books, items, archived, days, busiest, months }.
+ * `shelved` is how many copies were given a shelf and `moves` how many times; `shelves` how
+ * many shelves were checked and `checks` how many times; `books` how many books were added
+ * and `items` what was added to each other collection, as [[collection id, count], ...];
+ * `busiest` is the day with the most changes, as { day, count }, and `months` the changes
+ * in each month of the year.
+ */
+function libraryYear(history, records, year) {
+  const byId = new Map(records.map((r) => [r.id, r])),
+    moved = new Set(),
+    checked = new Set(),
+    perDay = new Map(),
+    items = [],
+    built = {
+      changes: 0,
+      shelved: 0,
+      moves: 0,
+      shelves: 0,
+      checks: 0,
+      books: 0,
+      items: [],
+      archived: 0,
+      days: 0,
+      busiest: null,
+      months: [],
+    };
+  for (const h of history) {
+    if (!h || typeof h.at !== 'string' || !Number.isFinite(Date.parse(h.at))) continue;
+    const day = localDay(new Date(h.at));
+    if (!day.startsWith(year + '-') || h.action === 'undo') continue;
+    built.changes++;
+    perDay.set(day, (perDay.get(day) || 0) + 1);
+    if (h.action === 'move shelf') {
+      built.moves++;
+      moved.add(h.id);
+    } else if (h.action === 'shelf check') {
+      built.checks++;
+      checked.add(h.location);
+    } else if (h.action === 'archive') built.archived++;
+    else if (['add', 'add item', 'batch barcode add', 'CSV import'].includes(h.action)) {
+      const set = byId.get(h.id)?.collectionId;
+      if (set) items.push(set);
+      else built.books++;
+    }
+  }
+  built.shelved = moved.size;
+  built.shelves = checked.size;
+  built.items = mostOf(items);
+  built.days = perDay.size;
+  const top = [...perDay].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  built.busiest = top ? { day: top[0], count: top[1] } : null;
+  built.months = perMonth(
+    [...perDay].flatMap(([day, n]) => Array(n).fill(day)),
+    Array.from({ length: 12 }, (_, i) => year + '-' + String(i + 1).padStart(2, '0')),
+  );
+  return built;
+}
+/** Whether enough was done to the library in a year for that to be worth telling. */
+const libraryBuilt = (built) =>
+  built.shelved + built.books + built.checks + built.items.reduce((sum, [, n]) => sum + n, 0) >= 10;
+/** The one line that sums that work up. */
+function libraryLine(built, year) {
+  const count = (n, one, many) => n + ' ' + (n === 1 ? one : many),
+    added = built.books + built.items.reduce((sum, [, n]) => sum + n, 0);
+  const parts = [
+    built.shelved && count(built.shelved, 'copy', 'copies') + ' put on a shelf',
+    built.shelves && count(built.shelves, 'shelf', 'shelves') + ' checked',
+    added && count(added, 'thing', 'things') + ' added',
+  ].filter(Boolean);
+  return parts.length
+    ? 'In ' +
+        year +
+        ' the library itself took shape: ' +
+        parts.join(', ') +
+        ', over ' +
+        count(built.days, 'day', 'days') +
+        '.'
+    : '';
+}
+/**
+ * Up to twelve things that came into the library, or onto a shelf, in a year, for the
+ * covers of its title card: those with a picture first, and the latest first among them.
+ */
+function libraryCovers(history, records, year, limit = 12) {
+  const byId = new Map(records.map((r) => [r.id, r])),
+    found = new Map();
+  for (const h of history) {
+    if (!h || typeof h.at !== 'string' || !byId.has(h.id)) continue;
+    if (!['add', 'add item', 'batch barcode add', 'CSV import', 'move shelf'].includes(h.action))
+      continue;
+    if (localDay(new Date(h.at)).startsWith(year + '-')) found.set(h.id, h.at);
+  }
+  const picture = (id) => (copyPicture(byId.get(id)) ? 1 : 0);
+  return [...found]
+    .sort((a, b) => picture(b[0]) - picture(a[0]) || b[1].localeCompare(a[1]))
+    .slice(0, limit)
+    .map(([id]) => byId.get(id));
+}
 /** The years there is anything to say about, the latest first, with this year. */
 function reviewYears(history, today = localDay(), records = []) {
   const years = new Set([Number(today.slice(0, 4))]);
@@ -245,6 +345,13 @@ function drawReview() {
   const who = review.reader || 'The family',
     n = review.finished.length,
     lines = reviewLines(review);
+  // A year with no reading to tell of may still be the year the library was put in order.
+  // With only a few books read, that work is still told straight after the title.
+  const built = libraryYear(state.history, state.records, review.year),
+    thin = n === 0 && libraryBuilt(built),
+    early = n < 5 && libraryBuilt(built);
+  if (thin) lines.unshift(libraryLine(built, review.year));
+  else if (early) lines.push(libraryLine(built, review.year));
   const copy = (r) =>
     '<button type="button" class="copy-link" data-copy="' +
     esc(r.id) +
@@ -268,23 +375,107 @@ function drawReview() {
       )
       .join('') +
     '</ol>';
+  const row = (name, words) =>
+    '<li><span class="award-name">' + esc(name) + '</span><span>' + esc(words) + '</span></li>';
+  const count = (k, one, many) => k + ' ' + (k === 1 ? one : many);
+  const added = built.books + built.items.reduce((sum, [, k]) => sum + k, 0);
   const cards = [
-    // The year at a glance, over the covers of what was read.
-    '<section class="story-card story-title"><div class="story-collage" aria-hidden="true">' +
-      [...review.finished]
-        .reverse()
-        .slice(0, 12)
-        .map((f) => coverTile(f.record))
-        .join('') +
-      '</div><div class="story-over"><h2>' +
-      (review.reader && typeof faceHtml === 'function' ? faceHtml(review.reader) + ' ' : '') +
-      esc(who + ' in ' + review.year) +
-      '</h2><p class="review-figure">' +
-      n +
-      '</p><p class="review-lead">' +
-      esc(n === 1 ? 'book finished' : 'books finished') +
-      '</p></div></section>',
+    thin
+      ? // The year at a glance, over the covers of what came into the library.
+        '<section class="story-card story-title"><div class="story-collage" aria-hidden="true">' +
+        libraryCovers(state.history, everything, review.year)
+          .map((r) => coverTile(r))
+          .join('') +
+        '</div><div class="story-over"><h2>' +
+        esc('The year the library was built') +
+        '</h2><p class="review-figure">' +
+        (built.shelved || added) +
+        '</p><p class="review-lead">' +
+        esc(
+          (built.shelved
+            ? built.shelved === 1
+              ? 'copy put on its shelf'
+              : 'copies put on their shelves'
+            : added === 1
+              ? 'thing added'
+              : 'things added') +
+            ' in ' +
+            review.year,
+        ) +
+        '</p></div></section>'
+      : // The year at a glance, over the covers of what was read.
+        '<section class="story-card story-title"><div class="story-collage" aria-hidden="true">' +
+        [...review.finished]
+          .reverse()
+          .slice(0, 12)
+          .map((f) => coverTile(f.record))
+          .join('') +
+        '</div><div class="story-over"><h2>' +
+        (review.reader && typeof faceHtml === 'function' ? faceHtml(review.reader) + ' ' : '') +
+        esc(who + ' in ' + review.year) +
+        '</h2><p class="review-figure">' +
+        n +
+        '</p><p class="review-lead">' +
+        esc(n === 1 ? 'book finished' : 'books finished') +
+        '</p></div></section>',
   ];
+  // What was done to the library itself: told last in a year of reading, and straight
+  // after the title in a year that was spent building it.
+  const libraryCards = [];
+  if (review.added || review.lent || libraryBuilt(built))
+    libraryCards.push(
+      card(
+        'The library in ' + review.year,
+        '<ul class="awards">' +
+          (built.shelved
+            ? row(
+                'Put on a shelf',
+                count(built.shelved, 'copy', 'copies') +
+                  (built.moves > built.shelved ? ', in ' + built.moves + ' moves' : ''),
+              )
+            : '') +
+          (built.shelves
+            ? row(
+                'Shelves checked',
+                built.shelves +
+                  (built.checks > built.shelves ? ', ' + built.checks + ' times in all' : ''),
+              )
+            : '') +
+          (review.added ? row('Added', count(review.added, 'copy', 'copies')) : '') +
+          built.items
+            .map(([id, k]) => row(catalogSchema(id)?.name || 'Other', k + ' added'))
+            .join('') +
+          (built.archived
+            ? row('Archived or merged', count(built.archived, 'entry', 'entries'))
+            : '') +
+          (review.lent ? row('Lent', count(review.lent, 'loan', 'loans')) : '') +
+          (libraryBuilt(built) ? row('Worked on', 'on ' + count(built.days, 'day', 'days')) : '') +
+          (libraryBuilt(built) && built.busiest
+            ? row(
+                'The biggest day',
+                new Date(built.busiest.day + 'T12:00:00').toLocaleDateString(undefined, {
+                  day: 'numeric',
+                  month: 'long',
+                }) +
+                  ' · ' +
+                  count(built.busiest.count, 'change', 'changes'),
+              )
+            : '') +
+          '</ul>',
+      ),
+    );
+  if (libraryBuilt(built))
+    libraryCards.push(
+      '<section class="story-card story-months">' +
+        monthColumns(
+          'The work, month by month',
+          'Every change made to the library, in the month it was made.',
+          built.months,
+          'changes',
+        ) +
+        '</section>',
+    );
+  if (early) cards.push(...libraryCards);
   if (review.last || n)
     cards.push(
       card(
@@ -404,26 +595,7 @@ function drawReview() {
           '</ul>',
       ),
     );
-  if (review.added || review.lent)
-    cards.push(
-      card(
-        'The library in ' + review.year,
-        '<ul class="awards">' +
-          (review.added
-            ? '<li><span class="award-name">Added</span><span>' +
-              review.added +
-              (review.added === 1 ? ' copy' : ' copies') +
-              '</span></li>'
-            : '') +
-          (review.lent
-            ? '<li><span class="award-name">Lent</span><span>' +
-              review.lent +
-              (review.lent === 1 ? ' loan' : ' loans') +
-              '</span></li>'
-            : '') +
-          '</ul>',
-      ),
-    );
+  if (!early) cards.push(...libraryCards);
   $('#review-story').innerHTML = cards.join('');
   $('#review-story').setAttribute(
     'aria-label',
@@ -467,6 +639,7 @@ function drawReview() {
       '</div></section>'
     : '';
   $('#review-note').hidden = n > 0;
+  $('#review-pass').hidden = n > 0 || !knownReaders().length;
   $('#review-story').scrollLeft = 0;
 }
 $('#review-year').onchange = (e) => {
@@ -474,6 +647,7 @@ $('#review-year').onchange = (e) => {
   if (!reviewAll) reviewYear = Number(e.target.value);
   drawReview();
 };
+$('#review-pass').onclick = () => openPass('', reviewReader || '');
 $('#review-reader').onchange = (e) => {
   reviewReader = e.target.value;
   drawReview();

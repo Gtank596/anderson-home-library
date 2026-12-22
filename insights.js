@@ -57,6 +57,66 @@ function readerTotals(records) {
     (a, b) => b.Finished - a.Finished || a.name.localeCompare(b.name),
   );
 }
+/**
+ * What there is to chart about one of the other collections:
+ * { choices: [{ field, rows }], ticks: [[field, count]], years: [{ field, rows }], done }.
+ * `choices` has a ranked list for every field with choices that has two or more in use, `ticks` how many
+ * carry each tick, `years` how many fall in each year of every date ("Got it on"), the
+ * latest first, and `done` how many each reader has finished, watched or played.
+ */
+function collectionCharts(schema, rows) {
+  const visible = schema.fields.filter((f) => !f.hidden),
+    count = (values) => {
+      const counts = new Map();
+      for (const v of values) if (v) counts.set(v, (counts.get(v) || 0) + 1);
+      return counts;
+    };
+  return {
+    choices: visible
+      .filter((f) => f.type === 'choice')
+      .map((field) => ({
+        field,
+        rows: [...count(rows.map((r) => String(r.data[field.id] ?? '')))].sort(
+          (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+        ),
+      }))
+      // One value alone says nothing a chart is needed for.
+      .filter((chart) => chart.rows.length > 1),
+    ticks: visible
+      .filter((f) => f.type === 'checkbox')
+      .map((field) => [field, rows.filter((r) => r.data[field.id] === true).length])
+      .filter(([, n]) => n),
+    years: visible
+      .filter((f) => f.type === 'date')
+      .map((field) => ({
+        field,
+        rows: [
+          ...count(
+            rows.map((r) =>
+              /^\d{4}-/.test(r.data[field.id] ?? '') ? r.data[field.id].slice(0, 4) : '',
+            ),
+          ),
+        ].sort((a, b) => b[0].localeCompare(a[0])),
+      }))
+      .filter((chart) => chart.rows.length),
+    done: readerTotals(rows)
+      .filter((r) => r.Finished)
+      .map((r) => [r.name, r.Finished]),
+  };
+}
+/** The day each thing of a collection was added, as its history has it. */
+function itemAddedDays(history, rows) {
+  const ids = new Set(rows.map((r) => r.id));
+  return history
+    .filter(
+      (h) =>
+        ['add item', 'batch barcode add', 'CSV import'].includes(h?.action) &&
+        ids.has(h.id) &&
+        typeof h.at === 'string' &&
+        Number.isFinite(Date.parse(h.at)),
+    )
+    .map((h) => localDay(new Date(h.at)));
+}
 const monthName = (month, long) =>
   new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1).toLocaleDateString(
     undefined,
@@ -99,7 +159,7 @@ function rankedBars(title, note, rows, open, limit = 10) {
         (rows.length - limit) +
         ' more, with ' +
         rows.slice(limit).reduce((sum, [, n]) => sum + n, 0) +
-        ' copies between them. The filters on the collection page list every one.</p>'
+        ' between them. The filters on the collection page list every one.</p>'
       : '') +
     '</section>'
   );
@@ -147,7 +207,81 @@ function monthColumns(title, note, rows, unit) {
     '</section>'
   );
 }
+// Which collection the charts are about: '' for the books.
+let insightSet = '';
+/** The charts of one of the other collections. */
+function drawCollectionInsights(schema) {
+  const rows = lendable().filter((r) => r.collectionId === schema.id),
+    charts = collectionCharts(schema, rows),
+    stage = stageField(schema),
+    months = recentMonths(localDay());
+  $('#insight-figures').innerHTML = [
+    [rows.length, schema.name],
+    ...(stage
+      ? [[rows.filter((r) => stage.choices.includes(r.data[stage.id])).length, 'with a status']]
+      : []),
+    ...charts.ticks.map(([field, n]) => [n, field.label.toLowerCase()]),
+    [rows.filter((r) => r.loan).length, 'out on loan'],
+  ]
+    .filter(([n], i) => n || i < 2)
+    .slice(0, 4)
+    .map(
+      ([n, label]) =>
+        '<div class="stat"><strong>' + n + '</strong><span>' + esc(label) + '</span></div>',
+    )
+    .join('');
+  $('#insight-charts').innerHTML =
+    charts.choices
+      .map(({ field, rows: counted }) =>
+        rankedBars(
+          schema.name + ' by ' + field.label.toLowerCase(),
+          field === stage
+            ? 'How far along they are. ' +
+                (rows.length - counted.reduce((sum, [, n]) => sum + n, 0)) +
+                ' have none set.'
+            : 'Those with one recorded.',
+          counted,
+          'choice:' + field.id,
+        ),
+      )
+      .join('') +
+    charts.years
+      .map(({ field, rows: counted }) =>
+        rankedBars(field.label + ', year by year', 'The latest year first.', counted, '', 12),
+      )
+      .join('') +
+    monthColumns(
+      'Added, month by month',
+      'Each one in the month it was added to the library.',
+      perMonth(itemAddedDays(state.history, rows), months),
+      'added',
+    ) +
+    (charts.done.length
+      ? rankedBars(
+          doneWords({ collectionId: schema.id }).done + ', by reader',
+          'From what each reader has marked.',
+          charts.done,
+          '',
+        )
+      : '') +
+    (rows.length ? '' : '<p class="small">Nothing is in this collection yet.</p>');
+}
 function drawInsights() {
+  const sets = catalogSchemas(state.collections),
+    schema = sets.find((s) => s.id === insightSet);
+  if (!schema) insightSet = '';
+  $('#insight-set-label').hidden = !sets.length;
+  $('#insight-set').innerHTML =
+    optionTag('', 'Books', insightSet) +
+    sets.map((s) => optionTag(s.id, s.name, insightSet)).join('');
+  if (schema) drawCollectionInsights(schema);
+  else drawBookInsights();
+  for (const bar of $('#insight-charts').querySelectorAll('.bar'))
+    bar.style.width = bar.dataset.share + '%';
+  for (const bar of $('#insight-charts').querySelectorAll('.column-bar'))
+    bar.style.height = bar.dataset.share + '%';
+}
+function drawBookInsights() {
   const books = active(),
     everything = lendable(),
     context = queryContext(),
@@ -201,16 +335,25 @@ function drawInsights() {
           '',
         )
       : '');
-  for (const bar of $('#insight-charts').querySelectorAll('.bar'))
-    bar.style.width = bar.dataset.share + '%';
-  for (const bar of $('#insight-charts').querySelectorAll('.column-bar'))
-    bar.style.height = bar.dataset.share + '%';
 }
 // A bar opens the collection narrowed to what it counts.
 $('#insight-charts').onclick = (e) => {
   const row = e.target.closest('[data-open]');
   if (!row) return;
+  const open = row.dataset.open;
   navigate('catalog');
+  if (open.startsWith('choice:')) {
+    // One of the other collections, through the menu of the field the bar counts.
+    if (selectedSet !== insightSet) chooseCollection(insightSet);
+    customFilters = { [open.slice(7)]: row.dataset.value };
+    customFiltersFor = insightSet;
+    renderCollections();
+    return;
+  }
   if (selectedSet !== 'books') chooseCollection('books');
-  applyQuery({ fields: { [row.dataset.open]: row.dataset.value } });
+  applyQuery({ fields: { [open]: row.dataset.value } });
+};
+$('#insight-set').onchange = (e) => {
+  insightSet = e.target.value;
+  drawInsights();
 };

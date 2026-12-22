@@ -281,6 +281,81 @@ function saveDetails(id, changes) {
   return commit(next, 'details of ' + (copy.data.Title || 'a book'), 'Details saved.');
 }
 
+// ---- A whole series at once -------------------------------------------------------------------
+/** A book's place in its series as a number, or null when it carries none. */
+function volumeNumber(r) {
+  const n = parseFloat(String(r.data['Series #'] ?? ''));
+  return Number.isFinite(n) ? n : null;
+}
+/**
+ * The unshelved books that belong together: [{ series, copies }] for every series with two
+ * or more of them waiting, the longest first, each in the order of its volumes.
+ */
+function unshelvedSeries(misplaced) {
+  const groups = new Map();
+  for (const r of misplaced) {
+    const series = String(r.data.Series || '').trim();
+    if (!series) continue;
+    if (!groups.has(series)) groups.set(series, []);
+    groups.get(series).push(r);
+  }
+  return [...groups]
+    .filter(([, copies]) => copies.length > 1)
+    .map(([series, copies]) => ({
+      series,
+      copies: copies.sort(
+        (a, b) =>
+          (volumeNumber(a) ?? 1e9) - (volumeNumber(b) ?? 1e9) ||
+          String(a.data.Title ?? '').localeCompare(String(b.data.Title ?? ''), undefined, {
+            numeric: true,
+          }),
+      ),
+    }))
+    .sort((a, b) => b.copies.length - a.copies.length || a.series.localeCompare(b.series));
+}
+/** "volumes 1 to 14", "volume 3", or '' when the books carry no numbers. */
+function volumeSpan(copies) {
+  const numbers = copies.map(volumeNumber);
+  if (!copies.length || numbers.some((n) => n === null)) return '';
+  const first = numbers[0],
+    last = numbers[numbers.length - 1];
+  return first === last ? 'volume ' + first : 'volumes ' + first + ' to ' + last;
+}
+/**
+ * The bookcase a series most likely goes in: the one that already holds some of it, or
+ * else the one with the fewest books, which is the one being filled.
+ */
+function seriesBookcase(books, series, areas) {
+  const held = (area, test) => books.filter((r) => r.data['Shelf Area'] === area && test(r)).length;
+  const home = areas
+    .map((area) => [area, held(area, (r) => String(r.data.Series || '').trim() === series)])
+    .sort((a, b) => b[1] - a[1])[0];
+  if (home?.[1]) return home[0];
+  return [...areas].sort((a, b) => held(a, () => true) - held(b, () => true))[0] || '';
+}
+/**
+ * Puts copies on one shelf, as one change. Returns the change, so that it can be taken
+ * back, or null when nothing moved.
+ */
+function placeTogether(ids, area, code) {
+  const next = structuredClone(state),
+    at = new Date().toISOString(),
+    wanted = new Set(ids);
+  let moved = 0;
+  for (const copy of next.records) {
+    if (!wanted.has(copy.id) || copy.collectionId || copy.deleted || copy.historicalOnly) continue;
+    const before = homeShelf(copy);
+    copy.data['Shelf Area'] = area;
+    copy.data['Shelf Code'] = code;
+    if (before === homeShelf(copy)) continue;
+    next.history.push({ id: copy.id, action: 'move shelf', at, before, after: homeShelf(copy) });
+    moved++;
+  }
+  if (!moved) return null;
+  const change = { label: 'placing of ' + moved + ' on ' + code, before: state, after: next };
+  return commit(next) ? { ...change, moved } : null;
+}
+
 // ---- The page -------------------------------------------------------------------------------------
 // The sections left open, what each lookup found (id -> { state, changes }), the book
 // being given a place, and whether a run of lookups is going on.
@@ -288,6 +363,8 @@ const tidyOpen = new Set(['doubles', 'unfinished']),
   tidyFound = new Map();
 let tidyPlacing = '',
   tidyRun = false;
+// The series being placed: its name, the bookcase shown, and the latest press, to take back.
+let seriesPlacing = null;
 const tidyShown = 60;
 const tidyPlural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 function tidyRow(r, words, buttons) {
@@ -447,10 +524,31 @@ function drawTidy() {
   );
 
   const choices = tidyPlacing ? shelfChoices() : '';
+  const together = unshelvedSeries(ends.misplaced);
   const misplaced =
     '<p>' +
     tidyButton('shelving', '', 'Shelve by scanning') +
     '</p>' +
+    (together.length
+      ? '<ul class="tidy-list tidy-series">' +
+        together
+          .map(
+            ({ series, copies }) =>
+              '<li class="tidy-row"><div><strong>' +
+              esc(series) +
+              '</strong><small>' +
+              esc(
+                [tidyPlural(copies.length, 'book', 'books') + ' waiting', volumeSpan(copies)]
+                  .filter(Boolean)
+                  .join(' · '),
+              ) +
+              '</small></div><div class="tidy-actions">' +
+              tidyButton('series', series, 'Place the series', true) +
+              '</div></li>',
+          )
+          .join('') +
+        '</ul>'
+      : '') +
     tidyList(
       top(ends.misplaced).map((r) =>
         r.id === tidyPlacing
@@ -557,7 +655,7 @@ function drawTidy() {
       'misplaced',
       'Not on a shelf',
       ends.misplaced.length,
-      'In Misplaced, or with no place recorded. Scan them onto their shelf, or place one by hand.',
+      'In Misplaced, or with no place recorded. Scan them onto their shelf, place a whole series with one press, or place one by hand.',
       misplaced,
     ) +
     tidySection(
@@ -654,6 +752,7 @@ $('#tidy-sections').onclick = (e) => {
   if (d.scan) return openShelving(...JSON.parse(d.scan));
   if (d.look) return void tidyLookUp(d.look);
   if (d.lookAll !== undefined) return void tidyLookUpAll();
+  if (d.series) return openSeriesPlace(d.series);
   if (d.place !== undefined) tidyPlacing = d.place;
   else if (d.merge) {
     if (mergeDoubles(...pair(d.merge)))
@@ -682,3 +781,133 @@ $('#tidy-sections').onclick = (e) => {
   options();
   render();
 };
+
+// ---- Placing a series: a bookcase to press a cubby of ---------------------------------------------
+/** The books of the series being placed that still wait, in the order of their volumes. */
+function seriesWaiting() {
+  return (
+    unshelvedSeries(looseEnds().misplaced).find((g) => g.series === seriesPlacing?.series)
+      ?.copies ||
+    // The last one of a series is no longer a group of its own.
+    looseEnds().misplaced.filter(
+      (r) => String(r.data.Series || '').trim() === seriesPlacing?.series,
+    )
+  );
+}
+function openSeriesPlace(series) {
+  const books = active(),
+    areas = shelfAreas(books).filter((area) => !noBookcase.includes(area));
+  if (!areas.length) {
+    toast('There is no bookcase to put them in yet. Add one on the Bookcases page.');
+    return;
+  }
+  seriesPlacing = { series, area: seriesBookcase(books, series, areas), last: null, said: '' };
+  drawSeriesPlace();
+  $('#series-place').showModal();
+}
+function drawSeriesPlace() {
+  const books = active(),
+    waiting = seriesWaiting(),
+    areas = shelfAreas(books).filter((area) => !noBookcase.includes(area)),
+    layout = bookcaseLayout(books, undefined, seriesPlacing.area),
+    upto = $('#series-place-upto');
+  $('#series-place-heading').textContent = 'Place ' + seriesPlacing.series;
+  $('#series-place-what').textContent = waiting.length
+    ? [tidyPlural(waiting.length, 'book', 'books') + ' waiting', volumeSpan(waiting)]
+        .filter(Boolean)
+        .join(' · ')
+    : 'All of them have a shelf now.';
+  $('#series-place-said').textContent = seriesPlacing.said;
+  $('#series-place-undo').hidden = !seriesPlacing.last;
+  $('#series-place-area').innerHTML = areas
+    .map((area) => optionTag(area, area, seriesPlacing.area))
+    .join('');
+  // How far along the run the next press goes: all of it, unless a shorter run is chosen.
+  $('#series-place-upto-label').hidden = waiting.length < 2;
+  upto.innerHTML = waiting
+    .map((r, i) =>
+      optionTag(
+        String(i + 1),
+        i === waiting.length - 1
+          ? 'all ' + waiting.length
+          : (volumeNumber(r) !== null ? 'volume ' + volumeNumber(r) : r.data.Title || 'Untitled') +
+              ' (' +
+              tidyPlural(i + 1, 'book', 'books') +
+              ')',
+        String(waiting.length),
+      ),
+    )
+    .join('');
+  const grid = $('#series-place-grid');
+  grid.hidden = !waiting.length;
+  $('#series-place-tools').hidden = !waiting.length;
+  $('#series-place-hint').hidden = !waiting.length;
+  grid.innerHTML = layout.cells
+    .map((code) => {
+      if (!code) return '<span class="cubby-gap" aria-hidden="true"></span>';
+      if (layout.notBooks.includes(code))
+        return (
+          '<span class="series-cubby series-cubby--other"><strong>' +
+          esc(code) +
+          '</strong><small>Not books</small></span>'
+        );
+      const held = cubbyCopies(books, seriesPlacing.area, code).length;
+      return (
+        '<button type="button" class="series-cubby" data-code="' +
+        esc(code) +
+        '" aria-label="' +
+        esc(code + ', ' + (held ? tidyPlural(held, 'book', 'books') : 'empty')) +
+        '"><strong>' +
+        esc(code) +
+        '</strong><small>' +
+        (held
+          ? held +
+            '<span class="series-cubby-word">' +
+            (held === 1 ? ' book' : ' books') +
+            '</span>'
+          : 'Empty') +
+        '</small></button>'
+      );
+    })
+    .join('');
+  grid.style.gridTemplateColumns = 'repeat(' + layout.columns + ', minmax(0, 1fr))';
+  // Many cubbies across leave room for a number only on a narrow screen.
+  grid.classList.toggle('series-place-grid--tight', layout.columns > 4);
+}
+$('#series-place-area').onchange = (e) => {
+  if (!seriesPlacing) return;
+  seriesPlacing.area = e.target.value;
+  drawSeriesPlace();
+};
+$('#series-place-grid').onclick = (e) => {
+  const code = e.target.closest('[data-code]')?.dataset.code;
+  if (!code || !seriesPlacing) return;
+  const waiting = seriesWaiting(),
+    run = waiting.slice(0, Number($('#series-place-upto').value) || waiting.length),
+    change = placeTogether(
+      run.map((r) => r.id),
+      seriesPlacing.area,
+      code,
+    );
+  if (!change) return;
+  seriesPlacing.last = change;
+  seriesPlacing.said =
+    [tidyPlural(change.moved, 'book', 'books'), volumeSpan(run)].filter(Boolean).join(', ') +
+    ' put on ' +
+    code +
+    '.';
+  drawSeriesPlace();
+};
+$('#series-place-undo').onclick = () => {
+  if (!seriesPlacing?.last) return;
+  undoLast(seriesPlacing.last, true);
+  seriesPlacing.last = null;
+  seriesPlacing.said = '';
+  drawSeriesPlace();
+};
+$('#series-place-done').onclick = () => $('#series-place').close();
+$('#series-place').addEventListener('close', () => {
+  seriesPlacing = null;
+  options();
+  render();
+});
