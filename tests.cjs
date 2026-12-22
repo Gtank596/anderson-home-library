@@ -1169,6 +1169,7 @@ var filled=migrateHandoff(begun);`);
     'tidy.js',
     'steam-fill.js',
     'quick-pass.js',
+    'history-store.js',
     'version.js',
     'whats-new.js',
     'updates.js',
@@ -4429,6 +4430,325 @@ var filled=migrateHandoff(begun);`);
   console.log(
     'PASS: a pile sorted one press at a time, a series placed at once, the year the library was built, and charts for every collection.',
   );
+
+  // ---- The history in its own monthly files, and a history cleared for a fresh start ----------------
+  {
+    const store = withCatalog();
+    store.load(...everyPage);
+    const hs = store.run;
+    // An entry is filed under the month it says, or with the undated.
+    assert.equal(
+      hs(
+        "[{ at: '2026-12-22T09:00:00.000Z' }, { at: '2026-03-01T12:00:00' }, { at: 'never' }, { at: '2026-13-01' }, {}, null].map(historyMonth).join()",
+      ),
+      '2026-12,2026-03,undated,undated,undated,undated',
+    );
+    // A month's first file, its later ones, and the order they are read in.
+    assert.equal(
+      hs(
+        "[historyFileName('2026-12'), historyFileName('2026-12', 2), historyFileName('undated', 3)].join()",
+      ),
+      '2026-12.json,2026-12.2.json,undated.3.json',
+    );
+    assert.equal(
+      hs(
+        "['2026-12.json', '2026-12.2.json', 'undated.json', '2026-12.1.json', '2026-00.json', 'notes.txt', 'README.md', '2026-12.json.bak'].map(n => { const p = historyFilePlace(n); return p ? p.month + '/' + p.part : 'no'; }).join()",
+      ),
+      '2026-12/1,2026-12/2,undated/1,no,no,no,no,no',
+    );
+    assert.equal(
+      hs(
+        "['undated.json', '2026-12.10.json', '2027-01.json', '2026-12.2.json', '2026-12.json', '2026-03.json'].sort(historyFileOrder).join()",
+      ),
+      '2026-03.json,2026-12.json,2026-12.2.json,2026-12.10.json,2027-01.json,undated.json',
+    );
+    // A file is written an entry to a line and read back the same; anything else is refused.
+    hs(
+      "var hA = { id: 'a', action: 'move shelf', at: '2026-11-30T10:00:00.000Z' }, hB = { id: 'b', action: 'edit', at: '2026-12-01T10:00:00.000Z' }, hC = { action: 'shelf check', at: '2026-12-02T10:00:00.000Z', location: 'Garage · G01', present: [], loaned: [], missing: [] }, hD = { id: 'd', action: 'add', at: '2026-12-03T10:00:00.000Z' }, hE = { id: 'e', action: 'undo' }",
+    );
+    assert.equal(
+      hs('historyFileText([hA, hB])'),
+      '[\n' +
+        '{"id":"a","action":"move shelf","at":"2026-11-30T10:00:00.000Z"},\n' +
+        '{"id":"b","action":"edit","at":"2026-12-01T10:00:00.000Z"}\n' +
+        ']\n',
+    );
+    assert.equal(hs('historyFileText([])'), '[]\n');
+    assert.equal(
+      hs(
+        "JSON.stringify(historyFileEntries(historyFileText([hA, hB, hC]), 'x.json')) === JSON.stringify([hA, hB, hC])",
+      ),
+      true,
+    );
+    for (const bad of ['{}', '[1]', '[[]]', '[null]', 'not json', '"text"'])
+      assert.throws(
+        () => hs('historyFileEntries(' + JSON.stringify(bad) + ", '2026-12.json')"),
+        /2026-12\.json in the repository is not in the expected format/,
+      );
+    const ids = (code) => hs('(' + code + ").map(h => h.id || h.action).join('')");
+    assert.equal(ids("joinHistory([['x', [hA, hB]], ['y', [hB, hD]], ['z', []]])"), 'abd');
+    // A device's history meeting the shared one. On a first meeting, both are kept.
+    assert.equal(ids('mergeHistory([], [hA, hB], [hB, hD])'), 'bda');
+    // What has gone from the shared history since this device saw it there goes here too,
+    // and what is new on this device stays: a cleared history stays cleared.
+    assert.equal(ids('mergeHistory([hA, hB, hC], [hA, hB, hC, hD], [hC])'), 'shelf checkd');
+    assert.equal(ids('mergeHistory([hA, hB], [hA, hB], [])'), '');
+    // What this device has taken back is taken out of the shared history.
+    assert.equal(ids('mergeHistory([hA, hB], [hA], [hA, hB])'), 'a');
+    // Both at once: another device added an entry, this one took one back and added one.
+    assert.equal(ids('mergeHistory([hA, hB], [hA, hD], [hA, hB, hE])'), 'aed');
+    // Nothing changed anywhere.
+    assert.equal(ids('mergeHistory([hA, hB], [hA, hB], [hA, hB])'), 'ab');
+    // The files a history goes in: a file a month, the undated last, each entry once.
+    const plan = (code) =>
+      hs(
+        '(' +
+          code +
+          ").map(([name, list]) => name + ':' + list.map(h => h.id || h.action).join('')).join(' | ')",
+      );
+    assert.equal(
+      plan('planHistoryFiles([hE, hD, hA, hB, hC, hA])'),
+      '2026-11.json:a | 2026-12.json:dbshelf check | undated.json:e',
+    );
+    // An entry stays in the file it is in, even one that would be filed elsewhere today,
+    // and a new one goes at the end of its month's latest file.
+    assert.equal(
+      plan(
+        "planHistoryFiles([hA, hB, hC, hD], [['2026-12.json', [hC, hA]], ['2026-12.2.json', [hB]]])",
+      ),
+      '2026-12.json:shelf checka | 2026-12.2.json:bd',
+    );
+    // A month that outgrows one file starts another, and then another.
+    assert.equal(
+      plan('planHistoryFiles([hB, hC, hD], [], 120)'),
+      '2026-12.json:b | 2026-12.2.json:shelf check | 2026-12.3.json:d',
+    );
+    assert.equal(
+      plan("planHistoryFiles([hB, hD], [['2026-12.json', [hB]]], 60)"),
+      '2026-12.json:b | 2026-12.2.json:d',
+    );
+    // What was cleared leaves its file empty; the file stays, to be written so.
+    assert.equal(
+      plan("planHistoryFiles([hD], [['2026-11.json', [hA]], ['2026-12.json', [hB, hD]]])"),
+      '2026-11.json: | 2026-12.json:d',
+    );
+    assert.equal(ids('joinHistory(planHistoryFiles([hE, hD, hA, hB, hC]))'), 'adbshelf checke');
+    // The shared file holds everything but the history, in the present layout, and a
+    // library is put back together from the two.
+    hs(
+      "var whole = { wishes: [], version: 1, catalogRevision: '2030-01-15', records: [], history: [hA, hB] }",
+    );
+    assert.equal(
+      hs('JSON.stringify(sharedMain(whole))'),
+      '{"wishes":[],"version":2,"catalogRevision":"2030-01-15","records":[]}',
+    );
+    assert.equal(
+      hs('JSON.stringify(sharedWhole(sharedMain(whole), whole.history)) === JSON.stringify(whole)'),
+      true,
+    );
+    assert.equal(
+      hs(
+        'sharedOwnHistory(whole).length + sharedOwnHistory(sharedMain(whole)).length + sharedOwnHistory(null).length',
+      ),
+      2,
+    );
+    assert.equal(hs('validateBackup(sharedWhole(sharedMain(whole), [])).version'), 1);
+    // A file this app cannot read is refused, and one from a newer app says to update.
+    assert.throws(
+      () => hs('sharedWhole({ ...whole, version: 3 }, [])'),
+      /newer version of this app/,
+    );
+    assert.throws(
+      () => hs('sharedWhole({ ...whole, version: 0 }, [])'),
+      /not in the expected format/,
+    );
+    assert.throws(() => hs('sharedWhole([], [])'), /not in the expected format/);
+    assert.throws(() => hs('sharedWhole(null, [])'), /not in the expected format/);
+    // An app from before the change reads only the older layout: it refuses the shared file
+    // as it is written now, and so never writes over it.
+    assert.throws(
+      () => hs('validateBackup(sharedMain(whole))'),
+      /Expected a version 1 library backup/,
+    );
+
+    // A fresh start. A library with a year of history of every kind:
+    const dayNow = hs('localDay()'),
+      yearNow = Number(dayNow.slice(0, 4));
+    hs(`(() => {
+    const x = structuredClone(state), at = (day, time = '12:00:00') => '2026-' + day + 'T' + time;
+    x.records.push({ id: 'copy-new', data: { Title: 'New Arrival', 'Shelf Area': 'Garage', 'Shelf Code': 'G02' }, deleted: false });
+    x.records.push({ id: 'copy-gone', data: { Title: 'Gone Again' }, deleted: true });
+    x.history.push(
+      { id: 'copy-new', action: 'add', at: at('03-01') },
+      { id: 'copy-gone', action: 'add', at: at('03-01', '12:30:00') },
+      { id: 'copy-nowhere', action: 'add', at: at('03-01', '12:40:00') },
+      { id: 'copy-gone', action: 'archive', at: at('03-02') },
+      { action: 'create reader', reader: 'Ann', at: at('03-02', '13:00:00') },
+      { id: 'source-row-4', action: 'move shelf', at: at('03-03'), before: 'G01', after: 'Garage · G02' },
+      { id: 'source-row-4', action: 'move shelf', at: at('03-03', '12:05:00'), before: 'Garage · G02', after: 'Garage · G03' },
+      { action: 'shelf check', at: at('03-03', '13:00:00'), location: 'Garage · G02', present: ['source-row-3'], loaned: [], missing: [] },
+      { action: 'shelf check', at: at('03-04'), location: 'Garage · G02', present: ['source-row-3', 'copy-new'], loaned: [], missing: [] },
+      { action: 'shelf check', at: at('03-04', '12:10:00'), location: 'Pretty Side · P02', present: ['source-row-2'], loaned: [], missing: [] },
+      { id: 'source-row-3', action: 'lend', at: at('04-01'), after: { borrower: 'Sam', date: '2026-04-01' } },
+      { id: 'source-row-3', action: 'return', at: at('04-20'), before: { borrower: 'Sam', date: '2026-04-01' } },
+      { id: 'source-row-2', action: 'edit', at: at('05-01'), before: {}, after: {} },
+      { action: 'undo', at: at('05-01', '12:01:00'), label: 'an edit' },
+      { action: 'something new', at: at('05-02') },
+      { id: 'source-row-9', action: 'move shelf', at: '2025-11-11T10:00:00', before: '', after: 'Garage · G02' },
+      { id: 'source-row-9', action: 'edit', at: 'no day at all' },
+    );
+    commit(x);
+  })()`);
+    // Ann finishes a book today: only the history says when.
+    assert.equal(hs("markFinished(['source-row-6'], 'Ann')"), 1);
+    hs(
+      "var was = structuredClone(state), fresh = freshStart(state.records, state.history, '2026-12-22T20:00:00.000Z')",
+    );
+    const kinds = (list) =>
+      hs(
+        'Object.entries(' +
+          list +
+          ".reduce((n, h) => ({ ...n, [h.action]: (n[h.action] || 0) + 1 }), {})).map(e => e.join('=')).sort().join()",
+      );
+    // What only ever read as a line of the diary has gone. What the app still goes by is
+    // there as it was: the latest check of each place, the reader, the loan, the arrival of
+    // each copy the library still has (an archived one can come back), and a kind of entry
+    // this app does not know. The arrival of a copy that is nowhere any more has gone.
+    assert.equal(
+      kinds('fresh.history'),
+      'add=2,create reader=1,history summary=' +
+        (yearNow === 2026 ? 2 : 3) +
+        ',lend=1,return=1,shelf check=2,something new=1',
+    );
+    assert.equal(
+      hs("fresh.history.filter(h => h.action === 'add').map(h => h.id).join()"),
+      'copy-new,copy-gone',
+    );
+    assert.equal(hs('fresh.cleared + fresh.kept === was.history.length'), true);
+    assert.equal(hs('fresh.kept'), 8);
+    // Every place's latest check is the same one as before.
+    for (const place of ['Garage · G02', 'Pretty Side · P02', 'Garage · G01'])
+      assert.equal(
+        hs(
+          "JSON.stringify(lastCheck(fresh.history, '" +
+            place +
+            "')) === JSON.stringify(lastCheck(was.history, '" +
+            place +
+            "'))",
+        ),
+        true,
+        place,
+      );
+    assert.equal(hs("lastCheck(fresh.history, 'Garage · G02').present.length"), 2);
+    // The day Ann finished her book is on her own entry now, and counts as before.
+    assert.equal(hs('fresh.dated'), 1);
+    assert.equal(
+      hs("JSON.stringify(fresh.records.find(r => r.id === 'source-row-6').readers)"),
+      JSON.stringify([{ name: 'Ann', status: 'Finished', note: '', finished: dayNow }]),
+    );
+    assert.equal(
+      hs("state.records.find(r => r.id === 'source-row-6').readers[0].finished"),
+      undefined,
+    );
+    const told = (h, r) =>
+      hs(
+        'JSON.stringify(finishes(' +
+          h +
+          ', ' +
+          r +
+          ').map(f => [f.record.id, f.key, f.day, f.exact]))',
+      );
+    assert.equal(told('fresh.history', 'fresh.records'), told('was.history', 'was.records'));
+    assert.equal(
+      told('fresh.history', 'fresh.records'),
+      JSON.stringify([['source-row-6', 'ann', dayNow, true]]),
+    );
+    // A year reads the same after the clearing as before it, to the last number.
+    for (const year of [2025, 2026, yearNow, 2024])
+      assert.equal(
+        hs('JSON.stringify(libraryYear(fresh.history, fresh.records, ' + year + '))'),
+        hs('JSON.stringify(libraryYear(was.history, was.records, ' + year + '))'),
+        'the library in ' + year,
+      );
+    assert.equal(
+      hs(
+        '(y => [y.changes, y.shelved, y.moves, y.shelves, y.checks, y.books, y.archived, y.days].join())(libraryYear(fresh.history, fresh.records, 2026))',
+      )
+        .split(',')
+        .slice(1, 7)
+        .join(),
+      '1,2,2,3,3,1',
+    );
+    // What was cleared from a year is one entry, which says how much it stands for.
+    assert.equal(
+      hs(
+        "JSON.stringify(fresh.history.find(h => h.action === 'history summary' && h.year === 2025))",
+      ),
+      JSON.stringify({
+        action: 'history summary',
+        at: '2026-12-22T20:00:00.000Z',
+        year: 2025,
+        entries: 1,
+        days: [['2025-11-11', 1]],
+        moves: 1,
+        shelved: ['source-row-9'],
+        checks: 0,
+        shelves: [],
+        books: 0,
+        items: [],
+        archived: 0,
+      }),
+    );
+    assert.equal(
+      hs(
+        "describeChange(fresh.history.find(h => h.action === 'history summary' && h.year === 2025)).text",
+      ),
+      'Earlier history was cleared: 1 entries from 2025, kept as numbers in the Year in review',
+    );
+    // The loan still counts in its year, and the readers and the arrivals are as they were.
+    assert.equal(
+      hs(
+        "JSON.stringify(loanSpans(fresh.history, '2026-12-22')) === JSON.stringify(loanSpans(was.history, '2026-12-22'))",
+      ),
+      true,
+    );
+    hs('var keepState = state');
+    hs('commit({ ...state, records: fresh.records, history: fresh.history })');
+    assert.equal(hs('knownReaders().join()'), 'Ann');
+    assert.equal(hs("addedDates().get('copy-new')"), '2026-03-01');
+    assert.equal(
+      hs('validateBackup(structuredClone(state)).history.length'),
+      hs('fresh.history.length'),
+    );
+    // Clearing again clears nothing more.
+    assert.equal(
+      hs(
+        "(again => again.cleared + '|' + again.dated + '|' + (JSON.stringify(again.history) === JSON.stringify(fresh.history)))(freshStart(state.records, state.history, '2027-01-01T00:00:00.000Z'))",
+      ),
+      '0|0|true',
+    );
+    // Another device still holds the old history, and one entry the shared one never saw.
+    // When it meets the cleared history, only that entry and the cleared history are left.
+    assert.equal(
+      hs(
+        "(merged => merged.length === fresh.history.length + 1 && merged.at(-1).action === 'family note')(mergeHistory(was.history, [...was.history, { action: 'family note', at: '2026-12-22T21:00:00.000Z' }], fresh.history))",
+      ),
+      true,
+    );
+    // And the cleared history goes into its files: the months that still have something.
+    assert.equal(
+      hs("planHistoryFiles(fresh.history).map(([name, list]) => name + ':' + list.length).join()"),
+      '2026-03.json:5,2026-04.json:2,2026-05.json:1,2026-12.json:' + (yearNow === 2026 ? 2 : 3),
+    );
+    // The page loads the store before the sync that uses it.
+    assert.match(
+      script('index.html'),
+      /href="history-store\.js" \/>\s*<link rel="preload" as="script" href="family-sync\.js"/,
+    );
+    console.log(
+      'PASS: the history in a file for each month, what a device keeps when it meets a cleared one, and a fresh start that loses no fact.',
+    );
+  }
 
   // ---- The page itself ---------------------------------------------------------
   // The offline worker saves the scripts index.html lists; each must exist, and none may be inline.

@@ -5,6 +5,14 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-22T15:32',
+    notes: [
+      'The history of changes now has files of its own, one for each month, so the shared library no longer fills up as changes are made.',
+      'Checking for changes from other devices uses far less data: the library is downloaded again only when another device has changed it.',
+      'Every device needs this version to sync. One that has not taken it yet says Sync problem until it has.',
+    ],
+  },
+  {
     at: '2026-12-22T14:55',
     notes: [
       'Quick pass, in the Reading room: one book at a time, one press each, to say what you have read. Books read this year count towards your goal.',

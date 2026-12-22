@@ -112,54 +112,110 @@ function yearReview(history, records, year, reader = '', today = localDay(), add
  * in each month of the year.
  */
 function libraryYear(history, records, year) {
+  const tally = tallyYear(history, records, year),
+    top = [...tally.perDay].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  return {
+    changes: tally.changes,
+    shelved: tally.moved.size,
+    moves: tally.moves,
+    shelves: tally.checked.size,
+    checks: tally.checks,
+    books: tally.books,
+    items: [...tally.items].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))),
+    archived: tally.archived,
+    days: tally.perDay.size,
+    busiest: top ? { day: top[0], count: top[1] } : null,
+    months: perMonth(
+      [...tally.perDay].flatMap(([day, n]) => Array(n).fill(day)),
+      Array.from({ length: 12 }, (_, i) => year + '-' + String(i + 1).padStart(2, '0')),
+    ),
+  };
+}
+/**
+ * The counting behind a year of the library: what its entries add up to, with the sets
+ * they are counted from. An entry that sums up cleared history (see summariseHistory) is
+ * added to what is still there, so a year reads the same before and after a clearing.
+ */
+function tallyYear(history, records, year) {
   const byId = new Map(records.map((r) => [r.id, r])),
-    moved = new Set(),
-    checked = new Set(),
-    perDay = new Map(),
-    items = [],
-    built = {
+    tally = {
+      entries: 0,
       changes: 0,
-      shelved: 0,
       moves: 0,
-      shelves: 0,
       checks: 0,
       books: 0,
-      items: [],
       archived: 0,
-      days: 0,
-      busiest: null,
-      months: [],
-    };
+      moved: new Set(),
+      checked: new Set(),
+      perDay: new Map(),
+      items: new Map(),
+    },
+    whole = (n) => (Number.isInteger(n) && n > 0 ? n : 0),
+    list = (value) => (Array.isArray(value) ? value : []),
+    add = (map, key, n) => map.set(key, (map.get(key) || 0) + n);
   for (const h of history) {
-    if (!h || typeof h.at !== 'string' || !Number.isFinite(Date.parse(h.at))) continue;
+    if (!h || typeof h !== 'object') continue;
+    if (h.action === 'history summary') {
+      if (Number(h.year) !== year) continue;
+      for (const pair of list(h.days)) {
+        if (!Array.isArray(pair) || !String(pair[0]).startsWith(year + '-') || !whole(pair[1]))
+          continue;
+        add(tally.perDay, pair[0], pair[1]);
+        tally.changes += pair[1];
+      }
+      tally.moves += whole(h.moves);
+      tally.checks += whole(h.checks);
+      tally.books += whole(h.books);
+      tally.archived += whole(h.archived);
+      for (const id of list(h.shelved)) tally.moved.add(id);
+      for (const place of list(h.shelves)) tally.checked.add(place);
+      for (const pair of list(h.items))
+        if (Array.isArray(pair) && whole(pair[1])) add(tally.items, pair[0], pair[1]);
+      continue;
+    }
+    if (typeof h.at !== 'string' || !Number.isFinite(Date.parse(h.at))) continue;
     const day = localDay(new Date(h.at));
-    if (!day.startsWith(year + '-') || h.action === 'undo') continue;
-    built.changes++;
-    perDay.set(day, (perDay.get(day) || 0) + 1);
+    if (!day.startsWith(year + '-')) continue;
+    tally.entries++;
+    if (h.action === 'undo') continue;
+    tally.changes++;
+    add(tally.perDay, day, 1);
     if (h.action === 'move shelf') {
-      built.moves++;
-      moved.add(h.id);
+      tally.moves++;
+      tally.moved.add(h.id);
     } else if (h.action === 'shelf check') {
-      built.checks++;
-      checked.add(h.location);
-    } else if (h.action === 'archive') built.archived++;
+      tally.checks++;
+      tally.checked.add(h.location);
+    } else if (h.action === 'archive') tally.archived++;
     else if (['add', 'add item', 'batch barcode add', 'CSV import'].includes(h.action)) {
       const set = byId.get(h.id)?.collectionId;
-      if (set) items.push(set);
-      else built.books++;
+      if (set) add(tally.items, set, 1);
+      else tally.books++;
     }
   }
-  built.shelved = moved.size;
-  built.shelves = checked.size;
-  built.items = mostOf(items);
-  built.days = perDay.size;
-  const top = [...perDay].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-  built.busiest = top ? { day: top[0], count: top[1] } : null;
-  built.months = perMonth(
-    [...perDay].flatMap(([day, n]) => Array(n).fill(day)),
-    Array.from({ length: 12 }, (_, i) => year + '-' + String(i + 1).padStart(2, '0')),
-  );
-  return built;
+  return tally;
+}
+/**
+ * One entry that stands for a year's entries once they are cleared away (see freshStart in
+ * history-store.js): how many there were, the changes of each day, the copies moved, the
+ * places checked, and what was added and archived. `at` is when they were cleared.
+ */
+function summariseHistory(entries, records, year, at = new Date().toISOString()) {
+  const tally = tallyYear(entries, records, year);
+  return {
+    action: 'history summary',
+    at,
+    year,
+    entries: tally.entries,
+    days: [...tally.perDay].sort(([a], [b]) => a.localeCompare(b)),
+    moves: tally.moves,
+    shelved: [...tally.moved].sort(),
+    checks: tally.checks,
+    shelves: [...tally.checked].sort(),
+    books: tally.books,
+    items: [...tally.items].sort(([a], [b]) => String(a).localeCompare(String(b))),
+    archived: tally.archived,
+  };
 }
 /** Whether enough was done to the library in a year for that to be worth telling. */
 const libraryBuilt = (built) =>

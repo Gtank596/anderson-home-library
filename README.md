@@ -503,12 +503,14 @@ How it behaves:
 - A problem with syncing is said once in a message, and stays on the status at the top of the page until it is solved.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
 - Edits made offline stay on the device and sync when the connection is back.
-- The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, bookmarks, named lists, ratings, reading goals, the bookcase's layout, each reader's look, collections and change history.
-- **Photos are shared too.** Each photo is a file in the private repository's `photos` folder. A photo added on one device, including a fetched cover, appears on the others after their next sync. When two devices replace the same picture, the shared one is kept on both. Up to twenty photos are sent or fetched per sync; the rest follow.
+- The private file holds changed copies, reader notes, borrower names, wish lists, saved shelves, bookmarks, named lists, ratings, reading goals, the bookcase's layout, each reader's look and collections.
+- **The history is kept beside it**, in the repository's `history` folder: a file for each month (`2026-12.json`), and a second for a month that outgrows one. So the shared file does not grow with every change, and no file grows for ever. A device writes only the month it has added to.
+- **A check that finds nothing new downloads nothing.** GitHub's list of files says whether the shared file or the history has changed since this device last read them; only what has changed is fetched.
+- **Photos are shared too.** Each photo is a file in the private repository's `photos` folder. A photo added on one device, including a fetched cover, appears on the others after their next sync. When two devices replace the same picture, the shared one is kept on both. Up to sixty photos are sent or fetched per sync; the rest follow.
 - **Photos are kept small.** Every picture, taken or fetched, is reduced to at most 1,000 pixels on its longer side and saved as a JPEG.
 - **A photo taken again replaces the old one**, in the `photos` folder and on every device. GitHub still keeps the old picture in the repository's history, as it does with every file. So a new photo waits two minutes before it is sent, and one you take again in that time never reaches GitHub at all. **Sync now** sends it at once.
-- GitHub's file size limit bounds how much history can be shared. Keep downloading backups as usual.
-- Use the same version of the app on every device before syncing.
+- Keep downloading backups as usual.
+- Use the same version of the app on every device. A device on a version older than the one that last wrote the shared library says **Sync problem** and changes nothing there until it has taken the update (see [New versions](#new-versions)); what was done on it meanwhile is shared then.
 
 Signing in is what connects a device, so every open library is syncing unless it has no connection.
 
@@ -567,6 +569,7 @@ The private repository holds what the app uses:
 | ------------------------------- | ----------------------------------------------------------------------- |
 | `anderson-library-catalog.json` | The catalog. You put it there; the app only reads it.                    |
 | `anderson-library-sync.json`    | The family's shared changes. The app creates and updates it by itself.   |
+| `history/`                      | What happened to the library, a file for each month. The app creates and fills it. |
 | `photos/`                       | The family's photos, one file each. The app creates and fills it.        |
 
 1. Create a **private** GitHub repository, initialized with a README.
@@ -609,6 +612,8 @@ When a device that already holds personal edits receives a newer catalog, it fir
 ## Working on the code
 
 **Layout.** Every script is a plain file; there are no modules and no bundler. `index.html` lists the scripts. `vault.js` encrypts what the device saves; `boot.js` asks for the password when the device is locked, loads the catalog saved on it and then runs the other scripts in order. `app.js` holds the catalog, storage and filtering, `navigation.js` the pages, `family-sync.js` shared updates, and the other scripts one feature each. `qr-label-code.js` is third-party (see `QR-LICENSE.txt`).
+
+**The shared library.** `history-store.js` says how the library lies in the private repository: the shared file in layout 2, without the history, and the history in its monthly files. A device's history meets the shared one by a three-way merge, so an entry removed from the repository is removed on every device at its next sync, and is not put back by one that still held it. An app from before layout 2 refuses the shared file and never writes over it. `freshStart`, in the same file, clears a history down to what the app still goes by: the latest check of each place, readers, loans and each copy's day of arrival. It writes finish days onto the readers' own entries first, and leaves one entry for each year with the numbers the Year in review shows. It has no button in the app; it is meant to be run over the repository's files.
 
 **No inline code.** The Content-Security-Policy blocks inline scripts, inline event handlers and inline styles. Put behaviour in a script file and appearance in a stylesheet.
 

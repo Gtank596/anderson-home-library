@@ -208,13 +208,19 @@
       );
     return response.json();
   }
-  function encode(value) {
-    const bytes = new TextEncoder().encode(JSON.stringify(value));
+  /** A file's text as GitHub takes it, and back. */
+  function encodeText(text) {
+    const bytes = new TextEncoder().encode(text);
     let raw = '';
     for (let i = 0; i < bytes.length; i += 16000)
       raw += String.fromCharCode(...bytes.subarray(i, i + 16000));
     return btoa(raw);
   }
+  const encode = (value) => encodeText(JSON.stringify(value));
+  const decodeText = (content) =>
+    new TextDecoder().decode(
+      Uint8Array.from(atob(String(content).replace(/\s/g, '')), (c) => c.charCodeAt(0)),
+    );
   // How one side of a conflict is shown: plain words for a single value, a list for a record.
   function conflictValue(value) {
     if (value === undefined) return '<em>Not there</em>';
@@ -256,7 +262,7 @@
     busy = true;
     updateSyncChip();
     const s = session,
-      path = '/contents/anderson-library-sync.json';
+      path = '/contents/' + sharedFile;
     try {
       notice('Checking shared updates…');
       const meta = await check(await request(s, ''));
@@ -339,30 +345,105 @@
         throw Error(
           'This repository has no catalog file (' + catalogFile + ') yet. Add it before syncing.',
         );
-      const response = await request(s, path);
-      const info = response.status === 404 ? null : await check(response);
-      if (info && (!info.content || info.encoding !== 'base64'))
-        throw Error(
-          'Shared file exceeds the supported GitHub inline size or has an unsupported format.',
-        );
-      const remote = info
-        ? JSON.parse(
-            new TextDecoder().decode(Uint8Array.from(atob(info.content), (c) => c.charCodeAt(0))),
-          )
-        : empty();
-      if (dialogInTheWay() || session !== s) return;
-      if (!info && state.syncBase)
+      // ---- What the repository holds now ----------------------------------------------------
+      // The shared file, and the folder of the history's files (history-store.js), each have
+      // a fingerprint in the list of files fetched above. What still has the fingerprint this
+      // device saw last is not asked for again: this device holds it already, as the shared
+      // library it last read.
+      const entryOf = (name, type) =>
+        (Array.isArray(listing) && listing.find((f) => f.name === name && f.type === type)) || null;
+      const mainEntry = entryOf(sharedFile, 'file'),
+        folder = entryOf(historyFolder, 'dir');
+      if (!mainEntry && state.syncBase)
         throw Error(
           'The shared file is missing. Restore it in the private repository before syncing.',
         );
+      const baseHistory = state.syncBase?.history || [];
+      // Only a shared file in the present layout is taken on trust; an older one is read
+      // every time, until this device has written it anew.
+      const seen =
+        state.syncBase && state.syncSeen?.layout === sharedLayout ? state.syncSeen : null;
+      // Where each of the history's files lies in the history this device last read.
+      const known = new Map();
+      if (
+        seen &&
+        Array.isArray(seen.files) &&
+        seen.files.reduce((n, f) => n + f[2], 0) === baseHistory.length
+      ) {
+        let from = 0;
+        for (const [name, sha, count] of seen.files) {
+          known.set(name, { sha, entries: baseHistory.slice(from, from + count) });
+          from += count;
+        }
+      }
+      let mainDoc = null,
+        mainSha = mainEntry?.sha || null;
+      if (mainEntry && seen && seen.main === mainEntry.sha) mainDoc = sharedMain(state.syncBase);
+      else if (mainEntry) {
+        const info = await check(await request(s, path));
+        if (!info.content || info.encoding !== 'base64')
+          throw Error(
+            'Shared file exceeds the supported GitHub inline size or has an unsupported format.',
+          );
+        mainDoc = JSON.parse(decodeText(info.content));
+        mainSha = info.sha;
+      }
+      // The history's files, in order: [{ name, sha, entries }].
+      let files = [];
+      if (folder && seen && seen.tree === folder.sha && known.size === seen.files.length)
+        files = seen.files.map(([name]) => ({ name, ...known.get(name) }));
+      else if (folder) {
+        const tree = await check(await request(s, '/git/trees/' + folder.sha));
+        if (tree.truncated || !Array.isArray(tree.tree))
+          throw Error('The history folder in the repository could not be listed.');
+        const listed = tree.tree
+          .filter((f) => f.type === 'blob' && historyFilePlace(f.path))
+          .sort((a, b) => historyFileOrder(a.path, b.path));
+        for (const f of listed) {
+          const had = known.get(f.path);
+          if (had && had.sha === f.sha) {
+            files.push({ name: f.path, sha: f.sha, entries: had.entries });
+            continue;
+          }
+          notice('Reading the shared history…');
+          const blob = await check(await request(s, '/git/blobs/' + f.sha));
+          if (blob.encoding !== 'base64' || typeof blob.content !== 'string')
+            throw Error('The history file ' + f.path + ' could not be read.');
+          files.push({
+            name: f.path,
+            sha: f.sha,
+            entries: historyFileEntries(decodeText(blob.content), f.path),
+          });
+        }
+      }
+      if (dialogInTheWay() || session !== s) return;
+      // A file in the older layout carries the history inside it; whatever of it the folder
+      // does not have yet comes after what it has.
+      const remoteHistory = joinHistory([
+        ...files.map((f) => [f.name, f.entries]),
+        ['', sharedOwnHistory(mainDoc)],
+      ]);
+      const remote = mainDoc
+        ? sharedWhole(mainDoc, remoteHistory)
+        : { ...empty(), history: remoteHistory };
+      // What this device has now seen of the repository, kept with the library it stands for.
+      const seenNow = {
+        layout: mainDoc?.version === sharedLayout ? sharedLayout : 1,
+        main: mainSha,
+        tree: folder ? folder.sha : '',
+        files: files.map((f) => [f.name, f.sha, f.entries.length]),
+      };
       const base = unpack(state.syncBase || empty()),
         incoming = unpack(remote);
       const local = new Map(state.records.map((r) => [r.id, r]));
-      const history = [
-        ...new Map(
-          [...remote.history, ...state.history].map((h) => [JSON.stringify(h), h]),
-        ).values(),
-      ];
+      // The history: what the shared one has, less what was cleared from it or taken back
+      // here, and what is new on this device. Then the files it goes in, and with them the
+      // one order every device reads it back in.
+      const plan = planHistoryFiles(
+          mergeHistory(baseHistory, state.history, remote.history),
+          files.map((f) => [f.name, f.entries]),
+        ),
+        history = joinHistory(plan);
       const byId = (items) => new Map((items || []).map((item) => [item.id, item]));
       const baseWishes = byId(state.syncBase?.wishes),
         localWishes = byId(state.wishes),
@@ -460,10 +541,20 @@
       const { records, wishes, collections, parts } = merge(() => decisions[answered++]);
       const shared = snapshot(records, history, wishes, collections, parts);
       validateCatalogs(shared);
-      const content = encode(shared);
+      // The shared file takes the library without its history, and each of the history's
+      // files that is new or has changed is written beside it.
+      const mainNew = sharedMain(shared),
+        content = encode(mainNew);
       if (content.length > 1320000)
-        throw Error('Shared history exceeds the supported file size. Export a backup.');
-      const changes = !same(shared, remote);
+        throw Error('The shared library exceeds the supported file size. Export a backup.');
+      const asRead = new Map(files.map((f) => [f.name, f]));
+      const fileWrites = plan.filter(
+        ([name, entries]) => !same(entries, asRead.get(name)?.entries),
+      );
+      // A file in the older layout is written anew even when nothing else has changed.
+      const mainChanged =
+        !mainDoc || mainDoc.version !== sharedLayout || !same(mainNew, sharedMain(remote));
+      const changes = mainChanged || fileWrites.length > 0;
       const next = {
         ...state,
         records,
@@ -477,7 +568,11 @@
         ),
         syncRepo: s.repo,
         syncBase: structuredClone(remote),
+        syncSeen: seenNow,
       };
+      // Whether anything the reader can see has changed, or only this device's notes on
+      // what the repository holds.
+      const visible = !same({ ...state, syncSeen: null }, { ...next, syncSeen: null });
       if (!same(state, next)) {
         // What this brings in from other devices: the copies they changed, and the history
         // entries this device had not seen. A device's first sync brings in everything the
@@ -501,13 +596,15 @@
         if (!commit(next, undefined, undefined, true))
           throw Error('Browser storage could not save the merged catalog.');
         // The page is redrawn where it stands, with the changed copies pointed out.
-        noteChanged(arrived);
-        noteArrivals(news);
-        options();
-        render();
-        if (view === 'reading') {
-          updateReadingMenus();
-          drawPicks();
+        if (visible) {
+          noteChanged(arrived);
+          noteArrivals(news);
+          options();
+          render();
+          if (view === 'reading') {
+            updateReadingMenus();
+            drawPicks();
+          }
         }
         const count = Math.max(arrived.length, news.length, more ? 1 : 0);
         if (count)
@@ -518,17 +615,49 @@
               : { action: 'See what changed', onAction: () => navigate('activity'), timeout: 8000 },
           );
       }
-      if (!info || changes) {
-        await check(
-          await request(s, path, 'PUT', {
-            message: 'Sync family library updates',
-            content,
-            ...(info ? { sha: info.sha } : {}),
-          }),
-        );
+      if (changes) {
+        // The history first: a shared file in the present layout then never stands without
+        // the history it goes with.
+        const shas = new Map(files.map((f) => [f.name, f.sha]));
+        for (const [name, entries] of fileWrites) {
+          notice('Sharing the history…');
+          const done = await check(
+            await request(s, '/contents/' + historyFolder + '/' + name, 'PUT', {
+              message: 'Sync family library history',
+              content: encodeText(historyFileText(entries)),
+              ...(shas.get(name) ? { sha: shas.get(name) } : {}),
+            }),
+          );
+          shas.set(name, done.content?.sha || null);
+        }
+        if (mainChanged) {
+          const done = await check(
+            await request(s, path, 'PUT', {
+              message: 'Sync family library updates',
+              content,
+              ...(mainSha ? { sha: mainSha } : {}),
+            }),
+          );
+          mainSha = done.content?.sha || null;
+        }
         if (
           !commit(
-            { ...state, syncRepo: s.repo, syncBase: structuredClone(shared) },
+            {
+              ...state,
+              syncRepo: s.repo,
+              syncBase: structuredClone(shared),
+              syncSeen: {
+                layout: sharedLayout,
+                main: mainSha,
+                // Writing a file changes the folder's own fingerprint: the next sync reads it.
+                tree: fileWrites.length ? null : seenNow.tree,
+                files: plan.map(([name, entries]) => [
+                  name,
+                  shas.get(name) || null,
+                  entries.length,
+                ]),
+              },
+            },
             undefined,
             undefined,
             true,

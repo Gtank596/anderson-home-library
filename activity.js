@@ -172,6 +172,16 @@ function describeChange(h, title = 'a copy', collectionId = '') {
       return say((h.reader || 'Someone') + ' had read ' + t + ' before', 'reading');
     case 'undo':
       return say('Undid: ' + (h.label || 'a change'), 'catalog');
+    // Where a cleared history stood (freshStart in history-store.js).
+    case 'history summary':
+      return say(
+        'Earlier history was cleared: ' +
+          (Number(h.entries) || 0) +
+          ' entries from ' +
+          h.year +
+          ', kept as numbers in the Year in review',
+        'catalog',
+      );
     // A catalog update touches hundreds of copies at once; it is listed under Corrections.
     case 'handoff update':
       return null;
