@@ -208,6 +208,10 @@
           />
           <circle cx="12" cy="12" r="3" />
         </symbol>
+        <symbol id="icon-lock" viewBox="0 0 24 24">
+          <rect x="5" y="11" width="14" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </symbol>
         <symbol id="icon-profile" viewBox="0 0 24 24">
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" />
@@ -1094,7 +1098,7 @@
     </nav>
     <!-- A new release has been published: the offer to take it (updates.js). -->
     <div id="update-bar" class="update-bar" role="status" hidden>
-      <p>A new version of the library is ready.</p>
+      <p id="update-words">A new version of the library is ready.</p>
       <div class="select-actions">
         <button type="button" id="update-now" class="select-done">Reload now</button>
         <button type="button" id="update-later">Later</button>
@@ -1304,9 +1308,23 @@
             autocomplete="off"
             required
         /></label>
-        <button>Make this a parent&rsquo;s device</button>
+        <fieldset class="parent-how">
+          <legend>Unlock it</legend>
+          <label><input type="radio" name="how" value="10" checked /> For ten minutes</label>
+          <label><input type="radio" name="how" value="0" /> Until I lock it again</label>
+        </fieldset>
+        <button>Unlock</button>
       </form>
       <p id="parent-note" class="small" role="status"></p>
+      <!-- Or a note for a parent, which shows on their devices (parent-code.js). -->
+      <form id="note-form" class="note-form">
+        <h3>Or leave a note for a parent</h3>
+        <label
+          >What you would like<textarea name="text" rows="2" maxlength="300" required></textarea>
+        </label>
+        <button>Leave the note</button>
+        <p id="note-said" class="small" role="status"></p>
+      </form>
     </dialog>
     <!-- One value for several things of a collection at once (select.js). -->
     <dialog id="bulk-set" aria-labelledby="bulk-set-heading">
@@ -1331,6 +1349,8 @@
       </button>
       <h2 id="reader-dialog-heading">Who is using this device?</h2>
       <div id="reader-choices" class="reader-choices"></div>
+      <!-- Whether this is a parent's device or a kid's, and the way to change that (parent-code.js). -->
+      <p id="reader-role" class="reader-role" hidden></p>
       <form id="reader-new">
         <label>Someone new<input name="name" maxlength="80" autocomplete="off" /></label>
         <button>Add them</button>

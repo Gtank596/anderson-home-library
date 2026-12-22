@@ -5057,6 +5057,161 @@ var filled=migrateHandoff(begun);`);
     );
   }
 
+  // ---- An opening that ends, a device handed to a kid, notes to a parent, an update taken unasked ----
+  {
+    const handed = withCatalog();
+    handed.load(...everyPage);
+    const go = handed.run;
+    go('var said = []; var toast = (message) => said.push(message)');
+    go(
+      "commit({ ...state, history: [...state.history, { action: 'create reader', reader: 'Ann', at: '2026-01-01T10:00:00' }] })",
+    );
+    assert.equal(await go("setParentCode('246810', '246810')"), '');
+    // The device the code was set on is a parent's, with no end to it.
+    assert.equal(go('deviceIsParent() + "|" + parentMinutesLeft()'), 'true|0');
+    go('makeKidDevice()');
+    // Opened for ten minutes, it is a parent's for ten minutes and a kid's again after.
+    assert.equal(await go("enterParentCode('246810', 10)"), '');
+    assert.equal(go('deviceIsParent() + "|" + parentMinutesLeft()'), 'true|10');
+    assert.equal(
+      go(
+        '[deviceIsParent(Date.now() + 9 * 60000), deviceIsParent(Date.now() + 11 * 60000), parentMinutesLeft(Date.now() + 9.5 * 60000), parentMinutesLeft(Date.now() + 11 * 60000)].join()',
+      ),
+      'true,false,1,0',
+    );
+    // When the time is up, what takes a parent is refused again.
+    go('setDevicePref("parentUntil", Date.now() - 1000)');
+    assert.equal(go("moveCopies(['source-row-6'], 'Pretty Side', 'P03')"), false);
+    assert.equal(go('said.pop()'), 'Moving something needs a parent.');
+    // Opened with no end, it stays open; locking it ends either kind.
+    assert.equal(await go("enterParentCode('246810', 0)"), '');
+    assert.equal(go('deviceIsParent(Date.now() + 1e9) + "|" + parentMinutesLeft()'), 'true|0');
+    go('makeKidDevice()');
+    assert.equal(go('deviceIsParent() + "|" + (devicePref("parentUntil") || 0)'), 'false|0');
+
+    // Handing a device to a kid, in one step: theirs, with a face, and a kid's device.
+    assert.equal(go("handToKid('Ann')"), 'Only a parent’s device can do this.');
+    assert.equal(await go("enterParentCode('246810', 10)"), '');
+    assert.equal(go("handToKid('  ')"), 'Say whose device it will be.');
+    assert.equal(go("handToKid('Mia', '🦊')"), '');
+    assert.equal(
+      go(
+        "[devicePref('reader'), deviceIsParent(), knownReaders().includes('Mia'), readerFace('Mia').mark].join()",
+      ),
+      'Mia,false,true,🦊',
+    );
+    // Mia may change her own face afterwards, and not whose device it is.
+    assert.equal(go("saveProfile({ face: '🐼' }) && readerFace('Mia').mark"), '🐼');
+    assert.equal(go("chooseReader('Ann')"), false);
+    go('said.length = 0');
+    // With no code there is nothing to hand over to.
+    assert.equal(
+      go(
+        "(() => { const had = state; state = { ...state, locks: undefined }; const said = handToKid('Ann'); state = had; return said; })()",
+      ),
+      'Set a parent code first.',
+    );
+
+    // A note to a parent. A kid's device may leave one, and it waits on a parent's.
+    assert.equal(go("leaveNote('   ')"), false);
+    assert.equal(go("leaveNote('Move  Starfall to the manga shelf?', 'source-row-6')"), true);
+    assert.equal(go("leaveNote('A second one')"), true);
+    assert.equal(
+      go("parentNotes().map(n => [n.from, n.text, n.id, n.answer].join('/')).join(' | ')"),
+      'Mia/Move Starfall to the manga shelf?/source-row-6/ | Mia/A second one//',
+    );
+    go('var firstNote = parentNotes()[0].ask, secondNote = parentNotes()[1].ask');
+    // On her own device she sees them waiting; there is nothing for her to answer.
+    assert.equal(
+      go(
+        "(n => n.toAnswer.length + '|' + n.mine.map(x => x.answer || 'waiting').join())(notesHere())",
+      ),
+      '0|waiting,waiting',
+    );
+    // Answering is a parent's: a kid's device is refused, and may only put its own away.
+    assert.equal(go("answerNote(firstNote, 'done')"), false);
+    assert.equal(go('said.pop()'), 'Answering a note needs a parent.');
+    assert.equal(go("answerNote(secondNote, 'seen')"), true);
+    assert.equal(go('parentNotes().length'), 1);
+    assert.equal(
+      go("answerNote('no-such-note', 'seen') || answerNote(firstNote, 'perhaps')"),
+      false,
+    );
+    // A parent's device has it to answer; once answered it is no longer asked of anyone.
+    assert.equal(await go("enterParentCode('246810', 0)"), '');
+    go("deviceVault.prefs.reader = 'Ann'");
+    assert.equal(
+      go(
+        "(n => n.toAnswer.map(x => x.from + ': ' + x.text).join() + '|' + n.mine.length)(notesHere())",
+      ),
+      'Mia: Move Starfall to the manga shelf?|0',
+    );
+    assert.equal(go("answerNote(firstNote, 'done')"), true);
+    assert.equal(go('notesHere().toAnswer.length'), 0);
+    // The answer shows where it was asked, until it has been seen.
+    go("makeKidDevice(); deviceVault.prefs.reader = 'Mia'");
+    assert.equal(
+      go("notesHere().mine.map(n => n.answer + ': ' + n.text).join()"),
+      'done: Move Starfall to the manga shelf?',
+    );
+    assert.equal(go("answerNote(firstNote, 'seen') && parentNotes().length"), 0);
+    // Without a code nobody is refused, so there are no notes to show.
+    assert.equal(
+      go(
+        "(() => { const had = state; state = { ...state, locks: undefined, history: [...state.history, { action: 'ask', ask: 'x', from: 'Mia', text: 'Hello', at: 'now' }] }; const n = notesHere(); state = had; return n.toAnswer.length + n.mine.length; })()",
+      ),
+      0,
+    );
+    // In Latest activity a note and its answer are a line each; putting one away is none.
+    assert.equal(
+      go(
+        "[{ action: 'ask', from: 'Mia', text: 'Move it?' }, { action: 'answer', how: 'done' }, { action: 'answer', how: 'no' }, { action: 'answer', how: 'seen' }].map(h => describeChange(h)?.text || '-').join(' | ')",
+      ),
+      'Mia asked a parent: “Move it?” | A parent did what a note asked | A parent answered a note: not this time | -',
+    );
+    // A clearing of the history keeps the notes.
+    assert.equal(
+      go(
+        "freshStart(state.records, state.history).history.filter(h => ['ask', 'answer'].includes(h.action)).length",
+      ),
+      5,
+    );
+
+    // A release this device cannot do without is taken when nobody is in the middle of something.
+    const quiet = (doc, now = 10000, touched = 0) =>
+      go('pageQuiet(' + now + ', ' + touched + ', ' + doc + ')');
+    assert.equal(quiet('{ querySelector: () => null, activeElement: null }'), true);
+    assert.equal(quiet('{ querySelector: () => ({}), activeElement: null }'), false);
+    assert.equal(
+      quiet(
+        "{ querySelector: () => null, activeElement: { tagName: 'INPUT', value: 'half a wo' } }",
+      ),
+      false,
+    );
+    assert.equal(
+      quiet("{ querySelector: () => null, activeElement: { tagName: 'INPUT', value: '' } }"),
+      true,
+    );
+    assert.equal(
+      quiet("{ querySelector: () => null, activeElement: { tagName: 'BUTTON' } }"),
+      true,
+    );
+    assert.equal(quiet('{ querySelector: () => null, activeElement: null }', 10000, 7000), false);
+    // The refusal that sets it off is marked as such; any other is an ordinary problem.
+    assert.equal(
+      go(
+        "(() => { try { sharedWhole({ version: 9, records: [] }, []); } catch (e) { return e.newer; } })() + '|' + (() => { try { sharedWhole({ version: 0 }, []); } catch (e) { return e.newer; } })()",
+      ),
+      'true|false',
+    );
+    assert.match(script('index.html'), /id="update-words"/);
+    assert.match(script('index.html'), /<symbol id="icon-lock"/);
+    assert.match(script('index.html'), /<form id="note-form"/);
+    console.log(
+      'PASS: an unlock that ends by itself, a device handed to a kid in one step, notes to a parent and their answers, and when a needed update is taken.',
+    );
+  }
+
   // ---- The page itself ---------------------------------------------------------
   // The offline worker saves the scripts index.html lists; each must exist, and none may be inline.
   const html = script('index.html');

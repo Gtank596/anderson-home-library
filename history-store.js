@@ -142,12 +142,17 @@ const sharedOwnHistory = (main) => (Array.isArray(main?.history) ? main.history 
 function sharedWhole(main, history) {
   if (!main || typeof main !== 'object' || Array.isArray(main))
     throw Error('The shared file is not in the expected format.');
-  if (![1, 2, sharedLayout].includes(main.version))
-    throw Error(
-      Number(main.version) > sharedLayout
-        ? 'The shared library was saved by a newer version of this app. Take the update to sync again: Settings, then Check for a new version.'
-        : 'The shared file is not in the expected format.',
-    );
+  if (![1, 2, sharedLayout].includes(main.version)) {
+    const newer = Number(main.version) > sharedLayout,
+      error = Error(
+        newer
+          ? 'The shared library was saved by a newer version of this app. Take the update to sync again: Settings, then Check for a new version.'
+          : 'The shared file is not in the expected format.',
+      );
+    // The sync takes the update by itself when this is why it could not read (updates.js).
+    error.newer = newer;
+    throw error;
+  }
   return { ...main, version: 1, history };
 }
 

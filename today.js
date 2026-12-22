@@ -649,13 +649,70 @@ function drawToday() {
       ),
     );
 
+  // Notes to a parent (parent-code.js): the ones to answer on a parent's device, and this
+  // reader's own with what was said to them. Like the news, they come before the rest.
+  const notes = typeof notesHere === 'function' ? notesHere(reader) : { toAnswer: [], mine: [] };
+  const noteRow = (note, words, buttons) => {
+    const about = note.id && everything.find((r) => r.id === note.id);
+    return row(
+      words + (about ? ' ' + copy(about, copyTitle(about)) : ''),
+      '<span class="note-actions">' + buttons + '</span>',
+    );
+  };
+  if (notes.toAnswer.length)
+    put(
+      'notes',
+      panel(
+        notes.toAnswer.length === 1 ? 'A note for a parent' : 'Notes for a parent',
+        list(
+          notes.toAnswer.map((note) =>
+            noteRow(
+              note,
+              (note.from && typeof faceHtml === 'function' ? faceHtml(note.from) + ' ' : '') +
+                '<strong>' +
+                esc(note.from || 'Someone') +
+                '</strong> asks: ' +
+                esc(note.text),
+              act('data-note-done', note.ask, 'Done') + act('data-note-no', note.ask, 'Not now'),
+            ),
+          ),
+        ),
+      ),
+    );
+  if (notes.mine.length)
+    put(
+      'notes',
+      panel(
+        'Your notes to a parent',
+        list(
+          notes.mine.map((note) =>
+            noteRow(
+              note,
+              '<strong>' +
+                (note.answer === 'done'
+                  ? 'Done'
+                  : note.answer === 'no'
+                    ? 'Not this time'
+                    : 'Waiting') +
+                ':</strong> ' +
+                esc(note.text),
+              act('data-note-seen', note.ask, note.answer ? 'OK' : 'Take it back'),
+            ),
+          ),
+        ),
+      ),
+    );
+
   const order =
     typeof homeLayout === 'function'
       ? homeLayout()
           .filter((p) => p.shown)
           .map((p) => p.name)
       : Object.keys(homePanelNames);
-  const html = (sections.news || '') + order.map((name) => sections[name] || '').join('');
+  const html =
+    (sections.news || '') +
+    (sections.notes || '') +
+    order.map((name) => sections[name] || '').join('');
   $('#today').innerHTML = html;
   $('#today').hidden = !html;
 }
@@ -693,6 +750,15 @@ $('#today').onclick = (e) => {
   } else if (data.time) {
     tonightMinutes = Number(data.time);
     drawToday();
+  } else if (data.noteDone || data.noteNo || data.noteSeen) {
+    // A note to a parent, answered or put away (parent-code.js).
+    if (
+      answerNote(
+        data.noteDone || data.noteNo || data.noteSeen,
+        data.noteDone ? 'done' : data.noteNo ? 'no' : 'seen',
+      )
+    )
+      drawToday();
   } else if (data.copy) detail(data.copy);
   else if (data.set) {
     navigate('catalog');

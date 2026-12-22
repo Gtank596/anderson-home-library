@@ -723,10 +723,17 @@
     } catch (error) {
       // fetch() throws a TypeError when the network cannot be reached at all.
       unreachable = error instanceof TypeError;
-      lastError = unreachable ? 'Could not reach GitHub. Check your connection.' : error.message;
+      // The library was saved by a newer release: this device takes it by itself, once
+      // nothing is being typed, and says so in place of a problem (updates.js).
+      const updating = !!error.newer && typeof updateRequired === 'function' && updateRequired();
+      lastError = unreachable
+        ? 'Could not reach GitHub. Check your connection.'
+        : updating
+          ? 'This device needs the new version to sync. It is taking it now.'
+          : error.message;
       notice(lastError);
       // A problem is said once, not at every check. A lost connection has its own message.
-      if (!appLocked && !unreachable && lastError !== announced) {
+      if (!appLocked && !unreachable && !updating && lastError !== announced) {
         announced = lastError;
         const review = /^Two devices changed /.test(lastError);
         toast(lastError, {

@@ -3053,3 +3053,80 @@ button.series-cubby:focus-visible {
 .kid-device .status-chips {
   pointer-events: none;
 }
+
+/* ---- A lock on the face, an opening that ends, a device handed over, notes to a parent ----------- */
+.chip-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin-left: -0.85rem;
+  align-self: flex-end;
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+.chip-lock .ui-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+.chip-minutes {
+  padding: 0 0.25rem;
+  border: 1px solid var(--accent);
+}
+.reader-role:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.parent-how {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.parent-how label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 40px;
+}
+.parent-how input {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.note-form {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.note-form h3 {
+  margin: 0;
+}
+.note-form textarea {
+  display: block;
+  width: 100%;
+}
+.hand-form h3 {
+  margin: 0.75rem 0 0;
+}
+.note-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 0.4rem;
+}

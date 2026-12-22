@@ -52,9 +52,67 @@ async function checkForUpdate(asked = false) {
   if (asked) updatePutOff = '';
   drawUpdate(asked ? words : '');
 }
+// ---- A release this device cannot do without -------------------------------------------------------
+// The shared library may have been saved by a newer release than this one, which this one
+// then refuses to read (history-store.js). There is nothing to decide: the device takes the
+// new release by itself, once nobody is in the middle of something.
+let updateNeeded = false,
+  // When the page was last touched, so that a reload does not take a word half typed.
+  lastTouched = 0;
+/** The release this device last took by itself. One it took and is still not running is not taken again. */
+const autoTaken = () => {
+  try {
+    return sessionStorage.getItem('library-auto-update') || '';
+  } catch {
+    return '';
+  }
+};
+/** Whether nobody is in the middle of something: nothing open, nothing being typed. */
+function pageQuiet(now = Date.now(), touched = lastTouched, doc = document) {
+  if (doc.querySelector('dialog[open]')) return false;
+  const at = doc.activeElement,
+    typing = !!at && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName || '') && !!at.value;
+  return !typing && now - touched > 4000;
+}
+/**
+ * Called by the sync when the shared library is from a newer release. Looks for that release
+ * and takes it when the page is quiet. True when this device can do so by itself; false
+ * when it runs no release it knows, or has taken the newest and still cannot read.
+ */
+function updateRequired() {
+  if (!runningVersion || !/^https?:$/.test(location.protocol)) return false;
+  if (newVersion && autoTaken() === newVersion.id) return false;
+  if (updateNeeded) return true;
+  updateNeeded = true;
+  const attempt = async () => {
+    if (!newVersion) await checkForUpdate();
+    if (!newVersion || autoTaken() === newVersion.id) {
+      // Not published yet, or taken already: the bar and the sync say what there is to say.
+      updateNeeded = false;
+      drawUpdate();
+      return;
+    }
+    drawUpdate();
+    if (!pageQuiet()) return void setTimeout(attempt, 3000);
+    try {
+      sessionStorage.setItem('library-auto-update', newVersion.id);
+    } catch {}
+    void applyUpdate();
+  };
+  setTimeout(attempt, 0);
+  return true;
+}
+if (typeof document.addEventListener === 'function')
+  for (const kind of ['keydown', 'pointerdown', 'input'])
+    document.addEventListener(kind, () => (lastTouched = Date.now()), true);
+
 /** The bar that offers the new release, and the lines in Settings. */
 function drawUpdate(words) {
-  $('#update-bar').hidden = !newVersion || newVersion.id === updatePutOff;
+  $('#update-bar').hidden = !newVersion || (!updateNeeded && newVersion.id === updatePutOff);
+  $('#update-words').textContent = updateNeeded
+    ? 'This device needs the new version to sync. It reloads by itself in a moment.'
+    : 'A new version of the library is ready.';
+  $('#update-later').hidden = updateNeeded;
   $('#version-line').textContent =
     'This device is running the version of ' +
     versionWords(runningVersion) +

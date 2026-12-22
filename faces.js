@@ -60,11 +60,31 @@ function faceForText(text) {
 function drawReaderChip() {
   const reader = devicePref('reader') || '',
     chip = $('#reader-chip');
+  // A kid's device carries a lock; one opened for a while, the minutes it has left
+  // (parent-code.js).
+  const coded = typeof parentLock === 'function' && !!parentLock(),
+    kid = coded && !deviceIsParent(),
+    minutes = coded ? parentMinutesLeft() : 0;
   chip.hidden = appLocked;
-  chip.innerHTML = faceHtml(reader) + '<span>' + esc(reader || 'Family') + '</span>';
-  chip.title = reader
-    ? 'This device is ' + reader + '’s. Press to change.'
-    : 'This device is the whole family’s. Press to say who is using it.';
+  chip.innerHTML =
+    faceHtml(reader) +
+    (kid
+      ? '<span class="chip-lock" aria-hidden="true"><svg class="ui-icon" focusable="false"><use href="#icon-lock"></use></svg></span>'
+      : minutes
+        ? '<span class="chip-lock chip-minutes" aria-hidden="true">' + minutes + 'm</span>'
+        : '') +
+    '<span>' +
+    esc(reader || 'Family') +
+    '</span>';
+  chip.title =
+    (reader ? 'This device is ' + reader + '’s.' : 'This device is the whole family’s.') +
+    (kid
+      ? ' It is a kid’s device. Press to enter the parent code.'
+      : minutes
+        ? ' Unlocked for ' + minutes + ' more minutes.'
+        : reader
+          ? ' Press to change.'
+          : ' Press to say who is using it.');
 }
 function drawReaderChoices() {
   const reader = readerKey(devicePref('reader') || '');
@@ -96,14 +116,12 @@ function switchReader(name) {
   );
 }
 $('#reader-chip').onclick = () => {
-  // On a kid's device that is already someone's, whose it is takes a parent to change.
-  if (
-    typeof parentOnly === 'function' &&
-    devicePref('reader') &&
-    parentOnly('Changing whose device this is')
-  )
-    return;
+  // On a kid's device that is already someone's, the face leads to the parent code: whose
+  // it is takes a parent to change.
+  if (typeof deviceIsParent === 'function' && !deviceIsParent() && devicePref('reader'))
+    return openParentCode();
   drawReaderChoices();
+  if (typeof drawReaderRole === 'function') drawReaderRole();
   $('#reader-new').elements.name.value = '';
   $('#reader-dialog').showModal();
 };

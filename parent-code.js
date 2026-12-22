@@ -64,16 +64,31 @@ const parentLock = (library = state) =>
   (library.locks || []).find((lock) => lock.id === 'parent') || null;
 /**
  * Whether this device may change the library itself. Every device may while there is no
- * code; with one, a device that was opened with that very code.
+ * code; with one, a device that was opened with that very code, for as long as it was
+ * opened for: `parentUntil` is when that ends, or nothing when it has no end.
  */
-function deviceIsParent() {
-  const lock = parentLock();
-  return !lock || devicePref('parentOf') === lock.key;
+function deviceIsParent(now = Date.now()) {
+  const lock = parentLock(),
+    until = devicePref('parentUntil');
+  return !lock || (devicePref('parentOf') === lock.key && (!until || now < until));
+}
+/** How many minutes are left of an opening that has an end; 0 when there is none to count. */
+function parentMinutesLeft(now = Date.now()) {
+  const until = devicePref('parentUntil');
+  return parentLock() && until && deviceIsParent(now) ? Math.ceil((until - now) / 60000) : 0;
 }
 
 // ---- What a kid's device may save ----------------------------------------------------------------
 // The kinds of history entry that go with what it may save.
-const kidHistory = ['reader note', 'read before', 'reader pick', 'family activity', 'undo'];
+const kidHistory = [
+  'reader note',
+  'read before',
+  'reader pick',
+  'family activity',
+  'undo',
+  // A note to a parent (below). Answering one is a parent's; saying one was seen is anyone's.
+  'ask',
+];
 /**
  * Why a kid's device may not save a change, in a few words; '' for a change it may make.
  * `before` and `after` are the library either side of the change, `reader` whose device it
@@ -140,20 +155,25 @@ function kidRefuses(before, after, reader = devicePref('reader') || '') {
     now = after.history || [];
   if (now.length < was.length) return 'Changing the history';
   for (const entry of now.slice(was.length))
-    if (!kidHistory.includes(entry?.action))
-      return entry?.action === 'shelf check'
-        ? 'Checking a shelf'
-        : entry?.action === 'create reader'
-          ? 'Adding a reader'
-          : 'Changing the library';
+    if (
+      !kidHistory.includes(entry?.action) &&
+      !(entry?.action === 'answer' && entry.how === 'seen')
+    )
+      return entry?.action === 'answer'
+        ? 'Answering a note'
+        : entry?.action === 'shelf check'
+          ? 'Checking a shelf'
+          : entry?.action === 'create reader'
+            ? 'Adding a reader'
+            : 'Changing the library';
   return '';
 }
-/** Says that something needs a parent, and offers to enter the code. */
+/** Says that something needs a parent, and offers the two ways on: the code, or a note. */
 function askParent(what = 'That') {
   toast(what + ' needs a parent.', {
     kind: 'problem',
-    action: 'Enter the code',
-    onAction: () => openParentCode(),
+    action: 'Ask or unlock',
+    onAction: () => openParentCode(what),
     timeout: 8000,
   });
 }
@@ -176,8 +196,11 @@ function codeWait(now = Date.now(), tries = codeTries()) {
   const wait = Math.min(300, 30 * (tries.count - 4)) * 1000;
   return Math.max(0, Math.ceil((tries.at + wait - now) / 1000));
 }
-/** Tries a code on this device. Resolves to '' when it opened it, or what went wrong. */
-async function enterParentCode(code) {
+/**
+ * Tries a code on this device. Resolves to '' when it opened it, or what went wrong.
+ * `minutes` is how long it stays open; 0 for until it is locked again.
+ */
+async function enterParentCode(code, minutes = 0) {
   const lock = parentLock();
   if (!lock) return '';
   const wait = codeWait();
@@ -189,6 +212,7 @@ async function enterParentCode(code) {
   }
   setDevicePref('codeTries', { count: 0, at: 0 });
   setDevicePref('parentOf', lock.key);
+  setDevicePref('parentUntil', minutes > 0 ? Date.now() + minutes * 60000 : 0);
   return '';
 }
 /**
@@ -207,6 +231,7 @@ async function setParentCode(code, again = code) {
   // the device is marked as opened with the new one.
   if (!commit(next)) return 'The code could not be saved.';
   setDevicePref('parentOf', lock.key);
+  setDevicePref('parentUntil', 0);
   return '';
 }
 /** Takes the parent code away: every device may change the library again. */
@@ -219,24 +244,150 @@ function removeParentCode() {
 /** Makes this a kid's device again, until the code is next entered on it. */
 function makeKidDevice() {
   setDevicePref('parentOf', '');
+  setDevicePref('parentUntil', 0);
+}
+/**
+ * Hands a parent's device to a kid in one step: it becomes that reader's, with the face
+ * chosen for them if one was, and a kid's device. A name the library does not know becomes
+ * a new reader. Returns '' when it is done, or what is wrong.
+ */
+function handToKid(name, mark = '') {
+  const reader = String(name || '').trim();
+  if (!parentLock()) return 'Set a parent code first.';
+  if (!deviceIsParent()) return 'Only a parent’s device can do this.';
+  if (!reader) return 'Say whose device it will be.';
+  if (!chooseReader(reader)) return 'The reader could not be saved.';
+  if (mark && typeof saveProfile === 'function') saveProfile({ face: mark });
+  makeKidDevice();
+  return '';
+}
+
+// ---- Notes to a parent ---------------------------------------------------------------------------
+// A kid's device that is refused may leave a note instead: what it wanted, in a line. The
+// note shows on every parent's device until one of them answers it, and the answer shows
+// where it was asked until it has been seen. Notes are entries in the history: an 'ask',
+// and an 'answer' that names it and says how: 'done', 'no', or 'seen' to put it away.
+/**
+ * Every note that is not put away, the oldest first:
+ * [{ ask, from, text, id, at, answer }], where `answer` is 'done', 'no' or '' while it waits.
+ */
+function parentNotes(history = state.history) {
+  const answers = new Map();
+  for (const h of history)
+    if (h?.action === 'answer' && typeof h.ask === 'string') {
+      const had = answers.get(h.ask) || { how: '', seen: false };
+      if (h.how === 'seen') had.seen = true;
+      else if (h.how === 'done' || h.how === 'no') had.how = h.how;
+      answers.set(h.ask, had);
+    }
+  return history
+    .filter(
+      (h) =>
+        h?.action === 'ask' &&
+        typeof h.ask === 'string' &&
+        typeof h.text === 'string' &&
+        h.text.trim() &&
+        !answers.get(h.ask)?.seen,
+    )
+    .map((h) => ({
+      ask: h.ask,
+      from: typeof h.from === 'string' ? h.from : '',
+      text: h.text.trim().slice(0, 300),
+      id: typeof h.id === 'string' ? h.id : '',
+      at: h.at,
+      answer: answers.get(h.ask)?.how || '',
+    }));
+}
+/** Leaves a note for a parent, about a copy when `id` names one. Returns whether it was saved. */
+function leaveNote(text, id = '') {
+  const words = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);
+  if (!words) return false;
+  const next = structuredClone(state);
+  next.history.push({
+    action: 'ask',
+    ask: crypto.randomUUID(),
+    ...(id && state.records.some((r) => r.id === id) ? { id } : {}),
+    from: devicePref('reader') || '',
+    text: words,
+    at: new Date().toISOString(),
+  });
+  return commit(next);
+}
+/** Answers a note ('done' or 'no', a parent's to say), or puts it away ('seen'). */
+function answerNote(ask, how) {
+  if (!['done', 'no', 'seen'].includes(how) || !parentNotes().some((n) => n.ask === ask))
+    return false;
+  const next = structuredClone(state);
+  next.history.push({ action: 'answer', ask, how, at: new Date().toISOString() });
+  return commit(next);
+}
+/**
+ * The notes this device has something to do about: { toAnswer, mine }. A parent's device
+ * answers the ones that wait; any device shows its own reader's, with the answer once
+ * there is one. A device that is nobody's shows those nobody signed.
+ */
+function notesHere(reader = devicePref('reader') || '') {
+  const own = readerKey(reader),
+    notes = parentLock() ? parentNotes() : [];
+  return {
+    toAnswer: deviceIsParent() ? notes.filter((n) => !n.answer) : [],
+    mine: notes.filter((n) => readerKey(n.from) === own && (n.answer || !deviceIsParent())),
+  };
 }
 
 // ---- On the page ---------------------------------------------------------------------------------
 /** Marks the page as a kid's device or a parent's, for what the stylesheet leaves off. */
+let roleDrawn = null;
 function drawDeviceRole() {
-  document.body?.classList.toggle('kid-device', !deviceIsParent());
+  roleDrawn = deviceIsParent();
+  document.body?.classList.toggle('kid-device', !roleDrawn);
   if (view === 'profile') drawParentCard();
 }
-function openParentCode(why = '') {
+// An opening that has an end ends by itself: the page is looked at again now and then.
+if (typeof setInterval === 'function')
+  setInterval(() => {
+    if (appLocked || roleDrawn === null) return;
+    if (deviceIsParent() !== roleDrawn) {
+      render();
+      if (!roleDrawn) toast('This is a kid’s device again.');
+    } else if (parentMinutesLeft() && typeof drawReaderChip === 'function') drawReaderChip();
+  }, 10000);
+/**
+ * Opens the way past a refusal: the code, or a note for a parent. `what` is what was
+ * refused, which the note starts from.
+ */
+function openParentCode(what = '') {
   if (deviceIsParent()) return;
   const dialog = $('#parent-dialog'),
-    form = $('#parent-form');
-  $('#parent-why').textContent = why;
+    form = $('#parent-form'),
+    note = $('#note-form');
+  // The copy whose page is open, if one is: the note is about it.
+  const open = $('#detail').open ? $('#detail-body').querySelector('.detail-marks') : null,
+    copy = open && state.records.find((r) => r.id === open.dataset.for);
+  $('#parent-why').textContent = what ? what + ' needs a parent.' : '';
   $('#parent-note').textContent = '';
   form.elements.code.value = '';
+  form.elements.how.value = '10';
+  note.dataset.copy = copy ? copy.id : '';
+  note.elements.text.value = what ? what + (copy ? ': ' + copyTitle(copy) : '') : '';
+  $('#note-said').textContent = '';
   if (!dialog.open) dialog.showModal();
   form.elements.code.focus();
 }
+$('#note-form').onsubmit = (e) => {
+  e.preventDefault();
+  const form = e.target;
+  if (!leaveNote(form.elements.text.value, form.dataset.copy)) {
+    $('#note-said').textContent = 'Say in a few words what you would like.';
+    return;
+  }
+  $('#parent-dialog').close();
+  render();
+  toast('Your note is with the parents now.');
+};
 $('#parent-form').onsubmit = async (e) => {
   e.preventDefault();
   const form = e.target,
@@ -246,7 +397,10 @@ $('#parent-form').onsubmit = async (e) => {
   $('#parent-note').textContent = 'Checking…';
   let problem;
   try {
-    problem = await enterParentCode(form.elements.code.value.trim());
+    problem = await enterParentCode(
+      form.elements.code.value.trim(),
+      Number(form.elements.how.value) || 0,
+    );
   } catch {
     problem = 'The code could not be checked on this device.';
   }
@@ -256,7 +410,41 @@ $('#parent-form').onsubmit = async (e) => {
   if (problem) return form.elements.code.focus();
   $('#parent-dialog').close();
   render();
-  toast('This is a parent’s device now.');
+  const minutes = parentMinutesLeft();
+  toast(
+    minutes
+      ? 'Unlocked for ' + minutes + ' minutes. Then it is a kid’s device again.'
+      : 'This is a parent’s device now.',
+  );
+};
+/**
+ * In the list of readers the face in the header opens: what kind of device this is, and
+ * the one thing to do about it.
+ */
+function drawReaderRole() {
+  const box = $('#reader-role'),
+    minutes = parentMinutesLeft();
+  box.hidden = !parentLock();
+  box.innerHTML = !parentLock()
+    ? ''
+    : !deviceIsParent()
+      ? '<span>This is a kid’s device.</span><button type="button" class="chip" data-role="enter">Enter the parent code</button>'
+      : '<span>' +
+        (minutes
+          ? 'Unlocked for ' + minutes + (minutes === 1 ? ' more minute.' : ' more minutes.')
+          : 'This is a parent’s device.') +
+        '</span><button type="button" class="chip" data-role="kid">' +
+        (minutes ? 'Lock it now' : 'Make it a kid’s device') +
+        '</button>';
+}
+$('#reader-role').onclick = (e) => {
+  const action = e.target.closest('button[data-role]')?.dataset.role;
+  if (!action) return;
+  $('#reader-dialog').close();
+  if (action === 'enter') return openParentCode();
+  makeKidDevice();
+  render();
+  toast('This is a kid’s device now.');
 };
 /** The card on Profile, under This device: what there is to do about the code here. */
 function drawParentCard() {
@@ -264,7 +452,9 @@ function drawParentCard() {
     parent = deviceIsParent(),
     card = $('#parent-card'),
     // Drawn again only when what it says has changed, so a code being typed is left alone.
-    saying = (lock ? lock.key : '') + '|' + parent;
+    timed = !!parentMinutesLeft(),
+    saying =
+      (lock ? lock.key : '') + '|' + parent + '|' + timed + '|' + (devicePref('reader') || '');
   if (card.dataset.saying === saying) return;
   card.dataset.saying = saying;
   const field = (name, label) =>
@@ -284,8 +474,26 @@ function drawParentCard() {
       field('again', 'The same again') +
       '<button>Set the parent code</button></form>'
     : parent
-      ? '<p><strong>This is a parent’s device.</strong> It can change the library.</p>' +
-        '<p><button type="button" class="chip bookcase-done" data-code="kid">Make it a kid’s device</button></p>' +
+      ? '<p><strong>This is a parent’s device' +
+        (timed ? ' for now' : '') +
+        '.</strong> It can change the library' +
+        (timed ? ', and is a kid’s device again when the time is up.' : '.') +
+        '</p><p><button type="button" class="chip bookcase-done" data-code="kid">' +
+        (timed ? 'Lock it now' : 'Make it a kid’s device') +
+        '</button></p><form data-code="hand" class="hand-form"><h3>Hand it to a kid</h3><p class="small">In one step: the device becomes theirs, and a kid’s device. A new name becomes a new reader.</p><label>Whose it will be<input name="kid" list="reader-names" maxlength="80" autocomplete="off" required></label><div class="look-options" role="group" aria-label="Their face">' +
+        ['', ...faceMarks]
+          .map(
+            (mark, i) =>
+              '<button type="button" class="look-option" data-mark="' +
+              esc(mark) +
+              '" aria-pressed="' +
+              (i === 0) +
+              '">' +
+              esc(mark || 'As it is') +
+              '</button>',
+          )
+          .join('') +
+        '</div><button>Make it theirs</button></form>' +
         '<details><summary>Change or remove the code</summary><p class="small">A new code makes every other device a kid’s device until it is entered there.</p><form data-code="set">' +
         field('code', 'A new code of six digits') +
         field('again', 'The same again') +
@@ -296,6 +504,21 @@ function drawParentCard() {
   $('#parent-card-note').textContent = '';
 }
 $('#parent-card').onsubmit = async (e) => {
+  const hand = e.target.closest('form[data-code="hand"]');
+  if (hand) {
+    e.preventDefault();
+    const name = hand.elements.kid.value.trim(),
+      problem = handToKid(
+        name,
+        hand.querySelector('[data-mark][aria-pressed="true"]')?.dataset.mark,
+      );
+    $('#parent-card-note').textContent = problem;
+    if (problem) return;
+    if ($('#whoami')) $('#whoami').value = name;
+    render();
+    toast('This device is ' + name + '’s now, and a kid’s device.', { timeout: 8000 });
+    return;
+  }
   const form = e.target.closest('form[data-code="set"]');
   if (!form) return;
   e.preventDefault();
@@ -324,6 +547,13 @@ $('#parent-card').onsubmit = async (e) => {
   );
 };
 $('#parent-card').onclick = (e) => {
+  // The face to give a kid: one is pressed at a time.
+  const mark = e.target.closest('.hand-form [data-mark]');
+  if (mark) {
+    for (const other of mark.parentElement.children)
+      other.setAttribute('aria-pressed', String(other === mark));
+    return;
+  }
   const action = e.target.closest('button[data-code]')?.dataset.code;
   if (action === 'enter') openParentCode();
   else if (action === 'kid') {

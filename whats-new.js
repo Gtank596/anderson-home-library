@@ -5,6 +5,16 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-22T16:33',
+    notes: [
+      'Entering the parent code unlocks a device for ten minutes, then it is a kid’s device again by itself. “Until I lock it again” is still there.',
+      'A lock on the face in the header shows a kid’s device; press it to enter the code.',
+      'Hand it to a kid, on Profile under This device: a name, a face, one press.',
+      'A kid who is refused can leave a note for a parent. It shows on the parents’ home page with Done and Not now.',
+      'When a device needs a new version to sync, it now takes it by itself instead of showing a problem.',
+    ],
+  },
+  {
     at: '2026-12-22T15:58',
     notes: [
       'A parent code: six digits that make a device a parent’s. Set it on Profile, under This device.',

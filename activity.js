@@ -172,6 +172,19 @@ function describeChange(h, title = 'a copy', collectionId = '') {
       return say((h.reader || 'Someone') + ' had read ' + t + ' before', 'reading');
     case 'undo':
       return say('Undid: ' + (h.label || 'a change'), 'catalog');
+    // A note to a parent, and what was said to it (parent-code.js). Putting one away is
+    // not worth a line.
+    case 'ask':
+      return say(
+        (h.from || 'Someone') + ' asked a parent: \u201c' + (h.text || '') + '\u201d',
+        'checks',
+      );
+    case 'answer':
+      return h.how === 'done'
+        ? say('A parent did what a note asked', 'checks')
+        : h.how === 'no'
+          ? say('A parent answered a note: not this time', 'checks')
+          : null;
     // Where a cleared history stood (freshStart in history-store.js).
     case 'history summary':
       return say(
