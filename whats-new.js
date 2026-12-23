@@ -5,6 +5,16 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-23T14:20',
+    notes: [
+      'The Archive, at the top of Corrections & archives: every copy that was archived, when it left and why, and Bring back in one press.',
+      'Put it back, under a line in Latest activity or in a copy’s history: undo that one move, edit, loan or archiving. It shows what will change first, and says so when the copy has changed again since.',
+      'Each device says when it last made a backup and what has changed since, and a parent’s home page says when it is time for another.',
+      'Tell a device the day its password runs out, on Backups & sharing, and it reminds you two weeks before, with the steps to replace it.',
+      'Check-up, under Settings: synced, backed up, password, space, version and loose ends in one list, each with the button that puts it right.',
+    ],
+  },
+  {
     at: '2026-12-23T10:05',
     notes: [
       'Lend in two presses: Lend this copy, the person, then In two weeks, In a month or No date. The same after a scan in Bookstore mode, which also offers Back from whoever has it.',

@@ -145,7 +145,14 @@ function mergeDoubles(aId, bId) {
       after: structuredClone(data),
     });
   if (!kept.readers?.length && gone.readers?.length) kept.readers = gone.readers;
-  next.history.push({ id: gone.id, at, action: 'archive', before: structuredClone(gone.data) });
+  // `into` says which entry this one was merged into, for the Archive (mending.js).
+  next.history.push({
+    id: gone.id,
+    at,
+    action: 'archive',
+    before: structuredClone(gone.data),
+    into: kept.id,
+  });
   gone.deleted = true;
   // A bookmark or a place on a list is for the book, whichever entry it was put on.
   const pass = (items, idOf) => {

@@ -3024,6 +3024,10 @@ button.series-cubby:focus-visible {
 .kid-device #edit-copy,
 .kid-device #remove-copy,
 .kid-device #edit-item,
+.kid-device #remove-item,
+.kid-device #restore-copy,
+.kid-device [data-restore],
+.kid-device [data-back],
 .kid-device #loan-controls,
 .kid-device #copy-photos details,
 .kid-device .cover-offer,
@@ -3587,4 +3591,140 @@ button.series-cubby:focus-visible {
     grid-column: 1 / -1;
     grid-row: 2;
   }
+}
+
+/* The Archive, and putting a past change back (mending.js). */
+.archive-box {
+  margin-bottom: 2rem;
+}
+.archive-box label {
+  display: block;
+  max-width: 26rem;
+  margin: 0.6rem 0;
+}
+.archive-list {
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+.archive-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.archive-list li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.archive-list small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.archive-list .chip {
+  flex: none;
+}
+.back-button {
+  display: inline-block;
+  min-height: 32px;
+  margin-top: 0.3rem;
+  padding: 0.1rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+.activity-row .back-button,
+.timeline .back-button {
+  display: block;
+}
+.put-back ul {
+  margin: 0.4rem 0 0.9rem;
+  padding-left: 1.2rem;
+}
+.put-back li {
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+.put-back details {
+  margin-bottom: 0.9rem;
+  color: var(--muted);
+}
+.copy-actions > .small {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Keeping: backups, the password's last day and the check-up (keeping.js). */
+.checkup-list {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+.checkup-line {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  gap: 0.8rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--line);
+}
+.checkup-line p {
+  margin: 0.2rem 0 0.5rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.checkup-mark {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.checkup-line[data-state='good'] .checkup-mark {
+  border-color: var(--good-line);
+  background: var(--good-wash);
+  color: var(--good-text);
+}
+.checkup-line[data-state='look'] .checkup-mark {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+.keeping-line p {
+  margin: 0.2rem 0;
+}
+.keeping-line .row-action {
+  margin: 0.3rem 0.3rem 0 0;
+}
+.password-box {
+  margin: 1.4rem 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+.password-box h3 {
+  margin: 0 0 0.3rem;
+}
+.password-box[data-level='soon'] #password-words,
+.password-box[data-level='gone'] #password-words {
+  font-weight: 700;
+}
+#password-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+  margin: 0.6rem 0;
+}
+.password-box ol {
+  padding-left: 1.2rem;
+}
+.password-box li {
+  margin: 0.4rem 0;
+}
+#backup-standing {
+  margin: 0.8rem 0 0.4rem;
 }

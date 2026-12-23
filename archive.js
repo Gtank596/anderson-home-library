@@ -40,8 +40,11 @@ $('#backup-form').onsubmit = async (e) => {
   button.disabled = true;
   message.textContent = password ? 'Protecting the backup…' : '';
   try {
-    if (await saveBackup(password)) $('#backup-dialog').close();
-    else message.textContent = '';
+    if (await saveBackup(password)) {
+      $('#backup-dialog').close();
+      // This device has a backup as of now (keeping.js).
+      if (typeof noteBackup === 'function') noteBackup();
+    } else message.textContent = '';
   } catch (error) {
     message.textContent = 'Backup could not be created. ' + error.message;
   } finally {

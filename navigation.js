@@ -26,13 +26,14 @@ const screens = {
   explore: 'Explore',
   join: 'Add a device',
   settings: 'Settings',
+  checkup: 'Check-up',
   profile: 'Profile',
   history: 'Corrections & archives',
   backup: 'Backups & sharing',
 };
 // The pages under More in the bottom bar, and the ones Settings leads to.
 const morePages = ['bookmarks', 'wishes', 'series', 'pretty', 'reading', 'review', 'tidy'];
-const settingsPages = ['profile', 'activity', 'backup', 'join', 'history'];
+const settingsPages = ['checkup', 'profile', 'activity', 'backup', 'join', 'history'];
 // The page to open once the library is unlocked.
 let wantedScreen = 'home';
 function screenFor(hash) {
@@ -94,6 +95,7 @@ function selectView(name) {
   $('#settings').hidden = view !== 'settings';
   $('#profile').hidden = view !== 'profile';
   $('#history').hidden = view !== 'history';
+  $('#checkup').hidden = view !== 'checkup';
   $('#backup-page').hidden = view !== 'backup';
   // The sign-in form is the same one Backups & sharing uses to connect.
   $('#sync-panel').hidden = !signin && view !== 'backup';

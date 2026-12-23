@@ -21,6 +21,7 @@ const activityGroups = {
     'add',
     'edit',
     'archive',
+    'restore',
     'import',
     'CSV import',
     'batch barcode add',
@@ -77,6 +78,9 @@ function describeChange(h, title = 'a copy', collectionId = '') {
       return say('Edited ' + t, 'catalog');
     case 'archive':
       return say('Archived ' + t, 'catalog');
+    // Brought back from the Archive (mending.js).
+    case 'restore':
+      return say('Brought ' + t + ' back from the Archive', 'catalog');
     case 'lend':
       return say(
         'Lent ' +
@@ -335,6 +339,7 @@ function activityFeed(history, records) {
     ) {
       last.ids.push(h.id);
       last.all.push(h.id);
+      last.entries.push(h);
       last.keys.push(activityKey(h));
       last.who = [...new Set([...last.who, ...entryReaders(h)])];
       last.text = manyWords[h.action](last.ids.length, last.first);
@@ -352,6 +357,8 @@ function activityFeed(history, records) {
       key: activityKey(h),
       ...runOf(h),
       all: [h.id],
+      // The entries themselves, for putting the change back (mending.js).
+      entries: [h],
       who: entryReaders(h),
       keys: [activityKey(h)],
     });
@@ -379,6 +386,7 @@ function activityStory(rows, gap = 30 * 60000) {
       last.all = [...new Set([...last.all, ...row.all])];
       last.who = [...new Set([...last.who, ...row.who])];
       last.keys.push(...row.keys);
+      last.entries.push(...row.entries);
       last.oldest = row.time;
       if (last.all.length > 1) last.text = last.many(last.all.length);
       continue;
@@ -388,6 +396,7 @@ function activityStory(rows, gap = 30 * 60000) {
       ids: [...row.ids],
       all: [...row.all],
       keys: [...row.keys],
+      entries: [...row.entries],
       oldest: row.time,
     });
   }
@@ -523,6 +532,8 @@ function activityLine(row, fresh, copies, brief = false) {
     words +
     (row.by ? '<small>' + esc(row.by) + '</small>' : '') +
     many +
+    // A change that can still be put back says so (mending.js).
+    (!brief && typeof backButton === 'function' ? backButton(row) : '') +
     '</div></li>'
   );
 }
@@ -591,7 +602,11 @@ function drawSettingsHints() {
   $('#activity-hint').textContent = fresh
     ? fresh + ' new from other devices'
     : 'Who added, moved, lent or finished what';
-  $('#settings-badge').hidden = !fresh;
+  // What the check-up would say needs someone (keeping.js).
+  const lines = typeof checkupLines === 'function' ? checkupLines(checkupFacts()) : [],
+    needs = lines.filter((line) => line.state === 'look').length;
+  if ($('#checkup-hint')) $('#checkup-hint').textContent = lines.length ? checkupWords(lines) : '';
+  $('#settings-badge').hidden = !fresh && !needs;
   $('#profile-hint').textContent =
     [reader, name ? 'signs changes \u201c' + name + '\u201d' : '']
       .filter(Boolean)

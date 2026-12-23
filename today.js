@@ -800,6 +800,8 @@ function drawToday() {
     (sections.wall || '') +
     (kid ? '' : sections.news || '') +
     (sections.notes || '') +
+    // A backup that is due, a password about to run out (keeping.js).
+    (typeof keepingPanel === 'function' ? keepingPanel() : '') +
     (sections.kids || '') +
     shown.map((name) => sections[name] || '').join('');
   $('#today').innerHTML = html;

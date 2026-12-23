@@ -629,6 +629,10 @@ function render() {
   }
   if (typeof renderCollections === 'function') renderCollections();
   if (view === 'loans') drawLoans();
+  if (view === 'history' && typeof drawArchive === 'function') drawArchive();
+  // Backups, the password's last day and the check-up (keeping.js).
+  if (view === 'backup' && typeof drawKeeping === 'function') drawKeeping();
+  if (view === 'checkup' && typeof drawCheckup === 'function') drawCheckup();
   if (view === 'wishes' && typeof drawWishPage === 'function') drawWishPage();
   if (view === 'explore' && typeof drawExplore === 'function') drawExplore();
   if (view === 'join' && typeof drawJoin === 'function') drawJoin();

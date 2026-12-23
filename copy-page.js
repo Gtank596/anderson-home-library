@@ -39,6 +39,7 @@ function copyTimeline(history, record) {
       at: h.at || h.date,
       text: describeChange(h, title, record.collectionId)?.text || String(h.action || 'Changed'),
       by: typeof h.by === 'string' ? h.by : '',
+      entry: h,
     }))
     .sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -159,6 +160,10 @@ function historyFold(record) {
               '</time><span>' +
               esc(line.text) +
               (line.by ? '<small>' + esc(line.by) + '</small>' : '') +
+              // A change that can still be put back says so (mending.js).
+              (typeof backButton === 'function'
+                ? backButton({ key: 'copy|' + activityKey(line.entry), entries: [line.entry] })
+                : '') +
               '</span></li>',
           )
           .join('') +
@@ -302,10 +307,20 @@ function drawBookPage(r) {
       ? '<h4>Audits explicitly referencing this source row</h4>' + audits.map((a) => dl(a)).join('')
       : '') +
     '<p class="small">Other historical corrections are searchable in Corrections & archives. Shelf or title similarities are not treated as proof that an audit belongs to this copy.</p></details>' +
-    '<div class="copy-actions"><button id="edit-copy">Edit this copy</button><button id="remove-copy">Archive this copy</button></div>';
+    '<div class="copy-actions">' +
+    (r.deleted
+      ? '<p class="small">This copy is in the Archive.</p><button id="restore-copy">Bring this copy back</button>'
+      : '<button id="edit-copy">Edit this copy</button><button id="remove-copy">Archive this copy</button>') +
+    '</div>';
   if (typeof setupCopyDiscovery === 'function') setupCopyDiscovery(r);
   if (typeof setupLoan === 'function') setupLoan(r);
   if (typeof readerForm === 'function') readerForm(id);
+  if (r.deleted) {
+    $('#restore-copy').onclick = () => {
+      if (restoreCopy(id)) detail(id);
+    };
+    return;
+  }
   $('#edit-copy').onclick = () => {
     $('#detail').close();
     edit(id);
@@ -414,9 +429,12 @@ function drawItemPage(copy) {
       : '<p>Nobody has said anything about this one yet.</p>') +
     '<div id="loan-controls"></div></section>' +
     historyFold(copy) +
-    '<div class="copy-actions"><button id="edit-item">' +
-    collectionGlyph('edit') +
-    ' Edit item</button>' +
+    '<div class="copy-actions">' +
+    (copy.deleted
+      ? '<p class="small">This is in the Archive.</p><button id="restore-copy">Bring it back</button>'
+      : '<button id="edit-item">' +
+        collectionGlyph('edit') +
+        ' Edit item</button><button id="remove-item">Archive this item</button>') +
     (steam
       ? (phone ? '' : '<a class="link-button" href="' + steam.app + '">Open in Steam</a>') +
         [
@@ -434,10 +452,19 @@ function drawItemPage(copy) {
           .join('')
       : '') +
     '</div>';
-  $('#edit-item').onclick = () => {
-    $('#detail').close();
-    openItemEditor(schema, copy);
-  };
+  if (copy.deleted)
+    $('#restore-copy').onclick = () => {
+      if (restoreCopy(copy.id)) detail(copy.id);
+    };
+  else {
+    $('#edit-item').onclick = () => {
+      $('#detail').close();
+      openItemEditor(schema, copy);
+    };
+    $('#remove-item').onclick = () => {
+      if (archiveItem(copy.id)) $('#detail').close();
+    };
+  }
   // Only the chips of the thing's own status: the reader's marks above carry the same
   // attribute, and are the reader's own (cards.js).
   for (const chip of $('#detail-body').querySelectorAll('.status-chips [data-status]'))

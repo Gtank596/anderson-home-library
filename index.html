@@ -92,6 +92,8 @@
     <link rel="preload" as="script" href="lending.js" />
     <link rel="preload" as="script" href="wish-hand.js" />
     <link rel="preload" as="script" href="space.js" />
+    <link rel="preload" as="script" href="mending.js" />
+    <link rel="preload" as="script" href="keeping.js" />
     <link rel="preload" as="script" href="whats-new.js" />
     <link rel="preload" as="script" href="updates.js" />
     <link rel="preload" as="script" href="navigation.js" />
@@ -673,6 +675,14 @@
       </section>
       <section id="settings" hidden>
         <nav class="row-links" aria-label="Settings">
+          <a class="row-link" href="#/checkup"
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-checksave"></use></svg
+            ><span class="row-link__text"
+              >Check-up<small id="checkup-hint">How everything stands on this device</small></span
+            ><svg class="ui-icon" aria-hidden="true" focusable="false">
+              <use href="#icon-next"></use></svg
+          ></a>
           <a class="row-link" href="#/profile"
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-profile"></use></svg
@@ -714,7 +724,7 @@
               <use href="#icon-archive"></use></svg
             ><span class="row-link__text"
               >Corrections &amp; archives<small
-                >Catalog history, matches to review and the original files</small
+                >The Archive, the catalog&rsquo;s history and the original files</small
               ></span
             ><svg class="ui-icon" aria-hidden="true" focusable="false">
               <use href="#icon-next"></use></svg
@@ -897,7 +907,30 @@
         <p id="tidy-summary" class="small" role="status"></p>
         <div id="tidy-sections"></div>
       </section>
+      <!-- The check-up: how everything stands, each line with the button that puts it right (keeping.js). -->
+      <section id="checkup" hidden>
+        <p id="checkup-summary"></p>
+        <ul id="checkup-list" class="checkup-list"></ul>
+        <p class="small">
+          The check-up looks at this device and at what it knows of the family&rsquo;s library. It
+          sends nothing anywhere.
+        </p>
+      </section>
       <section id="history" hidden>
+        <!-- The Archive: copies that were archived or merged away, each with Bring back (mending.js). -->
+        <div class="archive-box">
+          <h2>The Archive</h2>
+          <p id="archive-summary" class="small"></p>
+          <label id="archive-find-label" hidden
+            >Find in the Archive<input
+              id="archive-find"
+              type="search"
+              placeholder="A title, an author, a shelf"
+          /></label>
+          <ul id="archive-list" class="archive-list"></ul>
+          <button type="button" id="archive-more" class="chip" hidden>Show more</button>
+        </div>
+        <h2>The catalog&rsquo;s paper trail</h2>
         <p>
           Historical audit entries are preserved exactly. They may predate the current catalog; they
           do not create books or override finalized records.
@@ -1036,6 +1069,11 @@
               </button>
               <button id="csv">Export current CSV</button>
             </div>
+            <!-- When this device last made one, and what has changed since (keeping.js). -->
+            <p id="backup-standing" class="small" role="status"></p>
+            <button type="button" id="backup-ask" class="chip" hidden>
+              Tell me when it is time for a backup
+            </button>
           </section>
           <section class="settings-card restore-card">
             <h2>Restore</h2>
@@ -1090,6 +1128,35 @@
         <button id="sync-now" hidden>Sync now</button>
         <button id="sync-off" hidden>Sign out</button>
         <p id="sync-status" role="status"></p>
+        <!-- The day this device's password runs out, which GitHub does not tell a web page (keeping.js). -->
+        <div id="password-box" class="password-box" hidden>
+          <h3>When this device&rsquo;s password runs out</h3>
+          <p id="password-words"></p>
+          <form id="password-form">
+            <label>It runs out on<input type="date" id="password-day" name="day" /></label>
+            <button>Save the day</button>
+            <button type="button" id="password-clear" class="chip" hidden>Forget the day</button>
+          </form>
+          <details>
+            <summary>Where to find the day, and how to replace the password</summary>
+            <ol>
+              <li>
+                On GitHub, open your picture, then Settings, Developer settings, Personal access
+                tokens and Fine-grained tokens. The day is beside the token&rsquo;s name. GitHub
+                does not let a web page read it, so the app cannot look it up for you.
+              </li>
+              <li>
+                To replace it, open the token there and regenerate it with a new day, or make a new
+                one for this one repository with Contents read and write.
+              </li>
+              <li>
+                Here, while still signed in, enter the new token in the form above and press Sign
+                In. The device is locked again under the new one and nothing is lost.
+              </li>
+              <li>Save the new token in your password manager, then save its day here.</li>
+            </ol>
+          </details>
+        </div>
         <!-- What the last syncs read and wrote, for when one goes wrong (sync-panel.js). -->
         <details id="sync-report" class="sync-report" hidden>
           <summary>The last syncs</summary>

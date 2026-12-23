@@ -184,6 +184,7 @@ const diaryOnly = [
   'edit',
   'edit item',
   'archive',
+  'restore',
   'undo',
   'reader note',
   'read before',

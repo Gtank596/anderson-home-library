@@ -329,7 +329,11 @@
         notice('Protecting what this device saves…');
         await deviceVault.adopt(s.token, JSON.stringify(state), s.repo);
         await sealStoredPhotos();
-      } else if (!deviceVault.opensWith(s.token)) await deviceVault.rewrap(s.token);
+      } else if (!deviceVault.opensWith(s.token)) {
+        await deviceVault.rewrap(s.token);
+        // A new password has a last day of its own (keeping.js).
+        if (typeof noteNewPassword === 'function') noteNewPassword();
+      }
       deviceVault.noteHint({ repo: s.repo });
       // The catalog is kept in the same private repository. Load it when this device
       // has none, or holds a different copy, then start again with it in place.

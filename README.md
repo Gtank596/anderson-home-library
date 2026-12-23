@@ -23,6 +23,7 @@ It is a plain web page with no build step, no installation and no paid service.
 - [Latest activity](#latest-activity)
 - [Insights](#insights)
 - [Puzzles, movies and your own collections](#puzzles-movies-and-your-own-collections)
+- [Check-up](#check-up)
 - [Corrections & archives](#corrections--archives)
 - [Backups & sharing](#backups--sharing)
 - [The parent code](#the-parent-code)
@@ -70,7 +71,7 @@ It is the same library either way, with the same saved copies and the same sign-
 
 **The bar at the bottom of the screen** stays in place on every page and holds the main ones: **Home**, **Collection**, **Bookstore**, **Loans** and **More**. The three in the middle are yours to choose, on Profile under **Bottom bar**: any of Collection, Bookstore, Loans, Reading room, Bookcases, Bookmarks, Wish list, Series and Year in review. A page you take out of the bar gets a tile on the Explore page, and the count of overdue loans moves to More when Loans is not in the bar. **More** opens the Explore page: a tile for each of the other pages (the Reading room, Bookmarks & lists, the Wish list, Series, Pretty Side, Loose ends, the Year in review and All time), each with a line about what is there right now. The page you are on is highlighted, and the Loans tab carries a count while anything is overdue.
 
-**The settings button**, at the top right beside the sync status, opens Settings: **Profile**, **Latest activity**, **Backups & sharing** and **Corrections & archives**. Each of those has a link back to Settings at the top. The button carries a dot while changes from another device are waiting to be looked at.
+**The settings button**, at the top right beside the sync status, opens Settings: **Check-up**, **Profile**, **Latest activity**, **Backups & sharing** and **Corrections & archives**. Each of those has a link back to Settings at the top. The button carries a dot while changes from another device are waiting to be looked at, or while the check-up has something that needs you.
 
 **The face in the header** shows who the device is set to. Press it to see the readers the library knows, and press one to make the device theirs, or **The whole family** to give it back; **Someone new** adds a reader. It is the same choice as on Profile, one press from any page.
 
@@ -125,10 +126,11 @@ Everyone else's reading moves to **The family is reading**. The reader is the sa
 | Series                 | `#/series`   | Every series in reading order, with what is missing               |
 | Year in review         | `#/review`   | A reader's or the family's year; and the library of all time      |
 | Loose ends             | `#/tidy`     | What is left to put right after scanning: doubles, strays, gaps   |
-| Settings               | `#/settings` | The way to the four pages below                                   |
+| Settings               | `#/settings` | The way to the pages below                                        |
+| Check-up               | `#/checkup`  | How everything stands on this device, and what needs you          |
 | Profile                | `#/profile`  | Whose device it is, a reading goal, the look, the home panels     |
 | Latest activity        | `#/activity` | Who added, moved, lent or finished what, newest first             |
-| Corrections & archives | `#/history`  | Catalog history, matches to review and the original files         |
+| Corrections & archives | `#/history`  | The Archive, catalog history, matches to review, original files   |
 | Backups & sharing      | `#/backup`   | Download or restore a backup, export a CSV, sync family devices   |
 | Add a device           | `#/join`     | Setting up another phone or tablet, step by step                  |
 
@@ -237,7 +239,7 @@ Picks are kept while you change the search, the filters or the page, so copies c
 - From Bookstore mode, **Add to the library** on the verdict opens the form with the title, author, ISBN and binding filled in, so a new book is a scan and three presses.
 - To enter a pile of books, choose **Save & add another**: the shelf is kept for the next copy. Expand **Keep fields for the next copy** to keep more, or to untick the shelf. Each save creates a separate copy and clears titles and photos.
 - **Edit this copy** changes a copy. Every change is recorded in that copy's history, and the original record stays unchanged.
-- **Archive this copy** hides a copy without deleting it. It remains in backups. To bring it back, change its `deleted` flag to `false` in a JSON backup and restore that backup after reviewing the preview.
+- **Archive this copy** hides a copy without deleting it. It remains in backups and in the Archive, under Corrections & archives, where **Bring back** returns it in one press. A puzzle, film, game or anything else in a collection has **Archive this item** on its page. A copy that is out on loan is not archived until it is back.
 
 **On a copy's page** you can also add cover, spine or sprayed-edge photos with the camera or from a file, lend it, save a reader's status and note, and recommend it to a named reader.
 
@@ -422,6 +424,7 @@ The change history every device already keeps and shares, in plain words and new
 - **Profile**, under Settings, gives the device a name, for example "Kitchen tablet" (separately from saying whose device it is). A named device signs the changes made on it, and the name is shown under each of them on every device. The app has no accounts, so this says where a change was made, not who made it. Changes made before a device had a name stay unsigned.
 - Changes that arrived from another device are marked **New** until you have looked at the page. Meanwhile the settings button carries a dot, and Settings says how many there are.
 - A catalog update, which touches hundreds of copies at once, is listed under Corrections & archives instead.
+- **Put it back.** On a parent's device, a line here and in a copy's own history has **Put it back** where the change can be undone: a move, an edit, a loan or a return, a due day, an archiving, an addition, or what a reader said. It first shows what will change. It does not erase anything: it records the opposite change, signed and dated like any other, so the history stays whole. It refuses when the copy has changed again since (it has moved once more, the field was edited again, it has been lent to someone else), and says why. A line that stands for several changes offers to put back the ones that still can be. Shelf checks, collections, wishes and catalog updates are not put back this way.
 
 **Changes appear while you watch.** When another device's changes arrive, the page you are on is redrawn where it stands: the changed copies are outlined for a few seconds, and a message offers to show what changed. Nothing reloads, and the scroll position is kept. A sync is skipped while a dialog is open, and runs at the next check after it closes.
 
@@ -471,9 +474,25 @@ Open the picker at the top of the collection page to switch between Books, Puzzl
 
 Books keeps its own specialized catalog, ISBN and reading tools. Every item in every collection has its own copy ID.
 
+## Check-up
+
+One page under Settings says how everything stands on this device, what needs someone first:
+
+- whether everything on the device has been shared, or what is waiting and why;
+- whether the device has the newest version it has seen (a device takes a new version by itself; the app does not record which version each of the family's other devices runs, so each device answers for itself);
+- when the device last made a backup and what has changed since;
+- when its password runs out, if it has been told;
+- how much of the repository's space is used;
+- whether the browser has promised to keep the library on the device, with a button to ask it to;
+- on a parent's device: whether a parent code is set, notes to a parent that are waiting, copies that are overdue, and the loose ends.
+
+Each line has a tick, an exclamation mark when it needs you, or an "i" when it is only worth knowing, and the button that puts it right. Settings says how many things need you, and the settings button carries a dot while any does. The check-up reads what the device already knows and sends nothing anywhere.
+
 ## Corrections & archives
 
-This page keeps the catalog's paper trail.
+This page has the Archive and, below it, the catalog's paper trail.
+
+**The Archive** lists every copy that was archived, the latest first: what it is, where it stood, when it left and on which device, and, for a double that was merged, the copy it was merged into. Type a few letters to find one. **Bring back** returns a copy to the library as it was, and the history records that it was brought back; pressing a line opens the copy's page, which has the same button. Only a parent's device can bring a copy back. Nothing is ever deleted from the Archive.
 
 - **Reference sections.** Search each original audit and correction list. Entries are shown as recorded at the time, not reinterpreted as current judgments. They do not create books or override finalized records.
 - **Needs photo.** The only status filter is for Identification Queue entries marked "Needs photo". Older optional and resolved audits remain historical.
@@ -493,6 +512,7 @@ Edits, additions and archived copies are stored in this browser only, encrypted 
 
 **Backups**
 
+- **The device keeps count.** Under the button, each device says when it last downloaded a backup and how many changes the library's history has gained since. After a month with twenty-five changes or more, or three hundred whenever, a parent's home page says it is time, with **Back up now** and **Not on this device** (for a device that is never the one to keep backups). The count is this device's own: it does not know about a backup another device made, or one made before the device started keeping count.
 - **Download family backup** saves one JSON file with all records, archived copies, change history, the whole catalog, your collections, and the photos stored on this device. If photos cannot be read, it offers a catalog-only backup.
 - **Protect a backup with a password.** Downloading asks for an optional password. With one, the file is encrypted and can only be opened with that password; restoring it asks for the password. A forgotten password cannot be recovered. Without a password the backup is readable by anyone who has the file, so keep it somewhere private.
 - **Restore family backup** shows a preview of collection totals, changed records and photo replacements before anything is merged. On a device with no catalog, restoring also loads the catalog from the backup. Records are matched by copy ID only, never by title, and records missing from the backup are not removed. Older catalog-only backups still restore.
@@ -511,6 +531,7 @@ How it behaves:
 
 - The token is kept in the tab's memory only, until you sign out or reload. Let your browser or password manager save it, and filling it back in is one tap.
 - A token that expired still opens the device, but GitHub refuses it and the status shows **Sync problem**. Make a new token and enter it in the form on this page.
+- **When this device's password runs out.** GitHub does not let a web page read a token's expiry day, so you tell the device once: the day is beside the token's name on GitHub. From two weeks before, the device says so on its home page and in the check-up, with the steps to replace it. The day is kept on the device only, and is forgotten when the device takes a new token, so that you set the new one's.
 - Each connected, visible tab checks every 30 seconds, and at once when you come back to it or the connection returns. **Sync now** checks immediately.
 - A problem with syncing is said once in a message, and stays on the status at the top of the page until it is solved.
 - When two devices changed the same thing, **Sync now** shows both versions side by side and asks which to keep. **Decide later** changes nothing.
@@ -656,7 +677,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search (two letters swapped included), backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, the code for another device, the search that finds everything, recent searches, lists in order with their notes and progress, the activity told as a story, the order copies are sorted in, the Collection's page numbers, goals for any collection, which cubby a label stands for, what is waiting to be shared, how the camera finds, snips and judges a photo, on drawn scenes, and which copy a scanned barcode is, the people the library lends to, a borrower's story and reminder, wishes that tick themselves off, the wish list in words, and the space the repository takes. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search (two letters swapped included), backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, the code for another device, the search that finds everything, recent searches, lists in order with their notes and progress, the activity told as a story, the order copies are sorted in, the Collection's page numbers, goals for any collection, which cubby a label stands for, what is waiting to be shared, how the camera finds, snips and judges a photo, on drawn scenes, and which copy a scanned barcode is, the people the library lends to, a borrower's story and reminder, wishes that tick themselves off, the wish list in words, the space the repository takes, the Archive and a copy brought back, a past change put back and when it no longer can be, backups and the password's last day, and the check-up. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

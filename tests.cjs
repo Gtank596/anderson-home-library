@@ -1175,6 +1175,8 @@ var filled=migrateHandoff(begun);`);
     'lending.js',
     'wish-hand.js',
     'space.js',
+    'mending.js',
+    'keeping.js',
     'version.js',
     'whats-new.js',
     'updates.js',
@@ -5846,6 +5848,487 @@ var filled=migrateHandoff(begun);`);
     );
     console.log(
       'PASS: the people the library lends to and one spelling each, a borrower’s story and reminder, a name changed, wishes for anything that tick themselves off, the list in words, and the space the repository takes.',
+    );
+  }
+
+  // ---- The Archive, a past change put back, backups, the password's day and the check-up -----
+  {
+    const mend = withCatalog();
+    mend.load(...everyPage.slice(0, everyPage.indexOf('space.js')), 'photo-sync.js');
+    mend.load(...everyPage.slice(everyPage.indexOf('space.js')));
+    const go = mend.run;
+    go('var said = []; var toast = (message) => said.push(message)');
+    go(`var lib = { records: [
+      { id: 'a', data: { Title: 'Dune', 'Shelf Area': 'Pretty Side', 'Shelf Code': 'P12', Binding: 'Hardcover' }, deleted: false },
+      { id: 'b', data: { Title: 'Emma', 'Shelf Area': 'General Side', 'Shelf Code': 'G04' }, deleted: false },
+      { id: 'c', data: { Title: 'Persuasion', Author: 'Jane Austen', 'Shelf Area': 'General Side', 'Shelf Code': 'G04' }, deleted: true },
+      { id: 'd', data: { Title: 'Old Double', 'Shelf Area': 'General Side', 'Shelf Code': 'G09' }, deleted: true },
+      { id: 'e', data: { Title: 'A Ledger Entry' }, deleted: true, historicalOnly: true },
+      { id: 'f', data: { Title: 'Lent Out', 'Shelf Area': 'General Side', 'Shelf Code': 'G01' }, deleted: false, loan: { borrower: 'Sam', date: '2026-12-01', due: '2026-12-15' } },
+    ], history: [
+      { id: 'c', at: '2026-11-01T10:00:00.000Z', action: 'archive', before: {} },
+      { id: 'c', at: '2026-12-02T10:00:00.000Z', action: 'archive', before: {}, by: 'Kitchen tablet' },
+      { id: 'd', at: '2026-12-20T10:00:00.000Z', action: 'archive', before: {}, into: 'b' },
+    ] }`);
+    // What is in the Archive, the latest first, with when, where and what it was merged
+    // into. A record the catalog keeps only as history is not in it.
+    assert.equal(
+      go(
+        "archivedCopies(lib.records, lib.history).map((a) => [a.record.id, a.at.slice(0, 10), a.by, a.into ? a.into.id : ''].join('/')).join()",
+      ),
+      'd/2026-12-20//b,c/2026-12-02/Kitchen tablet/',
+    );
+    assert.equal(go('archivedCopies([], []).length'), 0);
+    // Brought back: the copy is in the library again, and the history says so in words.
+    go("var back = withCopyRestored(lib, 'c', '2026-12-23T09:00:00.000Z')");
+    assert.equal(go("back.records.find((r) => r.id === 'c').deleted"), false);
+    assert.equal(
+      go('JSON.stringify(back.history.at(-1))'),
+      '{"id":"c","at":"2026-12-23T09:00:00.000Z","action":"restore"}',
+    );
+    assert.equal(
+      go("describeChange(back.history.at(-1), 'Persuasion').text"),
+      'Brought Persuasion back from the Archive',
+    );
+    assert.equal(go("lib.records.find((r) => r.id === 'c').deleted"), true);
+    assert.equal(
+      go('archivedCopies(back.records, back.history).map((a) => a.record.id).join()'),
+      'd',
+    );
+    assert.equal(go("withCopyRestored(lib, 'a', 't')"), null);
+    assert.equal(go("withCopyRestored(lib, 'e', 't')"), null);
+    // Archived: not what is out on loan, and not twice.
+    go("var gone = withCopyArchived(lib, 'a', '2026-12-23T09:00:00.000Z')");
+    assert.equal(
+      go(
+        "gone.records.find((r) => r.id === 'a').deleted + ' ' + gone.history.at(-1).action + ' ' + gone.history.at(-1).before.Title",
+      ),
+      'true archive Dune',
+    );
+    assert.equal(
+      go("String(withCopyArchived(lib, 'f', 't')) + String(withCopyArchived(lib, 'c', 't'))"),
+      'nullnull',
+    );
+
+    // A move is put back while the copy still stands where the move put it. It takes the
+    // area and code of a book that stands there.
+    go(
+      "var moved = { id: 'a', action: 'move shelf', at: '2026-12-10T10:00:00.000Z', before: 'General Side · G04', after: 'Pretty Side · P12' }",
+    );
+    assert.equal(
+      go('backPlan(lib, moved).words'),
+      'Move Dune from Pretty Side · P12 back to General Side · G04',
+    );
+    go("var put = putBack(lib, [moved], '2026-12-23T09:00:00.000Z')");
+    assert.equal(
+      go(
+        "JSON.stringify([put.next.records[0].data['Shelf Area'], put.next.records[0].data['Shelf Code'], put.done.length, put.left.length])",
+      ),
+      '["General Side","G04",1,0]',
+    );
+    assert.equal(
+      go('JSON.stringify(put.next.history.at(-1))'),
+      '{"id":"a","action":"move shelf","at":"2026-12-23T09:00:00.000Z","before":"Pretty Side · P12","after":"General Side · G04"}',
+    );
+    assert.equal(go("lib.records[0].data['Shelf Code']"), 'P12');
+    // Once it is back, the same move has nothing left to put back, and says why.
+    assert.equal(
+      go('backPlan(put.next, moved).refused'),
+      'Dune has moved again since: it is at General Side · G04 now.',
+    );
+    assert.equal(go('putBack(put.next, [moved], "t").next'), null);
+    // A place no other book stands at is read from its words; Misplaced has no code.
+    go(
+      "var place = (words) => { const l = structuredClone(lib); placeCopy(l, l.records[0], words); return JSON.stringify([l.records[0].data['Shelf Area'], l.records[0].data['Shelf Code']]); }",
+    );
+    assert.equal(go("place('Pretty Side · P03')"), '["Pretty Side","P03"]');
+    assert.equal(go("place('Misplaced')"), '["Misplaced",null]');
+    assert.equal(go("place('General Side')"), '["General Side",null]');
+    assert.equal(go("place('B7')"), '["","B7"]');
+    assert.equal(go("place('Shelf unrecorded')"), '["",""]');
+    // An entry about a copy in the Archive, about nothing, or of a kind never put back.
+    assert.equal(
+      go(
+        "backPlan(lib, { id: 'c', action: 'move shelf', before: 'X', after: 'General Side · G04' }).refused",
+      ),
+      'Persuasion is in the Archive now.',
+    );
+    assert.equal(
+      go(
+        "String(backPlan(lib, { id: 'zz', action: 'move shelf', before: 'X', after: 'Y' })) + String(backPlan(lib, { id: 'a', action: 'shelf check' })) + String(backPlan(lib, { action: 'undo' })) + String(backPlan(lib, { id: 'a', action: 'edit item' }))",
+      ),
+      'nullnullnullnull',
+    );
+
+    // An edit goes back field by field, unless one of them has been changed again.
+    go(
+      "var edited = { id: 'a', action: 'edit', at: '2026-12-11T10:00:00.000Z', before: { Title: 'Dune', Binding: 'Paperback' }, after: { Title: 'Dune', Binding: 'Hardcover', Genre: 'SF' } }",
+    );
+    assert.equal(
+      go('String(backPlan(lib, edited).refused)'),
+      'Dune has been edited again since (Genre).',
+    );
+    go("lib.records[0].data.Genre = 'SF'");
+    assert.equal(go('backPlan(lib, edited).words'), 'Change Binding, Genre of Dune back');
+    go("var unedited = putBack(lib, [edited], '2026-12-23T09:00:00.000Z').next");
+    assert.equal(
+      go('JSON.stringify(unedited.records[0].data)'),
+      '{"Title":"Dune","Shelf Area":"Pretty Side","Shelf Code":"P12","Binding":"Paperback"}',
+    );
+    assert.equal(
+      go(
+        "unedited.history.at(-1).action + ' ' + unedited.history.at(-1).before.Binding + '>' + unedited.history.at(-1).after.Binding",
+      ),
+      'edit Hardcover>Paperback',
+    );
+    assert.equal(
+      go(
+        "backPlan(lib, { id: 'b', action: 'edit', before: { Title: 'Emma!' }, after: { Title: 'Emma' } }).words",
+      ),
+      'Change the Title of Emma back to “Emma!”',
+    );
+
+    // A loan taken back, a return undone, and a due day set back.
+    go(
+      "var lent = { id: 'f', action: 'lend', at: '2026-12-01T10:00:00.000Z', after: { borrower: 'Sam', date: '2026-12-01' } }",
+    );
+    assert.equal(go('backPlan(lib, lent).words'), 'Take Lent Out back from Sam');
+    go("var home = putBack(lib, [lent], '2026-12-23T09:00:00.000Z').next");
+    assert.equal(
+      go(
+        "String(home.records[5].loan) + ' ' + home.history.at(-1).action + ' ' + home.history.at(-1).before.borrower",
+      ),
+      'undefined return Sam',
+    );
+    assert.equal(go('backPlan(home, lent).refused'), 'Lent Out has come back since.');
+    assert.equal(
+      go(
+        "backPlan(lib, { id: 'f', action: 'lend', after: { borrower: 'Ann', date: '2026-10-01' } }).refused",
+      ),
+      'Lent Out has been lent again since.',
+    );
+    go(
+      "var came = { id: 'f', action: 'return', at: '2026-12-23T09:00:00.000Z', before: { borrower: 'Sam', date: '2026-12-01', due: '2026-12-15' }, after: null }",
+    );
+    assert.equal(
+      go('backPlan(home, came).words'),
+      'Put Lent Out back on loan to Sam, as lent 2026-12-01',
+    );
+    go("var out = putBack(home, [came], '2026-12-23T10:00:00.000Z').next");
+    assert.equal(
+      go("JSON.stringify(out.records[5].loan) + ' ' + out.history.at(-1).action"),
+      '{"borrower":"Sam","date":"2026-12-01","due":"2026-12-15"} lend',
+    );
+    assert.equal(go('backPlan(lib, came).refused'), 'Lent Out is out on loan to Sam now.');
+    go(
+      "var due = { id: 'f', action: 'loan due date', before: { borrower: 'Sam', date: '2026-12-01' }, after: { borrower: 'Sam', date: '2026-12-01', due: '2026-12-15' } }",
+    );
+    assert.equal(go('backPlan(lib, due).words'), 'Take the day it is due back off Lent Out');
+    assert.equal(
+      go("JSON.stringify(putBack(lib, [due], 't').next.records[5].loan)"),
+      '{"borrower":"Sam","date":"2026-12-01"}',
+    );
+    assert.equal(
+      go(
+        "backPlan(lib, { id: 'f', action: 'loan due date', before: { borrower: 'Sam', date: '2026-12-01', due: '2026-12-08' }, after: { borrower: 'Sam', date: '2026-12-01', due: '2026-12-15' } }).words",
+      ),
+      'Make Lent Out due back 2026-12-08 again',
+    );
+    assert.equal(
+      go(
+        "backPlan(lib, { ...due, after: { borrower: 'Sam', date: '2026-12-01', due: '2026-12-20' } }).refused",
+      ),
+      'The day Lent Out is due back has been changed again since.',
+    );
+
+    // Archiving and adding, each undone by the other.
+    assert.equal(
+      go('backPlan(lib, lib.history[1]).words'),
+      'Bring Persuasion back from the Archive',
+    );
+    assert.equal(go("putBack(lib, [lib.history[1]], 't').next.history.at(-1).action"), 'restore');
+    assert.equal(
+      go("backPlan(lib, { id: 'a', action: 'archive' }).refused"),
+      'Dune is already back.',
+    );
+    assert.equal(
+      go("backPlan(lib, { id: 'a', action: 'add', before: null, after: {} }).words"),
+      'Put Dune in the Archive',
+    );
+    assert.equal(
+      go("backPlan(lib, { id: 'f', action: 'add' }).refused"),
+      'Lent Out is out on loan to Sam.',
+    );
+    assert.equal(
+      go("backPlan(lib, { id: 'c', action: 'restore' }).refused"),
+      'Persuasion is already in the Archive.',
+    );
+    // Only the latest leaving or coming back is put back: one copy, one such button.
+    assert.equal(
+      go('backPlan(lib, lib.history[0]).refused'),
+      'Persuasion has been archived again since.',
+    );
+    assert.equal(
+      go("backPlan(back, { id: 'c', action: 'add', at: '2026-10-01T10:00:00.000Z' }).refused"),
+      'Persuasion has been to the Archive and back since.',
+    );
+    assert.equal(go('backPlan(back, back.history.at(-1)).words'), 'Put Persuasion in the Archive');
+
+    // What a reader said, put back as it was, unless they have said something else since.
+    go(`lib.records[1].readers = [{ name: 'Ann', status: 'Finished', rating: 5 }, { name: 'Ben', status: 'Reading' }];
+      var noted = { id: 'b', action: 'reader note', before: [{ name: 'Ann', status: 'Reading' }, { name: 'Ben', status: 'Reading' }], after: [{ name: 'Ben', status: 'Reading' }, { rating: 5, status: 'Finished', name: 'Ann' }] }`);
+    assert.equal(go('backPlan(lib, noted).words'), 'Put what Ann said about Emma back as it was');
+    go("var unsaid = putBack(lib, [noted], 't').next");
+    assert.equal(
+      go('JSON.stringify(unsaid.records[1].readers)'),
+      '[{"name":"Ben","status":"Reading"},{"name":"Ann","status":"Reading"}]',
+    );
+    assert.equal(
+      go("unsaid.history.at(-1).action + ' ' + unsaid.history.at(-1).before.length"),
+      'reader note 2',
+    );
+    go('lib.records[1].readers[0].rating = 3');
+    assert.equal(
+      go('backPlan(lib, noted).refused'),
+      'Ann has said something else about Emma since.',
+    );
+    // A reader who had said nothing before says nothing again.
+    go("lib.records[1].readers = [{ name: 'Cy', status: 'Want to read' }]");
+    assert.equal(
+      go(
+        "JSON.stringify(putBack(lib, [{ id: 'b', action: 'reader note', before: [], after: [{ name: 'Cy', status: 'Want to read' }] }], 't').next.records[1].readers)",
+      ),
+      '[]',
+    );
+
+    // Several at once: each against the library as the ones before left it, and what
+    // cannot be put back is said, not guessed.
+    go(
+      "var many = putBack(lib, [moved, lent, { id: 'c', action: 'move shelf', before: 'X', after: 'Y' }, { id: 'a', action: 'shelf check' }], 't')",
+    );
+    assert.equal(
+      go('many.done.join("|")'),
+      'Move Dune from Pretty Side · P12 back to General Side · G04|Take Lent Out back from Sam',
+    );
+    assert.equal(go('many.left.join("|")'), 'Persuasion is in the Archive now.');
+    assert.equal(go('many.next.history.length - lib.history.length'), 2);
+    // In the library itself: the button under a line, and the change going through.
+    go('var first = active().find((r) => !r.loan); var was = homeShelf(first)');
+    go(
+      "var entry = { id: first.id, action: 'move shelf', at: '2026-12-10T10:00:00.000Z', before: 'Nowhere Side · Z01', after: was }",
+    );
+    assert.match(
+      go("backButton({ key: 'k1', entries: [entry] })"),
+      /data-back="k1">Put it back<\/button>$/,
+    );
+    assert.equal(go("backButton({ key: 'k2', entries: [{ ...entry, after: 'Elsewhere' }] })"), '');
+    assert.equal(
+      go(
+        "backButton({ key: 'k3', entries: [entry, { ...entry, id: 'nobody' }] }).includes('>Put 1 back<')",
+      ),
+      true,
+    );
+    go(
+      'var before = state.history.length; var res = putBack(state, [entry], new Date().toISOString())',
+    );
+    assert.equal(go("commit(res.next, 'putting back of 1 change', res.done[0] + ': done.')"), true);
+    assert.equal(
+      go('homeShelf(state.records.find((r) => r.id === first.id))'),
+      'Nowhere Side · Z01',
+    );
+    assert.equal(go('state.history.length - before'), 1);
+    assert.equal(go("backButton({ key: 'k1', entries: [entry] })"), '');
+
+    // Backups: how long ago, how much has changed since, and when it is time for another.
+    go(`var hist = (n, from) => Array.from({ length: n }, (x, i) => ({ id: 'a', action: 'edit', at: new Date(Date.parse(from) + i * 60000).toISOString() }));
+      var now = Date.parse('2026-12-23T12:00:00.000Z')`);
+    assert.equal(
+      go('JSON.stringify(backupStanding(null, [], now))'),
+      '{"at":"","days":null,"changes":0,"due":false}',
+    );
+    // A catalog update's entries carry a plain day and are not changes made on a device.
+    assert.equal(
+      go(
+        "JSON.stringify(backupStanding(undefined, [...hist(24, '2026-12-01T00:00:00.000Z'), { at: '2026-12-05' }, null], now))",
+      ),
+      '{"at":"","days":null,"changes":24,"due":false}',
+    );
+    assert.equal(go("backupStanding({}, hist(25, '2026-12-01T00:00:00.000Z'), now).due"), true);
+    go("var b = { at: '2026-11-20T12:00:00.000Z' }");
+    assert.equal(
+      go(
+        "JSON.stringify(backupStanding(b, [...hist(10, '2026-11-01T00:00:00.000Z'), ...hist(30, '2026-12-01T00:00:00.000Z')], now))",
+      ),
+      '{"at":"2026-11-20T12:00:00.000Z","days":33,"changes":30,"due":true}',
+    );
+    assert.equal(go("backupStanding(b, hist(24, '2026-12-01T00:00:00.000Z'), now).due"), false);
+    assert.equal(
+      go(
+        "backupStanding({ at: '2026-12-01T12:00:00.000Z' }, hist(299, '2026-12-02T00:00:00.000Z'), now).due",
+      ),
+      false,
+    );
+    assert.equal(
+      go(
+        "backupStanding({ at: '2026-12-01T12:00:00.000Z' }, hist(300, '2026-12-02T00:00:00.000Z'), now).due",
+      ),
+      true,
+    );
+    assert.equal(go("backupStanding({ at: 'nonsense' }, [], now).at"), '');
+    assert.equal(
+      go("backupWords({ at: '', changes: 0 })"),
+      'This device has no backup on record yet.',
+    );
+    assert.equal(
+      go("backupWords({ at: '', changes: 1 })"),
+      'This device has no backup on record yet. The library’s history holds 1 change.',
+    );
+    assert.equal(
+      go("backupWords({ at: 'x', changes: 214 }, () => '3 December')"),
+      'The last backup from this device was on 3 December: 214 changes since.',
+    );
+    assert.equal(
+      go("backupWords({ at: 'x', changes: 0 }, () => '3 December')"),
+      'The last backup from this device was on 3 December, and nothing has changed since.',
+    );
+
+    // The password's last day: fine, two weeks or less to go, or gone.
+    assert.equal(
+      go("JSON.stringify(passwordStanding('2027-01-07', '2026-12-23'))"),
+      '{"day":"2027-01-07","left":15,"level":"fine"}',
+    );
+    assert.equal(
+      go("JSON.stringify(passwordStanding('2027-01-06', '2026-12-23'))"),
+      '{"day":"2027-01-06","left":14,"level":"soon"}',
+    );
+    assert.equal(
+      go(
+        "passwordStanding('2026-12-23', '2026-12-23').level + passwordStanding('2026-12-22', '2026-12-23').level",
+      ),
+      'soongone',
+    );
+    assert.equal(
+      go(
+        "String(passwordStanding('', '2026-12-23')) + String(passwordStanding('soon', '2026-12-23')) + String(passwordStanding(undefined, '2026-12-23'))",
+      ),
+      'nullnullnull',
+    );
+    go('var pw = (day) => passwordWords(passwordStanding(day, "2026-12-23"), (d) => d)');
+    assert.equal(
+      go('passwordWords(null)'),
+      'This device has not been told when its password runs out.',
+    );
+    assert.equal(go("pw('2027-03-01')"), 'This device’s password is good until 2027-03-01.');
+    assert.equal(
+      go("pw('2026-12-28')"),
+      'This device’s password runs out in 5 days, on 2026-12-28.',
+    );
+    assert.equal(
+      go("pw('2026-12-24')"),
+      'This device’s password runs out tomorrow, on 2026-12-24.',
+    );
+    assert.equal(go("pw('2026-12-23')"), 'This device’s password runs out today.');
+    assert.equal(
+      go("pw('2026-12-01')"),
+      'This device’s password ran out on 2026-12-01. It needs a new one to sync.',
+    );
+
+    // The check-up: every line in order.
+    go(`var well = {
+      kid: false,
+      sync: { signedIn: true, unreachable: false, error: '', waiting: 0, last: '2 minutes ago' },
+      newer: false, version: '23 December',
+      backup: { at: 'x', days: 2, changes: 3, due: false }, backupQuiet: false,
+      password: passwordStanding('2027-03-01', '2026-12-23'),
+      space: { total: 31744000, share: 0.03 }, kept: true, code: true, notes: 0, overdue: 0, loose: 0,
+    }; var marks = (facts) => checkupLines(facts, { backup: () => 'D' }).map((l) => l.key + ':' + l.state).join()`);
+    assert.equal(
+      go('marks(well)'),
+      'sync:good,version:good,backup:good,password:good,space:good,kept:good,code:good,loose:good',
+    );
+    assert.equal(
+      go('checkupWords(checkupLines(well)) + " " + checkupNeeds(checkupLines(well))'),
+      'Everything is in order 0',
+    );
+    assert.equal(
+      go('checkupLines(well)[0].words'),
+      'What is on this device has reached the family’s library, last checked 2 minutes ago.',
+    );
+    // And with everything amiss. What only a parent can mend is told, not counted.
+    go(`var ill = {
+      kid: false,
+      sync: { signedIn: true, unreachable: false, error: 'GitHub did not accept this password.', waiting: 2 },
+      newer: true, version: '1 December',
+      backup: { at: '', days: null, changes: 40, due: true }, backupQuiet: false,
+      password: passwordStanding('2026-12-28', '2026-12-23'),
+      space: { total: 9e8, share: 0.84 }, kept: false, code: false, notes: 2, overdue: 1, loose: 7, looseWords: '4 possible doubles',
+    }`);
+    assert.equal(
+      go('marks(ill)'),
+      'sync:look,version:look,backup:look,password:look,space:look,kept:note,code:note,notes:note,overdue:note,loose:note',
+    );
+    assert.equal(go('checkupWords(checkupLines(ill))'), '5 things need you');
+    assert.equal(
+      go("checkupLines(ill).map((l) => l.label).join('|')"),
+      'Open sharing|Take it now|Back up now|How to replace it|See the largest photos|Ask it to keep it|Set one|Open the home page|Open the loans|Open Loose ends',
+    );
+    assert.equal(
+      go('checkupLines(ill).map((l) => l.go || l.act).join()'),
+      'backup,reload,backup,backup,backup,persist,profile,home,loans,tidy',
+    );
+    // A device told not to ask for backups still says how it stands, without counting it.
+    assert.equal(go("marks({ ...ill, backupQuiet: true }).includes('backup:note')"), true);
+    assert.equal(go('checkupWords(checkupLines({ ...well, newer: true }))'), '1 thing needs you');
+    // Offline, waiting, and not signed in.
+    assert.equal(
+      go(
+        "checkupLines({ ...well, sync: { signedIn: true, unreachable: true, error: 'x', waiting: 3 } })[0].words",
+      ),
+      '3 changes wait on this device and are sent when it is back online.',
+    );
+    assert.equal(
+      go('checkupLines({ ...well, sync: { signedIn: true, waiting: 1 } })[0].title'),
+      '1 change waiting to be sent',
+    );
+    assert.equal(
+      go('checkupLines({ ...well, sync: { signedIn: false, waiting: 1 } })[0].state'),
+      'look',
+    );
+    // A day never told is worth knowing; space not measured yet likewise.
+    assert.equal(
+      go('marks({ ...well, password: null, space: null, kept: null, loose: null })'),
+      'sync:good,version:good,backup:good,password:note,space:note,code:good',
+    );
+    // A kid's device has the lines about the device and no more.
+    assert.equal(
+      go('marks({ ...ill, kid: true })'),
+      'sync:look,version:look,password:look,space:look,kept:note',
+    );
+    assert.equal(
+      go('marks({ ...well, kid: true, space: null })'),
+      'sync:good,version:good,password:good,kept:good',
+    );
+    // From the library itself: nothing breaks, and a device that has never made a backup
+    // of a library with a history is told so on its home page.
+    assert.equal(go('checkupLines(checkupFacts(true)).length > 4'), true);
+    go('deviceVault.prefs.backupQuiet = false; deviceVault.prefs.backup = null');
+    go(
+      "var busy = structuredClone(state); busy.history.push(...hist(30, '2026-12-01T00:00:00.000Z')); commit(busy)",
+    );
+    assert.match(
+      go('keepingPanel()'),
+      /Time for a backup\.<\/strong> This device has no backup on record yet\. .*data-keep="backup"/,
+    );
+    go('deviceVault.prefs.backupQuiet = true');
+    assert.equal(go('keepingPanel()'), '');
+    go(
+      'deviceVault.prefs.backupQuiet = false; deviceVault.prefs.backup = { at: new Date().toISOString() }',
+    );
+    assert.equal(go('keepingPanel()'), '');
+    go('deviceVault.prefs.passwordDay = dayAfter(todayForLoan(), 3)');
+    assert.match(go('keepingPanel()'), /runs out in 3 days, on .*How to replace it/);
+    console.log(
+      'PASS: the Archive and a copy brought back, one past change put back and when it no longer can be, backups and the password’s last day, and the check-up.',
     );
   }
 
