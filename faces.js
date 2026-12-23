@@ -37,6 +37,12 @@ function readerFace(name) {
 function faceHtml(name) {
   if (!String(name || '').trim())
     return '<span class="face face-family" aria-hidden="true"><svg class="ui-icon" focusable="false"><use href="#icon-collection"></use></svg></span>';
+  // A photo, when the reader chose one and this device has it (personal.js).
+  const photo = typeof facePhoto === 'function' ? facePhoto(name) : '';
+  if (photo)
+    return (
+      '<span class="face face-photo" aria-hidden="true"><img src="' + photo + '" alt=""></span>'
+    );
   const face = readerFace(name);
   return (
     '<span class="face face-' + face.colour + '" aria-hidden="true">' + esc(face.mark) + '</span>'
@@ -142,7 +148,9 @@ function drawFacePicker() {
   box.hidden = !reader;
   if (!reader) return;
   const face = readerFace(reader),
-    initial = reader.trim()[0].toUpperCase();
+    initial = reader.trim()[0].toUpperCase(),
+    pictured = typeof facePhoto === 'function' && !!facePhoto(reader),
+    listed = [initial, ...faceMarks].includes(face.mark);
   box.innerHTML =
     '<h2>Your face</h2><p class="small">It stands beside your name wherever the library mentions you, on every device.</p><div class="face-now">' +
     faceHtml(reader) +
@@ -155,13 +163,21 @@ function drawFacePicker() {
           '<button type="button" class="look-option" data-mark="' +
           esc(i ? mark : '') +
           '" aria-pressed="' +
-          (face.mark === mark) +
+          (!pictured && face.mark === mark) +
           '">' +
           esc(mark) +
           '</button>',
       )
       .join('') +
-    '</div><div class="look-options" role="group" aria-label="Colour">' +
+    '</div><form class="face-own" data-face-own><label>Or any emoji<input name="mark" maxlength="8" autocomplete="off" placeholder="🙂" value="' +
+    esc(!pictured && !listed ? face.mark : '') +
+    '"></label><button>Use it</button></form><p class="face-photo-row"><label class="chip face-photo-pick">' +
+    (pictured ? 'Another photo' : 'Use a photo') +
+    '<input type="file" accept="image/*" capture="user" data-face-file hidden></label>' +
+    (pictured
+      ? '<button type="button" class="chip chip--plain" data-face-mark>Use the mark instead</button>'
+      : '') +
+    '</p><p class="small" role="status" data-face-said></p><div class="look-options" role="group" aria-label="Colour">' +
     Array.from(
       { length: faceColours },
       (_, i) =>
@@ -180,9 +196,35 @@ function drawFacePicker() {
 $('#face-picker').onclick = (e) => {
   const button = e.target.closest('button');
   if (!button) return;
-  if (button.dataset.mark !== undefined) saveProfile({ face: button.dataset.mark });
+  // A mark takes the place of a photo, if there was one.
+  if (button.dataset.mark !== undefined)
+    saveProfile({ face: button.dataset.mark, facePhoto: false });
+  else if (button.hasAttribute('data-face-mark')) saveProfile({ facePhoto: false });
+  else if (button.closest('[data-face-own]')) return;
   else if (button.dataset.colour !== undefined)
     saveProfile({ faceColour: Number(button.dataset.colour) });
   else return;
   render();
+};
+// Any emoji, typed; or a photo, cut square and made small (personal.js).
+$('#face-picker').onsubmit = (e) => {
+  const form = e.target.closest('[data-face-own]');
+  if (!form) return;
+  e.preventDefault();
+  const mark = form.elements.mark.value.trim();
+  if (!mark) return;
+  saveProfile({ face: mark.slice(0, 8), facePhoto: false });
+  render();
+};
+$('#face-picker').onchange = async (e) => {
+  const input = e.target.closest('[data-face-file]'),
+    file = input?.files[0];
+  if (!file) return;
+  const said = $('#face-picker').querySelector('[data-face-said]');
+  if (said) said.textContent = 'Making it your face…';
+  const problem = await saveFacePhoto(file);
+  input.value = '';
+  render();
+  const now = $('#face-picker').querySelector('[data-face-said]');
+  if (now) now.textContent = problem;
 };

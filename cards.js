@@ -394,6 +394,7 @@ function detailMarksInner(r) {
   return (
     '<div class="detail-mark">' +
     bookmarkButton(r, bookmarkedIds().has(r.id), true) +
+    (typeof heartButton === 'function' ? heartButton(r) : '') +
     '<button type="button" class="mark-button" data-lists>' +
     glyph('list') +
     '<span>Lists' +
@@ -487,6 +488,12 @@ $('#detail-body').onclick = (e) => {
         0,
       stars = Number(d.rate);
     if (setReaderRating(id, reader, stars === mine ? 0 : stars)) {
+      refreshDetailMarks();
+      render();
+    }
+  } else if (button.hasAttribute('data-heart')) {
+    // A heart of this device's reader's own (personal.js).
+    if (toggleFavourite(id) !== null) {
       refreshDetailMarks();
       render();
     }

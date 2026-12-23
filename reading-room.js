@@ -382,6 +382,15 @@ function drawReadingRoom() {
       'Rate a few books you have finished, and suggestions appear here: the next volume of a ' +
         'series, authors and genres you rate highly, and what the family loved.',
     ) +
+    // What this reader gave a heart (personal.js).
+    ((loved) =>
+      loved.length
+        ? strip(
+            'Favourites · ' + loved.length,
+            loved.map((r) => actionTile(r, place(r))),
+            '',
+          )
+        : '')(typeof favouritesOf === 'function' ? favouritesOf(readerKey(name), lendable()) : []) +
     strip(
       'Reading · ' + lists.get('Reading').length,
       lists

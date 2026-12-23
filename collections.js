@@ -173,6 +173,14 @@ function renderCollections() {
         collectionGlyph('calendar') +
         ' Fill in from Steam</button>'
       : '') +
+    (schema && typeof isPinned === 'function'
+      ? '<button type="button" data-pin="collection" data-key="' +
+        esc(schema.id) +
+        '">' +
+        collectionGlyph('star') +
+        (isPinned('collection', schema.id) ? ' Take it off my home page' : ' Pin to my home page') +
+        '</button>'
+      : '') +
     (schema && stageField(schema) && typeof openPass === 'function'
       ? '<button type="button" data-pass>' + collectionGlyph('edit') + ' Quick pass</button>'
       : '') +
@@ -535,6 +543,10 @@ $('#custom-chips').onclick = (e) => {
   renderCollections();
 };
 $('#collection-options').onclick = (e) => {
+  if (typeof pinPressed === 'function' && pinPressed(e)) {
+    $('#collection-menu').open = false;
+    return;
+  }
   const b = e.target.closest('button');
   if (!b) return;
   if (b.hasAttribute('data-shelving')) {

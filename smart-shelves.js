@@ -164,6 +164,7 @@ function drawShelfChips(records, query, context) {
           '</span></button>',
       )
       .join('') +
+    (current && typeof pinButton === 'function' ? pinButton('shelf', current.shelf.id) : '') +
     (current && !current.builtIn
       ? '<button type="button" class="chip chip--plain" data-shelf-edit="' +
         esc(current.shelf.id) +
@@ -181,6 +182,7 @@ function openShelf(id, toggle = false) {
   applyQuery(shelf.query);
 }
 $('#shelf-chips').onclick = (e) => {
+  if (typeof pinPressed === 'function' && pinPressed(e)) return;
   const button = e.target.closest('button');
   if (!button) return;
   if (button.dataset.shelf) openShelf(button.dataset.shelf, true);

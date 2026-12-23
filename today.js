@@ -224,9 +224,12 @@ function drawToday() {
   $('#home-greeting').textContent = reader
     ? greeting(new Date().getHours(), reader)
     : 'A home for every story.';
-  $('#home-tagline').textContent = reader
-    ? 'Here is what is going on in the library today.'
-    : 'Find a favorite, explore a shelf, or rediscover something you own.';
+  // A line of the reader's own stands in place of the usual one (personal.js).
+  $('#home-tagline').textContent =
+    (typeof ownLine === 'function' && ownLine()) ||
+    (reader
+      ? 'Here is what is going on in the library today.'
+      : 'Find a favorite, explore a shelf, or rediscover something you own.');
   $('#home-profile-prompt').hidden = !!reader;
 
   const copy = (r, text) =>
@@ -703,6 +706,66 @@ function drawToday() {
       ),
     );
 
+  // The reader's favourites, as a wall of covers across the top (personal.js).
+  const loved = typeof favouritesOf === 'function' ? favouritesOf(undefined, everything) : [];
+  if (loved.length)
+    put(
+      'wall',
+      '<section class="cover-wall today-wide" aria-label="Your favourites">' +
+        loved
+          .slice(0, 8)
+          .map(
+            (r) =>
+              '<button type="button" class="wall-cover" data-copy="' +
+              esc(r.id) +
+              '" title="' +
+              esc(copyTitle(r)) +
+              '">' +
+              coverTile(r) +
+              '</button>',
+          )
+          .join('') +
+        '</section>',
+    );
+  // What the reader pinned: a series, a collection, a bookcase or a shelf, a panel each.
+  for (const pin of typeof pinsOf === 'function' ? pinsOf() : []) {
+    const shows = pinShows(pin, everything, context);
+    if (!shows) continue;
+    const at = ' data-key="' + esc(pin.key) + '"';
+    put(
+      'pins',
+      '<section class="today-panel today-wide pin-panel"><h2>' +
+        esc(shows.title) +
+        '</h2><p class="small">' +
+        esc(shows.note) +
+        '</p>' +
+        (shows.records.length
+          ? '<div class="book-strip" tabindex="0" role="group" aria-label="' +
+            esc(shows.title + '. Scroll sideways for more.') +
+            '">' +
+            shows.records
+              .slice(0, 14)
+              .map(
+                (r) =>
+                  '<button type="button" class="book-tile" data-copy="' +
+                  esc(r.id) +
+                  '">' +
+                  coverTile(r) +
+                  '<strong>' +
+                  esc(copyTitle(r)) +
+                  '</strong></button>',
+              )
+              .join('') +
+            '</div>'
+          : '') +
+        '<p class="pin-actions">' +
+        act('data-pin-open', pin.kind, 'Open it', at) +
+        act('data-pin-up', pin.kind, 'Move up', at) +
+        act('data-pin-off', pin.kind, 'Take it off', at) +
+        '</p></section>',
+    );
+  }
+
   // The kids at a glance, on a parent's device (parent-code.js).
   const kids = typeof kidsGlance === 'function' ? kidsGlance(everything, today) : [];
   if (kids.length)
@@ -734,6 +797,7 @@ function drawToday() {
   const kid = typeof deviceIsParent === 'function' && !deviceIsParent(),
     shown = kid ? order.filter((name) => !kidLeavesOut.includes(name)) : order;
   const html =
+    (sections.wall || '') +
     (kid ? '' : sections.news || '') +
     (sections.notes || '') +
     (sections.kids || '') +
@@ -778,6 +842,12 @@ $('#today').onclick = (e) => {
     drawToday();
   } else if (data.time) {
     tonightMinutes = Number(data.time);
+    drawToday();
+  } else if (data.pinOpen) openPin(data.pinOpen, data.key);
+  else if (data.pinUp || data.pinOff) {
+    // A pin moved up the page, or taken off it (personal.js).
+    if (data.pinUp) raisePin(data.pinUp, data.key);
+    else togglePin(data.pinOff, data.key);
     drawToday();
   } else if (data.room) {
     // Another reader's Reading room, without the device becoming theirs.

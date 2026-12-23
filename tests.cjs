@@ -1171,6 +1171,7 @@ var filled=migrateHandoff(begun);`);
     'quick-pass.js',
     'history-store.js',
     'parent-code.js',
+    'personal.js',
     'version.js',
     'whats-new.js',
     'updates.js',
@@ -2005,16 +2006,16 @@ var filled=migrateHandoff(begun);`);
   // ---- A reader's own look, and their home page ----------------------------------------------
   assert.equal(
     now('JSON.stringify(lookFor())'),
-    '{"theme":"dark","accent":"violet","size":"normal"}',
+    '{"theme":"dark","accent":"violet","size":"normal","palette":"none","heads":"serif","density":"comfortable"}',
   );
   assert.equal(now("saveProfile({ theme: 'light', accent: 'teal' })"), true);
   assert.equal(
     now('JSON.stringify(lookFor())'),
-    '{"theme":"light","accent":"teal","size":"normal"}',
+    '{"theme":"light","accent":"teal","size":"normal","palette":"none","heads":"serif","density":"comfortable"}',
   );
   assert.equal(
     now("JSON.stringify(lookFor('ben'))"),
-    '{"theme":"dark","accent":"violet","size":"normal"}',
+    '{"theme":"dark","accent":"violet","size":"normal","palette":"none","heads":"serif","density":"comfortable"}',
   );
   assert.equal(
     now('JSON.stringify(state.profiles)'),
@@ -2029,7 +2030,7 @@ var filled=migrateHandoff(begun);`);
   now("saveProfile({ hide: ['pick'], order: ['series', 'pick', 'no-such-panel'] })");
   assert.equal(
     now("homeLayout().map(p => p.name + (p.shown ? '' : '-off')).join()"),
-    'series,pick-off,review,collections,next,tonight,goal,due,reading,list,picked,shelves,week,strip',
+    'series,pick-off,review,collections,next,tonight,goal,due,reading,list,picked,pins,shelves,week,strip',
   );
   assert.throws(
     () =>
@@ -5349,6 +5350,208 @@ var filled=migrateHandoff(begun);`);
     assert.match(script('index.html'), /<details id="sync-report"/);
     console.log(
       'PASS: the last syncs in words, what was written against what was read back, a kid’s own bar and home page, and the kids at a glance.',
+    );
+  }
+
+  // ---- A reader's own: themes, type and spacing, favourites, a line, pins, a face that is a photo ----
+  {
+    const own = withCatalog();
+    own.load(...everyPage);
+    const go = own.run;
+    go('var said = []; var toast = (message) => said.push(message)');
+    go("deviceVault.prefs.reader = 'Ann'");
+    // A theme of its own is saved with the light or dark one it stands on, which is what an
+    // app from before the themes shows.
+    assert.equal(
+      go("themeChoices.map(([p, t, n]) => n + ':' + p + '/' + t).join()"),
+      'Dark:none/dark,Light:none/light,Paper:paper/light,Sepia:sepia/dark,Forest:forest/dark,Midnight:midnight/dark,Day and night:auto/dark',
+    );
+    assert.equal(
+      go("saveProfile({ palette: 'paper', theme: 'light' }) && JSON.stringify(profileOf())"),
+      '{"palette":"paper","theme":"light","id":"reader:ann","reader":"ann"}',
+    );
+    assert.equal(go('(l => l.theme + "/" + l.palette)(shownLook(lookFor()))'), 'light/paper');
+    // Should the two ever disagree, the theme's own ground wins.
+    assert.equal(
+      go(
+        "(l => l.theme + '/' + l.palette)(shownLook({ ...lookFor(), theme: 'dark', palette: 'paper' }))",
+      ),
+      'light/paper',
+    );
+    // Day and night is light or dark as the device is, and no palette.
+    assert.equal(
+      go(
+        "[true, false].map(dark => (l => l.theme + '/' + l.palette)(shownLook({ ...lookFor(), palette: 'auto' }, dark))).join()",
+      ),
+      'dark/none,light/none',
+    );
+    // The usual ones are not kept, and a choice the app does not know is refused.
+    assert.equal(
+      go(
+        "saveProfile({ palette: 'none', theme: 'dark', heads: 'typed', density: 'compact' }) && JSON.stringify(profileOf())",
+      ),
+      '{"id":"reader:ann","reader":"ann","heads":"typed","density":"compact"}',
+    );
+    assert.equal(
+      go('(l => l.heads + "/" + l.density + "/" + l.palette)(lookFor())'),
+      'typed/compact/none',
+    );
+    for (const bad of ["{ palette: 'neon' }", "{ heads: 'comic' }", "{ density: 'tight' }"])
+      assert.throws(
+        () =>
+          go(
+            "validateBackup({ ...structuredClone(state), profiles: [{ id: 'reader:ann', reader: 'ann', ...(" +
+              bad +
+              ') }] })',
+          ),
+        /Invalid profile/,
+      );
+    go("saveProfile({ heads: 'serif', density: 'comfortable' })");
+    assert.equal(go('profileOf()'), null);
+
+    // Favourites: a heart given and taken back, the latest first, and what has gone left out.
+    assert.equal(
+      go(
+        "toggleFavourite('source-row-6') + '|' + toggleFavourite('source-row-2') + '|' + isFavourite('source-row-6')",
+      ),
+      'true|true|true',
+    );
+    assert.equal(go("favouritesOf().map(r => r.id.replace('source-row-', '')).join()"), '2,6');
+    assert.equal(go("toggleFavourite('source-row-6') + '|' + favouritesOf().length"), 'false|1');
+    assert.equal(go("toggleFavourite('no-such-copy')"), null);
+    assert.equal(
+      go("favouritesOf('ann', lendable().filter(r => r.id !== 'source-row-2')).length"),
+      0,
+    );
+    // Another reader has their own, and none yet.
+    assert.equal(
+      go("favouritesOf('ben').length + '|' + isFavourite('source-row-2', 'ben')"),
+      '0|false',
+    );
+    assert.match(
+      go("heartButton(state.records.find(r => r.id === 'source-row-2'))"),
+      /data-heart aria-pressed="true".*A favourite/,
+    );
+    assert.match(
+      go("heartButton(state.records.find(r => r.id === 'source-row-6'))"),
+      /aria-pressed="false".*>Favourite</,
+    );
+    // No more than sixty are kept: the oldest give way.
+    go("saveProfile({ favourites: Array.from({ length: 60 }, (_, i) => 'old-' + i) })");
+    assert.equal(
+      go(
+        "toggleFavourite('source-row-6') && profileOf().favourites.length + '|' + profileOf().favourites[0] + '|' + profileOf().favourites.at(-1)",
+      ),
+      '60|source-row-6|old-58',
+    );
+    go("saveProfile({ favourites: ['source-row-2'] })");
+
+    // A line of one's own, tidied and no longer than it may be.
+    assert.equal(go('ownLine()'), '');
+    go("saveOwnLine('  Ann’s   reading nook  ')");
+    assert.equal(go('ownLine()'), 'Ann’s reading nook');
+    go("saveOwnLine('x'.repeat(200))");
+    assert.equal(go('ownLine().length'), 80);
+    go("saveOwnLine('')");
+    assert.equal(go("ownLine() + '|' + ('line' in profileOf())"), '|false');
+
+    // Pins: a series, a collection, a bookcase and a shelf, each once, in the order pinned.
+    assert.equal(
+      go(
+        "[togglePin('series', 'Starfall'), togglePin('bookcase', 'Garage'), togglePin('shelf', 'builtin-recent'), togglePin('collection', 'set-puzzles'), togglePin('poster', 'x'), togglePin('series', '')].join()",
+      ),
+      'true,true,true,true,,',
+    );
+    assert.equal(
+      go("pinsOf().map(p => p.kind + ':' + p.key).join()"),
+      'series:Starfall,bookcase:Garage,shelf:builtin-recent,collection:set-puzzles',
+    );
+    assert.equal(
+      go("isPinned('series', 'Starfall') + '|' + isPinned('series', 'Starfall', 'ben')"),
+      'true|false',
+    );
+    // What each shows on the home page.
+    assert.equal(
+      go(
+        "pinsOf().map(p => (s => s ? s.title + ' / ' + s.note + ' / ' + s.records.length + ' / ' + s.address : 'gone')(pinShows(p))).join(' | ')",
+      ),
+      'Starfall / Series · 3 volumes / 3 / #/series | Garage / Bookcase · 1 book / 1 / #/pretty | Added this month / Shelf · 0 books / 0 / #/catalog | Puzzles / Collection · 0 / 0 / #/catalog',
+    );
+    assert.equal(
+      go(
+        "pinShows({ kind: 'series', key: 'Starfall' }).records.map(r => r.data['Series #'] || '-').join()",
+      ),
+      '1,7,-',
+    );
+    // What a pin stood for may have gone: it shows nothing.
+    assert.equal(
+      go(
+        "[pinShows({ kind: 'series', key: 'No such series' }), pinShows({ kind: 'collection', key: 'set-gone' }), pinShows({ kind: 'bookcase', key: 'Attic' }), pinShows({ kind: 'shelf', key: 'gone' })].join()",
+      ),
+      ',,,',
+    );
+    // A pin moves up one place at a time, and comes off.
+    assert.equal(
+      go("raisePin('shelf', 'builtin-recent') && pinsOf().map(p => p.kind).join()"),
+      'series,shelf,bookcase,collection',
+    );
+    assert.equal(go("raisePin('series', 'Starfall') || raisePin('series', 'Nowhere')"), false);
+    assert.equal(go("togglePin('bookcase', 'Garage') + '|' + pinsOf().length"), 'false|3');
+    // A list that was tampered with is read for what in it is a pin.
+    go(
+      "saveProfile({ pins: [{ kind: 'series', key: 'Starfall' }, null, { kind: 'series', key: 'Starfall' }, { kind: 'nonsense', key: 'x' }, { kind: 'shelf' }] })",
+    );
+    assert.equal(go('pinsOf().length'), 1);
+    assert.match(
+      go("pinButton('series', 'Starfall')"),
+      /data-pin="series" data-key="Starfall" aria-pressed="true">On your home page/,
+    );
+    assert.match(
+      go("pinButton('series', 'The Salt Road')"),
+      /aria-pressed="false">Pin to your home page/,
+    );
+    assert.equal(go("Object.keys(homePanelNames).includes('pins')"), true);
+
+    // A face that is a photo: only when the reader chose one and this device has the picture.
+    assert.equal(go("facePhotoKey('Ann')"), 'face-photo/ann');
+    go('var photoUrls = new Map()');
+    assert.equal(go("facePhoto('Ann')"), '');
+    go("photoUrls.set('face-photo/ann', 'blob:face')");
+    assert.equal(go("facePhoto('Ann')"), '');
+    go('saveProfile({ facePhoto: true })');
+    assert.equal(
+      go("facePhoto('Ann') + '|' + facePhoto('Ben') + '|' + facePhoto('')"),
+      'blob:face||',
+    );
+    assert.match(go("faceHtml('Ann')"), /class="face face-photo"[^>]*><img src="blob:face"/);
+    // Choosing a mark again puts the photo aside; any emoji will do for a mark.
+    go("saveProfile({ face: '🐙', facePhoto: false })");
+    assert.equal(
+      go("facePhoto('Ann') + '|' + readerFace('Ann').mark + '|' + ('facePhoto' in profileOf())"),
+      '|🐙|false',
+    );
+    assert.equal(go('validateBackup(structuredClone(state)).profiles.length'), 1);
+
+    // All of it is the reader's own: a kid's device may heart, pin and write its line, and
+    // may not do so for someone else.
+    go(
+      "commit({ ...state, history: [...state.history, { action: 'create reader', reader: 'Ann', at: '2026-01-01T10:00:00' }] })",
+    );
+    assert.equal(await go("setParentCode('246810', '246810')"), '');
+    go('makeKidDevice(); said.length = 0');
+    assert.equal(
+      go(
+        "[toggleFavourite('source-row-6'), togglePin('bookcase', 'Garage'), saveOwnLine('Mine')].join()",
+      ),
+      'true,true,true',
+    );
+    assert.equal(go('said.length'), 0);
+    assert.equal(go("toggleFavourite('source-row-6', 'ben')"), null);
+    assert.equal(go('said.pop()'), 'Changing another reader’s look needs a parent.');
+    assert.match(script('index.html'), /id="own-line"/);
+    assert.match(script('index.html'), /id="bookcase-pin"/);
+    console.log(
+      'PASS: themes of their own and day and night, headline type and spacing, favourites, a line of one’s own, pins and what they show, and a face that is a photo.',
     );
   }
 

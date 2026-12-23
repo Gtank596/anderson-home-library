@@ -57,6 +57,11 @@ const lookChoices = {
   theme: ['dark', 'light'],
   accent: ['violet', 'blue', 'teal', 'green', 'amber', 'rose'],
   size: ['small', 'normal', 'large', 'larger'],
+  // A whole look over the light or dark theme, or one that follows the device by day and
+  // by night; the type of the headlines; and how closely things are set (look.js).
+  palette: ['none', 'paper', 'sepia', 'forest', 'midnight', 'auto'],
+  heads: ['serif', 'sans', 'typed'],
+  density: ['comfortable', 'compact'],
 };
 const homePanelNames = {
   review: 'Year in review (December and January)',
@@ -70,6 +75,7 @@ const homePanelNames = {
   list: 'Your list',
   picked: 'Picked for you',
   series: 'Nearly complete',
+  pins: 'What you pinned',
   shelves: 'Your shelves',
   week: 'This week in the library',
   strip: 'New on the shelves',
@@ -673,6 +679,7 @@ function render() {
     drawLook();
     if (typeof drawBarChooser === 'function') drawBarChooser();
     if (typeof drawFacePicker === 'function') drawFacePicker();
+    if (typeof drawOwnLine === 'function') drawOwnLine();
   }
   if (typeof drawSelection === 'function') drawSelection();
   // Copies another device has just changed are pointed out wherever they are shown.

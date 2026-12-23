@@ -88,6 +88,7 @@
     <link rel="preload" as="script" href="steam-fill.js" />
     <link rel="preload" as="script" href="quick-pass.js" />
     <link rel="preload" as="script" href="parent-code.js" />
+    <link rel="preload" as="script" href="personal.js" />
     <link rel="preload" as="script" href="whats-new.js" />
     <link rel="preload" as="script" href="updates.js" />
     <link rel="preload" as="script" href="navigation.js" />
@@ -390,6 +391,8 @@
           hidden
         ></div>
         <h2 id="bookcase-title">Pretty Side</h2>
+        <!-- Keeps this bookcase on the reader's home page (personal.js). -->
+        <p id="bookcase-pin" class="bookcase-pin"></p>
         <p id="shelf-map-note"></p>
         <p id="shelf-map-move" class="small" role="status">
           To move a book, drag it onto a cubby. On a touch screen, press and hold it first.
@@ -748,6 +751,17 @@
             screen about the whole family. The choice is kept on this device only.
           </p>
           <div id="face-picker" class="face-picker" hidden></div>
+          <!-- A line of the reader's own, under the greeting on their home page (personal.js). -->
+          <form id="line-form" class="line-form">
+            <label
+              >A line of your own, under your greeting<input
+                id="own-line"
+                maxlength="80"
+                autocomplete="off"
+                placeholder="Here is what is going on in the library today."
+            /></label>
+            <button>Save the line</button>
+          </form>
           <h2>Goals for <span id="goal-year">this year</span></h2>
           <form id="goal-form">
             <!-- Books, and every other collection (goals.js). -->

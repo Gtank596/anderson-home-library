@@ -125,7 +125,9 @@ function drawSeriesPage() {
           esc(seriesWords(s) || 'Series') +
           '</h2><h3>' +
           esc(s.series) +
-          '</h3><div class="book-strip" tabindex="0" role="group" aria-label="' +
+          '</h3>' +
+          (typeof pinButton === 'function' ? '<p>' + pinButton('series', s.series) + '</p>' : '') +
+          '<div class="book-strip" tabindex="0" role="group" aria-label="' +
           esc(s.series + ', in reading order. Scroll sideways for more.') +
           '">' +
           tiles.join('') +
@@ -174,6 +176,7 @@ $('#series-more').onclick = () => {
   drawSeriesPage();
 };
 $('#series-rows').onclick = (e) => {
+  if (typeof pinPressed === 'function' && pinPressed(e)) return;
   const button = e.target.closest('button');
   if (!button) return;
   if (button.dataset.copy) detail(button.dataset.copy);

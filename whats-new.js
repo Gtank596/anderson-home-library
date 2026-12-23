@@ -5,6 +5,16 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-22T17:03',
+    notes: [
+      'New themes on Profile, under Look: Paper, Sepia, Forest and Midnight, and one that is light by day and dark by night.',
+      'Choose the headline type (serif, sans or typewriter) and comfortable or compact spacing.',
+      'Your face can be any emoji you type, or a photo.',
+      'A heart on any book, game or film. Your favourites are a wall of covers at the top of your home page, with a line of your own under the greeting.',
+      'Pin a series, a collection, a bookcase or a shelf to your home page.',
+    ],
+  },
+  {
     at: '2026-12-22T16:50',
     notes: [
       'The last syncs, on Backups & sharing: what each read and wrote, and any trouble, with a button to copy the report.',

@@ -345,6 +345,9 @@ function drawBookcase(all, query) {
     )
     .join('');
   $('#bookcase-title').textContent = bookcaseArea;
+  // The way to keep this bookcase on one's home page (personal.js).
+  $('#bookcase-pin').innerHTML =
+    typeof pinButton === 'function' ? pinButton('bookcase', bookcaseArea) : '';
   if (bookcaseArea !== prettyArea)
     $('#shelf-map-note').textContent =
       records.length +

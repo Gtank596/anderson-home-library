@@ -9,8 +9,37 @@
 // The look is put on the page as three attributes of the <html> element, which the
 // stylesheets read: data-theme, data-accent and data-size.
 
-const lookDefaults = { theme: 'dark', accent: 'violet', size: 'normal' };
+const lookDefaults = {
+  theme: 'dark',
+  accent: 'violet',
+  size: 'normal',
+  palette: 'none',
+  heads: 'serif',
+  density: 'comfortable',
+};
+// The themes offered, each over the light or the dark one: [palette, theme, name]. An app
+// from before the palettes shows the theme a palette stands on.
+const themeChoices = [
+  ['none', 'dark', 'Dark'],
+  ['none', 'light', 'Light'],
+  ['paper', 'light', 'Paper'],
+  ['sepia', 'dark', 'Sepia'],
+  ['forest', 'dark', 'Forest'],
+  ['midnight', 'dark', 'Midnight'],
+  ['auto', 'dark', 'Day and night'],
+];
+// The colour the browser's own bars take with each.
+const themeBarColours = {
+  dark: '#14151b',
+  light: '#f6f4fa',
+  paper: '#f5efe2',
+  sepia: '#1c1814',
+  forest: '#111a16',
+  midnight: '#0d1220',
+};
 const lookNames = {
+  heads: { serif: 'Serif', sans: 'Sans', typed: 'Typewriter' },
+  density: { comfortable: 'Comfortable', compact: 'Compact' },
   theme: { dark: 'Dark', light: 'Light' },
   accent: {
     violet: 'Violet',
@@ -61,6 +90,9 @@ function saveProfile(changes, reader = bookmarkReader()) {
     if (!profile[key]?.length) delete profile[key];
   if (profile.view === 'cards') delete profile.view;
   if (!profile.face) delete profile.face;
+  // What a reader loves, pinned and wrote (personal.js): nothing is kept of an empty one.
+  for (const key of ['favourites', 'pins']) if (!profile[key]?.length) delete profile[key];
+  for (const key of ['line', 'facePhoto']) if (!profile[key]) delete profile[key];
   if (!Number.isInteger(profile.faceColour)) delete profile.faceColour;
   next.profiles = (next.profiles || []).filter((p) => p.reader !== reader);
   if (Object.keys(profile).length > 2) next.profiles.push(profile);
@@ -73,11 +105,33 @@ function applyLook() {
   const root = document.documentElement;
   if (!root) return;
   // The sign-in screen keeps the usual look: nobody's choices are known there yet.
-  const look = appLocked ? lookDefaults : lookFor();
+  const look = shownLook(appLocked ? lookDefaults : lookFor());
   for (const [key, value] of Object.entries(look)) root.dataset[key] = value;
   const colour = document.querySelector('meta[name="theme-color"]');
-  if (colour) colour.setAttribute('content', look.theme === 'light' ? '#f6f4fa' : '#14151b');
+  if (colour)
+    colour.setAttribute(
+      'content',
+      themeBarColours[look.palette] || themeBarColours[look.theme] || themeBarColours.dark,
+    );
 }
+/**
+ * A look as the page shows it. "Day and night" is light or dark as the device is; a theme
+ * of its own always stands on the light or dark one it was made for.
+ */
+function shownLook(look, dark = devicePrefersDark()) {
+  if (look.palette === 'auto') return { ...look, theme: dark ? 'dark' : 'light', palette: 'none' };
+  const made = themeChoices.find(([palette]) => palette === look.palette && palette !== 'none');
+  return made ? { ...look, theme: made[1] } : look;
+}
+/** Whether the device itself is set to dark just now. */
+function devicePrefersDark() {
+  return typeof matchMedia === 'function'
+    ? matchMedia('(prefers-color-scheme: dark)').matches
+    : true;
+}
+// When the device goes from day to night, a look that follows it goes too.
+if (typeof matchMedia === 'function')
+  matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyLook());
 
 // ---- Choosing (the Profile page) ----------------------------------------------------
 // The page is in four parts, shown one at a time.
@@ -121,32 +175,58 @@ function drawLook() {
       reader +
       ' to every device set to that name.'
     : 'These are the choices for every device that belongs to nobody in particular.';
-  $('#look-choices').innerHTML = Object.keys(lookDefaults)
-    .map(
-      (key) =>
-        '<fieldset class="look-group"><legend>' +
-        { theme: 'Theme', accent: 'Accent colour', size: 'Text size' }[key] +
-        '</legend><div class="look-options">' +
-        lookChoices[key]
-          .map(
-            (value) =>
-              '<button type="button" class="look-option look-' +
-              key +
-              '" data-look="' +
-              key +
-              '" data-value="' +
-              value +
-              '" aria-pressed="' +
-              (look[key] === value) +
-              '">' +
-              (key === 'accent' ? '<span class="swatch swatch-' + value + '"></span>' : '') +
-              lookNames[key][value] +
-              '</button>',
-          )
-          .join('') +
-        '</div></fieldset>',
-    )
-    .join('');
+  $('#look-choices').innerHTML =
+    // The themes: light and dark, the ones with a character of their own, and day and night.
+    '<fieldset class="look-group"><legend>Theme</legend><div class="look-options">' +
+    themeChoices
+      .map(
+        ([palette, theme, name]) =>
+          '<button type="button" class="look-option look-theme" data-palette="' +
+          palette +
+          '" data-theme-of="' +
+          theme +
+          '" aria-pressed="' +
+          (look.palette === palette && (palette !== 'none' || look.theme === theme)) +
+          '"><span class="swatch swatch-theme swatch-' +
+          (palette === 'none' ? theme : palette) +
+          '"></span>' +
+          name +
+          '</button>',
+      )
+      .join('') +
+    '</div>' +
+    (look.palette === 'auto'
+      ? '<p class="small">Light while the device is in its light mode, dark while it is in its dark one.</p>'
+      : '') +
+    '</fieldset>' +
+    ['accent', 'size', 'heads', 'density']
+      .map(
+        (key) =>
+          '<fieldset class="look-group"><legend>' +
+          { accent: 'Accent colour', size: 'Text size', heads: 'Headlines', density: 'Spacing' }[
+            key
+          ] +
+          '</legend><div class="look-options">' +
+          lookChoices[key]
+            .map(
+              (value) =>
+                '<button type="button" class="look-option look-' +
+                key +
+                '" data-look="' +
+                key +
+                '" data-value="' +
+                value +
+                '" aria-pressed="' +
+                (look[key] === value) +
+                '">' +
+                (key === 'accent' ? '<span class="swatch swatch-' + value + '"></span>' : '') +
+                lookNames[key][value] +
+                '</button>',
+            )
+            .join('') +
+          '</div></fieldset>',
+      )
+      .join('');
   const layout = homeLayout();
   $('#home-layout').innerHTML = layout
     .map(
@@ -176,6 +256,16 @@ function drawLook() {
   $('#look-reset').hidden = !profileOf() || !['look', 'home', 'bar'].includes(profilePart);
 }
 $('#look-choices').onclick = (e) => {
+  // The page's own <html> carries data-palette too, so only a button counts.
+  const themed = e.target.closest('button[data-palette]');
+  if (themed) {
+    // A theme of its own is saved with the light or dark one it stands on.
+    if (saveProfile({ palette: themed.dataset.palette, theme: themed.dataset.themeOf })) {
+      applyLook();
+      drawLook();
+    }
+    return;
+  }
   const button = e.target.closest('[data-look]');
   if (!button) return;
   if (saveProfile({ [button.dataset.look]: button.dataset.value })) {

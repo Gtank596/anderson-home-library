@@ -3149,3 +3149,239 @@ button.series-cubby:focus-visible {
 .kid-device #settings a[href='#/join'] {
   display: none !important;
 }
+
+/* ---- Themes of their own, over the light or the dark one (look.js) ------------------------------- */
+:root[data-palette='paper'] {
+  --bg: #f5efe2;
+  --panel: #fffaf0;
+  --line: #dfd3bb;
+  --text: #2b241a;
+  --muted: #6a5d49;
+  --raised: #efe6d3;
+  --hover: #e6d9bf;
+  --hover-soft: #f2e9d8;
+  --edge: #c4b393;
+  --notice: #f0e4cb;
+  --dim: #7c6f5a;
+  --bar: #fffaf0f2;
+}
+:root[data-palette='sepia'] {
+  --bg: #1c1814;
+  --panel: #26201a;
+  --line: #44392e;
+  --text: #f3eadc;
+  --muted: #c9bba6;
+  --raised: #2f2820;
+  --hover: #4a3d2c;
+  --hover-soft: #332b22;
+  --edge: #6e5d47;
+  --notice: #3a3024;
+  --dim: #9c8f7c;
+  --bar: #1c1814f2;
+}
+:root[data-palette='forest'] {
+  --bg: #111a16;
+  --panel: #18241e;
+  --line: #2f4238;
+  --text: #eaf3ee;
+  --muted: #adc2b6;
+  --raised: #1f2e26;
+  --hover: #2c4436;
+  --hover-soft: #223229;
+  --edge: #4f6b5b;
+  --notice: #223528;
+  --dim: #84998d;
+  --bar: #111a16f2;
+}
+:root[data-palette='midnight'] {
+  --bg: #0d1220;
+  --panel: #151c2e;
+  --line: #2b3550;
+  --text: #eef1f8;
+  --muted: #aab4cc;
+  --raised: #1b2439;
+  --hover: #2a3658;
+  --hover-soft: #1f2940;
+  --edge: #4a5878;
+  --notice: #1e2a47;
+  --dim: #8591ad;
+  --bar: #0d1220f2;
+}
+/* What each theme looks like, on the button that chooses it. */
+.swatch-theme {
+  border: 1px solid var(--edge);
+}
+.swatch-dark {
+  background: linear-gradient(135deg, #14151b 50%, #1d1f28 50%);
+}
+.swatch-light {
+  background: linear-gradient(135deg, #f6f4fa 50%, #ffffff 50%);
+}
+.swatch-paper {
+  background: linear-gradient(135deg, #f5efe2 50%, #dfd3bb 50%);
+}
+.swatch-sepia {
+  background: linear-gradient(135deg, #1c1814 50%, #6e5d47 50%);
+}
+.swatch-forest {
+  background: linear-gradient(135deg, #111a16 50%, #4f6b5b 50%);
+}
+.swatch-midnight {
+  background: linear-gradient(135deg, #0d1220 50%, #4a5878 50%);
+}
+.swatch-auto {
+  background: linear-gradient(135deg, #f6f4fa 50%, #14151b 50%);
+}
+
+/* ---- The type of the headlines: wherever the serif is, the reader's choice stands instead ---------- */
+:root[data-heads='sans'] #collection-menu summary,
+:root[data-heads='sans'] .brand,
+:root[data-heads='sans'] .card h3,
+:root[data-heads='sans'] .copy-hero h2,
+:root[data-heads='sans'] .explore-tile h2,
+:root[data-heads='sans'] .feature-text h3,
+:root[data-heads='sans'] .list-note,
+:root[data-heads='sans'] .list-text .copy-link,
+:root[data-heads='sans'] .pass-words h3,
+:root[data-heads='sans'] .photo-run-book h3,
+:root[data-heads='sans'] .print-sheet em,
+:root[data-heads='sans'] .reading-hero h3,
+:root[data-heads='sans'] .review-figure,
+:root[data-heads='sans'] .review-lead,
+:root[data-heads='sans'] .ring-figure,
+:root[data-heads='sans'] .screen-title,
+:root[data-heads='sans'] .series-row h3,
+:root[data-heads='sans'] .stat strong,
+:root[data-heads='sans'] .tile-title,
+:root[data-heads='sans'] .verdict h2,
+:root[data-heads='sans'] body.printing-sheet .print-sheet,
+:root[data-heads='sans'] h1,
+:root[data-heads='sans'] h2 {
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    sans-serif !important;
+}
+:root[data-heads='typed'] #collection-menu summary,
+:root[data-heads='typed'] .brand,
+:root[data-heads='typed'] .card h3,
+:root[data-heads='typed'] .copy-hero h2,
+:root[data-heads='typed'] .explore-tile h2,
+:root[data-heads='typed'] .feature-text h3,
+:root[data-heads='typed'] .list-note,
+:root[data-heads='typed'] .list-text .copy-link,
+:root[data-heads='typed'] .pass-words h3,
+:root[data-heads='typed'] .photo-run-book h3,
+:root[data-heads='typed'] .print-sheet em,
+:root[data-heads='typed'] .reading-hero h3,
+:root[data-heads='typed'] .review-figure,
+:root[data-heads='typed'] .review-lead,
+:root[data-heads='typed'] .ring-figure,
+:root[data-heads='typed'] .screen-title,
+:root[data-heads='typed'] .series-row h3,
+:root[data-heads='typed'] .stat strong,
+:root[data-heads='typed'] .tile-title,
+:root[data-heads='typed'] .verdict h2,
+:root[data-heads='typed'] body.printing-sheet .print-sheet,
+:root[data-heads='typed'] h1,
+:root[data-heads='typed'] h2 {
+  font-family:
+    ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Courier New', monospace !important;
+}
+
+/* ---- Things set closer together ------------------------------------------------------------------- */
+:root[data-density='compact'] .card {
+  gap: 0.7rem;
+  padding: 0.6rem 0.75rem;
+}
+:root[data-density='compact'] .grid {
+  gap: 0.6rem;
+}
+:root[data-density='compact'] .today {
+  gap: 0.6rem;
+}
+:root[data-density='compact'] .today-panel {
+  padding: 0.75rem 0.9rem;
+}
+:root[data-density='compact'] .today-row {
+  padding: 0.3rem 0;
+}
+
+/* ---- A reader's own: a heart, a wall of favourites, pins, a face that is a photo (personal.js) ------ */
+.heart {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+.heart-button[aria-pressed='true'] .heart {
+  color: var(--accent);
+}
+.cover-wall {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.5rem;
+  grid-column: 1 / -1;
+}
+.wall-cover {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+.wall-cover:hover .tile,
+.wall-cover:focus-visible .tile {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+@media (max-width: 650px) {
+  .cover-wall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.pin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.6rem 0 0;
+}
+.bookcase-pin {
+  margin: 0 0 0.5rem;
+}
+.face-photo {
+  overflow: hidden;
+  padding: 0;
+}
+.face-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.face-own,
+.line-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  margin: 0.75rem 0;
+}
+.face-own label {
+  flex: 0 1 9rem;
+}
+.line-form label {
+  flex: 1 1 16rem;
+}
+.face-photo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.face-photo-pick {
+  cursor: pointer;
+}
+.kid-device .face-photo-pick {
+  display: none !important;
+}
