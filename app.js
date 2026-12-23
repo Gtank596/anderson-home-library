@@ -326,6 +326,8 @@ function commit(next, undoLabel, message, foreign = false) {
       return false;
     }
   }
+  // Something wished for that has just been added is ticked off the wish list (wish-hand.js).
+  const ticked = !foreign && typeof tickWishes === 'function' ? tickWishes(state, next) : [];
   try {
     if (!foreign) signHistory(next);
     const saved = JSON.stringify(next);
@@ -342,6 +344,13 @@ function commit(next, undoLabel, message, foreign = false) {
         onAction: () => undoLast(change),
         timeout: 10000,
       });
+    if (ticked.length && typeof toast === 'function')
+      toast(
+        'Off the wish list: ' +
+          ticked.slice(0, 3).join(', ') +
+          (ticked.length > 3 ? ' and ' + (ticked.length - 3) + ' more' : '') +
+          '.',
+      );
     return true;
   } catch (e) {
     alert(
@@ -609,6 +618,10 @@ function render() {
   if (typeof drawDeviceRole === 'function') drawDeviceRole();
   // What the last syncs did, on Backups & sharing (sync-panel.js).
   if (view === 'backup' && typeof drawSyncReport === 'function') drawSyncReport();
+  if (view === 'backup' && typeof drawSpace === 'function') {
+    drawSpace();
+    spaceLook();
+  }
   // Cards are only being selected on the pages that have them (select.js).
   if (typeof selecting !== 'undefined' && selecting && view !== 'catalog' && view !== 'pretty') {
     selecting = false;

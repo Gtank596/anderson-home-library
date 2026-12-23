@@ -89,6 +89,9 @@
     <link rel="preload" as="script" href="quick-pass.js" />
     <link rel="preload" as="script" href="parent-code.js" />
     <link rel="preload" as="script" href="personal.js" />
+    <link rel="preload" as="script" href="lending.js" />
+    <link rel="preload" as="script" href="wish-hand.js" />
+    <link rel="preload" as="script" href="space.js" />
     <link rel="preload" as="script" href="whats-new.js" />
     <link rel="preload" as="script" href="updates.js" />
     <link rel="preload" as="script" href="navigation.js" />
@@ -562,7 +565,7 @@
               <use href="#icon-plus"></use></svg
             ><span>Add a wish</span>
           </button>
-          <button type="button" id="wish-gift" hidden>Save as a gift list</button>
+          <button type="button" id="wish-hand-open" hidden>Hand the list over</button>
           <label class="hide-field"><input type="checkbox" id="wish-found" /> Show found</label>
         </div>
         <div id="wish-chips" class="shelf-chips"></div>
@@ -588,6 +591,8 @@
         <p id="loan-summary" class="small"></p>
         <p id="loan-notice" role="status"></p>
         <ul id="loan-list"></ul>
+        <!-- Everyone the library has lent to; each opens their page (lending.js). -->
+        <div id="loan-people" class="loan-people" hidden></div>
       </section>
       <section id="reading" hidden>
         <form id="profile-form">
@@ -984,6 +989,30 @@
       </section>
       <section id="backup-page" hidden>
         <div class="settings-cards">
+          <!-- How much room the library takes in the private repository (space.js). -->
+          <section id="space-card" class="settings-card space-card" hidden>
+            <h2>Space</h2>
+            <p id="space-words"></p>
+            <div id="space-meter" class="space-meter" role="img">
+              <span id="space-fill"></span>
+            </div>
+            <h3>What is in it now</h3>
+            <ul id="space-parts" class="space-parts"></ul>
+            <details id="space-largest" class="space-largest" hidden>
+              <summary>The largest photos</summary>
+              <ol id="space-largest-list"></ol>
+            </details>
+            <p class="small">
+              GitHub also keeps every earlier version of each file, so the repository is bigger than
+              what is in it now, and its size is GitHub&rsquo;s own estimate, brought up to date now
+              and then.
+            </p>
+            <p id="space-device" class="small"></p>
+            <p>
+              <button type="button" id="space-measure" class="chip">Measure again</button>
+              <span id="space-said" class="small" role="status"></span>
+            </p>
+          </section>
           <section class="settings-card">
             <h2>Back up</h2>
             <p>
@@ -1242,22 +1271,42 @@
         the year in review.
       </p>
     </dialog>
-    <dialog id="bulk-lend" aria-labelledby="bulk-lend-heading">
+    <!-- Lending in two presses: who, then when it is due back (lending.js). -->
+    <dialog id="lend-quick" class="lend-quick" aria-labelledby="lend-quick-heading">
       <button class="close" aria-label="Close" title="Close" data-icon-button="only">
         <svg class="ui-icon" aria-hidden="true" focusable="false">
           <use href="#icon-close"></use>
         </svg>
       </button>
-      <h2 id="bulk-lend-heading">Lend the selected copies</h2>
-      <p id="bulk-lend-what" class="small"></p>
-      <form id="bulk-lend-form">
-        <label>Borrower<input name="borrower" required maxlength="120" autocomplete="off" /></label>
-        <label>Date lent<input name="date" type="date" required /></label>
-        <label>Due back (optional)<input name="due" type="date" /></label>
-        <button>Lend them</button>
-      </form>
-      <p id="bulk-lend-note" class="small" role="status"></p>
+      <h2 id="lend-quick-heading">Lend</h2>
+      <p id="lend-quick-what" class="small" hidden></p>
+      <div
+        id="lend-quick-people"
+        class="shelf-chips"
+        role="group"
+        aria-label="Who is taking it"
+      ></div>
+      <label
+        ><span id="lend-quick-new">Or someone new</span
+        ><input id="lend-quick-name" maxlength="120" autocomplete="off" list="borrower-names"
+      /></label>
+      <h3>Due back</h3>
+      <div id="lend-quick-due" class="lend-quick-due">
+        <button type="button" data-days="14">In two weeks</button>
+        <button type="button" data-days="30">In a month</button>
+        <button type="button" data-days="0">No date</button>
+      </div>
+      <details>
+        <summary>Another day</summary>
+        <form id="lend-quick-form">
+          <label>Date lent<input name="date" type="date" required /></label>
+          <label>Due back (optional)<input name="due" type="date" /></label>
+          <button>Lend</button>
+        </form>
+      </details>
+      <p id="lend-quick-note" class="small" role="status"></p>
     </dialog>
+    <datalist id="borrower-names"></datalist>
     <!-- What changed in the releases this device has not seen yet (updates.js). -->
     <dialog id="whats-new" aria-labelledby="whats-new-heading">
       <h2 id="whats-new-heading">What&rsquo;s new</h2>
@@ -1578,8 +1627,11 @@
       </button>
       <h2 id="wish-heading">Add a wish</h2>
       <form id="wish-form">
-        <label>Title<input name="title" required maxlength="300" /></label
-        ><label>Author (optional)<input name="author" maxlength="160" /></label
+        <label>What it is<select name="kind"></select></label
+        ><label>Title<input name="title" required maxlength="300" /></label
+        ><label
+          ><span id="wish-maker">Author (optional)</span
+          ><input name="author" maxlength="160" /></label
         ><label
           >Edition wanted<input
             name="edition"
@@ -1596,6 +1648,37 @@
         ><label class="hide-field"><input name="top" type="checkbox" /> Top of the list</label
         ><button>Save wish</button>
       </form>
+    </dialog>
+    <!-- The wish list as words, on paper or as a picture, for whoever asks what to give
+         (wish-hand.js). -->
+    <dialog id="wish-hand" class="wish-hand" aria-labelledby="wish-hand-heading">
+      <button class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="wish-hand-heading">Hand the list over</h2>
+      <p class="small">
+        For whoever is asking what to give. It holds the wishes and nothing else from the library,
+        and the app sends nothing: you do.
+      </p>
+      <label>Whose<select id="wish-hand-who"></select></label>
+      <label class="hide-field"
+        ><input type="checkbox" id="wish-hand-why" /> Say why each is wanted</label
+      >
+      <textarea
+        id="wish-hand-text"
+        rows="10"
+        readonly
+        aria-label="The wish list in words"
+      ></textarea>
+      <div class="wish-hand-actions">
+        <button type="button" id="wish-hand-copy">Copy the words</button>
+        <button type="button" id="wish-hand-share" hidden>Send with…</button>
+        <button type="button" id="wish-hand-print">Print</button>
+        <button type="button" id="wish-gift">Save as a picture</button>
+      </div>
+      <p id="wish-hand-said" class="small" role="status"></p>
     </dialog>
     <dialog id="attach-dialog">
       <button
@@ -1644,7 +1727,14 @@
         <div id="checkout-choices" role="group" aria-label="Available physical copies"></div>
         <p id="checkout-selection" role="status"></p>
         <div id="checkout-selected"></div>
-        <label>Borrower<input name="borrower" maxlength="120" required /></label>
+        <label
+          >Borrower<input
+            name="borrower"
+            maxlength="120"
+            list="borrower-names"
+            autocomplete="off"
+            required
+        /></label>
         <label>Date lent<input name="date" type="date" required /></label>
         <label>Due back (optional)<input name="due" type="date" /></label>
         <button type="submit" id="checkout-save" disabled>Save loan</button>

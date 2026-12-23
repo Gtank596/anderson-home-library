@@ -31,6 +31,12 @@ function saveLoans(ids, loan) {
   if (loan && (!loan.borrower.trim() || !validLoanDate(loan.date) || loan.date > todayForLoan()))
     return false;
   if (loan?.due !== undefined && (!validLoanDate(loan.due) || loan.due < loan.date)) return false;
+  // A name the library already knows keeps the spelling it has (lending.js).
+  if (loan && typeof borrowerSpelling === 'function')
+    loan = {
+      ...loan,
+      borrower: borrowerSpelling(loan.borrower, borrowersKnown(state.records, state.history)),
+    };
   const at = new Date().toISOString();
   for (const copy of copies) {
     next.history.push({
@@ -81,24 +87,10 @@ function setupLoan(copy) {
     $('#detail-return').onclick = () => returnCopy(copy.id, true);
     return;
   }
+  // Who, then when it is due back: two presses (lending.js).
   region.innerHTML =
-    '<details><summary>Lend this copy</summary><form id="lend-form"><label>Borrower<input name="borrower" required maxlength="120"></label><label>Date lent<input name="date" type="date" required></label><label>Due back (optional)<input name="due" type="date"></label><button>Lend this copy</button></form></details>';
-  const form = $('#lend-form');
-  form.elements.date.max = form.elements.date.value = todayForLoan();
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    const borrower = form.elements.borrower.value.trim();
-    if (!borrower) {
-      form.elements.borrower.focus();
-      return;
-    }
-    if (
-      saveLoans([copy.id], newLoan(borrower, form.elements.date.value, form.elements.due.value))
-    ) {
-      render();
-      detail(copy.id);
-    }
-  };
+    '<button type="button" id="detail-lend" class="chip lend-button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-loans"></use></svg> Lend this copy</button>';
+  $('#detail-lend').onclick = () => openQuickLend([copy.id], () => detail(copy.id));
 }
 /** A loan record; the due date is kept only when one was given. */
 function newLoan(borrower, date, due) {
@@ -199,6 +191,7 @@ function drawLoans() {
       )
       .join('') ||
     (mixed ? '<li>All items are checked in.</li>' : '<li>All books are checked in.</li>');
+  if (typeof drawLoanPeople === 'function') drawLoanPeople();
 }
 $('#loan-list').onchange = (e) => {
   const input = e.target.closest('input[data-due]');
@@ -217,11 +210,28 @@ $('#loan-list').onclick = (e) => {
   else if (button?.dataset.return) returnCopy(button.dataset.return, false);
   else if (button?.dataset.copy) detail(button.dataset.copy);
 };
-function editWish(id) {
+/** Opens the wish form: for a wish there is, or a new one. `preset` may name a collection. */
+function editWish(id, preset = {}) {
   const item = (state.wishes || []).find((w) => w.id === id),
     form = $('#wish-form');
   $('#wish-heading').textContent = item ? 'Edit wish' : 'Add a wish';
   form.reset();
+  // What it is: a book, or something from one of the other collections.
+  const sets = catalogSchemas(state.collections),
+    kind = form.elements.kind;
+  kind.innerHTML =
+    '<option value="">A book</option>' +
+    sets.map((s) => '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>').join('');
+  kind.value = item ? item.collectionId || '' : preset.collectionId || '';
+  if (kind.selectedIndex < 0) kind.value = '';
+  kind.closest('label').hidden = !sets.length;
+  kind.onchange = () => {
+    const other = !!kind.value;
+    form.elements.edition.closest('label').hidden = other;
+    form.elements.isbn.closest('label').hidden = other;
+    $('#wish-maker').textContent = other ? 'Who makes it (optional)' : 'Author (optional)';
+  };
+  kind.onchange();
   form.elements.isbn.setCustomValidity('');
   form.elements.isbn.oninput = () => form.elements.isbn.setCustomValidity('');
   for (const key of ['title', 'author', 'edition', 'reason', 'isbn'])
@@ -229,7 +239,7 @@ function editWish(id) {
   // Who wants it, and whether it is at the top of the list (see the wish list in shop.js).
   form.elements.wanter.value = item?.wanter || (typeof wishFor === 'string' ? wishFor : '');
   form.elements.top.checked = !!item?.top;
-  if (!item) {
+  if (!item && !preset.collectionId && view === 'store') {
     form.elements.title.value = $('#store-title').value.trim();
     form.elements.author.value = $('#store-author').value.trim();
   }
@@ -241,6 +251,7 @@ function editWish(id) {
         form.elements[k].value.trim(),
       ]),
     );
+    if (kind.value) fields.edition = fields.isbn = '';
     if (fields.isbn && !canonicalISBN(fields.isbn)) {
       form.elements.isbn.setCustomValidity('Enter a valid ISBN or leave this blank.');
       form.elements.isbn.reportValidity();
@@ -263,6 +274,11 @@ function editWish(id) {
     else delete wish.wanter;
     if (form.elements.top.checked) wish.top = true;
     else delete wish.top;
+    if (kind.value) wish.collectionId = kind.value;
+    else {
+      delete wish.collectionId;
+      delete wish.barcode;
+    }
     next.wishes = mergeImportedWishes(next.wishes, [wish]);
     if (commit(next)) {
       $('#wish-dialog').close();

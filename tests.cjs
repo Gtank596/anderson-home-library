@@ -1172,6 +1172,9 @@ var filled=migrateHandoff(begun);`);
     'history-store.js',
     'parent-code.js',
     'personal.js',
+    'lending.js',
+    'wish-hand.js',
+    'space.js',
     'version.js',
     'whats-new.js',
     'updates.js',
@@ -5552,6 +5555,297 @@ var filled=migrateHandoff(begun);`);
     assert.match(script('index.html'), /id="bookcase-pin"/);
     console.log(
       'PASS: themes of their own and day and night, headline type and spacing, favourites, a line of one’s own, pins and what they show, and a face that is a photo.',
+    );
+  }
+
+  // ---- Lending in two presses, wishes that tick themselves off, and space ---------------------
+  {
+    const lend = withCatalog();
+    // The photos' folder and file names come with the photo sync.
+    lend.load(...everyPage.slice(0, everyPage.indexOf('space.js')), 'photo-sync.js');
+    lend.load(...everyPage.slice(everyPage.indexOf('space.js')));
+    const go = lend.run;
+    go('var said = []; var toast = (message) => said.push(message)');
+    go(`var recs = [
+      { id: 'a', data: { Title: 'Jane Eyre' }, loan: { borrower: 'Sam K.', date: '2026-12-01', due: '2026-12-15' } },
+      { id: 'b', data: { Title: 'Dune' }, loan: { borrower: 'sam k', date: '2026-12-10' } },
+      { id: 'c', data: { Title: 'Emma' } },
+      { id: 'd', data: { Title: 'Persuasion' }, loan: { borrower: 'Rosé', date: '2026-11-20' } },
+    ]`);
+    go(`var hist = [
+      { id: 'c', action: 'lend', at: '2026-10-01T12:00:00.000Z', after: { borrower: 'Sam K', date: '2026-10-01' } },
+      { id: 'c', action: 'return', at: '2026-10-11T12:00:00.000Z', before: { borrower: 'Sam K', date: '2026-10-01' }, after: null },
+      { id: 'a', action: 'lend', at: '2026-11-01T12:00:00.000Z', after: { borrower: 'Sam K.', date: '2026-11-01' } },
+      { id: 'a', action: 'return', at: '2026-11-05T12:00:00.000Z', before: { borrower: 'Sam K.', date: '2026-11-01' }, after: null },
+      { id: 'a', action: 'lend', at: '2026-12-01T12:00:00.000Z', after: { borrower: 'Sam K.', date: '2026-12-01', due: '2026-12-15' } },
+      { id: 'b', action: 'lend', at: '2026-12-10T12:00:00.000Z', after: { borrower: 'sam k', date: '2026-12-10' } },
+      { id: 'c', action: 'moved', at: '2026-12-11T12:00:00.000Z' },
+    ]`);
+    // One person however the name was typed, in the latest spelling; a loan the history does
+    // not tell of counts too. Whoever borrowed last comes first.
+    assert.equal(
+      go('JSON.stringify(borrowersKnown(recs, hist))'),
+      '[{"name":"sam k","out":2,"times":4,"last":"2026-12-10"},{"name":"Rosé","out":1,"times":1,"last":"2026-11-20"}]',
+    );
+    assert.equal(go('JSON.stringify(borrowersKnown([], []))'), '[]');
+    // A name typed again takes the spelling the library has; a new one is kept as typed.
+    assert.equal(go("borrowerSpelling(' SAM  K ', borrowersKnown(recs, hist))"), 'sam k');
+    assert.equal(go("borrowerSpelling('rose', borrowersKnown(recs, hist))"), 'Rosé');
+    assert.equal(go("borrowerSpelling(' Alex ', borrowersKnown(recs, hist))"), 'Alex');
+    // Two weeks and a month from a day, across the new year.
+    assert.equal(
+      go("dayAfter('2026-12-23', 14) + ' ' + dayAfter('2026-12-23', 30)"),
+      '2027-01-06 2027-01-22',
+    );
+    // A borrower's story: what is out, the most pressing first; what came back, the latest
+    // first; and how long they usually keep something.
+    go("var story = borrowerStory('Sam K', recs, hist, '2026-12-23')");
+    assert.equal(go('story.name'), 'sam k');
+    assert.equal(go('story.out.map((r) => r.id).join()'), 'a,b');
+    assert.equal(go('story.late'), 1);
+    assert.equal(
+      go("story.back.map((s) => s.record.id + ':' + s.from + '>' + s.to + '=' + s.days).join()"),
+      'a:2026-11-01>2026-11-05=4,c:2026-10-01>2026-10-11=10',
+    );
+    assert.equal(
+      go('borrowerLine(story)'),
+      '2 out now · 1 overdue · 4 borrowed in all · usually back in about 4 days',
+    );
+    assert.equal(
+      go("borrowerLine(borrowerStory('rose', recs, hist, '2026-12-23'))"),
+      '1 out now · 1 borrowed in all',
+    );
+    assert.equal(
+      go("borrowerLine(borrowerStory('Nobody', recs, hist, '2026-12-23'))"),
+      'Nothing out now · 0 borrowed in all',
+    );
+    // The reminder asks for what is late, and is easy about what is not.
+    assert.equal(
+      go("reminderText('Sam', story.out, '2026-12-23', (d) => d)"),
+      'Hi Sam! A note from our home library: you still have “Jane Eyre” (lent 2026-12-01, due back 2026-12-15) and “Dune” (lent 2026-12-10). Could you bring them back when you get the chance? Thank you!',
+    );
+    assert.equal(
+      go("reminderText('Rosé', [recs[3]], '2026-12-23', (d) => d)"),
+      'Hi Rosé! A note from our home library: you still have “Persuasion” (lent 2026-11-20). No rush. Just let us know when it is on the way home. Thank you!',
+    );
+    assert.equal(go("reminderText('Sam', [], '2026-12-23')"), '');
+    assert.match(
+      go("reminderText('Sam', [recs[0], recs[1], recs[3]], '2026-12-01', (d) => d)"),
+      /“Jane Eyre” \(.*\), “Dune” \(.*\) and “Persuasion” \(.*\)\. No rush\. Just let us know when they are/,
+    );
+    // A name changed, on the loans that are out and in the history; nothing else is touched.
+    go("var renamed = withBorrowerRenamed({ records: recs, history: hist }, 'SAM K', 'Sam Kim')");
+    assert.equal(
+      go('renamed.records.map((r) => r.loan?.borrower || "-").join()'),
+      'Sam Kim,Sam Kim,-,Rosé',
+    );
+    assert.equal(
+      go(
+        'renamed.history.map((h) => (h.after?.borrower || "") + "/" + (h.before?.borrower || "")).join()',
+      ),
+      'Sam Kim/,/Sam Kim,Sam Kim/,/Sam Kim,Sam Kim/,Sam Kim/,/',
+    );
+    assert.equal(go('recs[0].loan.borrower'), 'Sam K.');
+    assert.equal(go("withBorrowerRenamed({ records: recs, history: hist }, 'Nobody', 'X')"), null);
+    assert.equal(go("withBorrowerRenamed({ records: recs, history: hist }, 'Rosé', ' ')"), null);
+    // Given the name of someone else, the two become one person.
+    assert.equal(
+      go(
+        "JSON.stringify(borrowersKnown(...((l) => [l.records, l.history])(withBorrowerRenamed(renamed, 'rose', 'Sam Kim'))))",
+      ),
+      '[{"name":"Sam Kim","out":3,"times":5,"last":"2026-12-10"}]',
+    );
+    // In the library itself: the second loan takes the first one's spelling.
+    go('var two = active().filter((r) => !r.loan).slice(0, 2).map((r) => r.id)');
+    assert.equal(go("saveLoans([two[0]], newLoan('Grandma Rose', todayForLoan()))"), true);
+    assert.equal(
+      go(
+        "saveLoans([two[1]], newLoan(' grandma  rose ', todayForLoan(), dayAfter(todayForLoan(), 14)))",
+      ),
+      true,
+    );
+    assert.equal(
+      go('state.records.filter((r) => two.includes(r.id)).map((r) => r.loan.borrower).join()'),
+      'Grandma Rose,Grandma Rose',
+    );
+    assert.equal(
+      go(
+        'JSON.stringify(borrowersKnown(state.records, state.history).map((p) => [p.name, p.out, p.times]))',
+      ),
+      '[["Grandma Rose",2,2]]',
+    );
+
+    // A wish is answered by the same title, or the same ISBN in either form, in the same
+    // collection; a longer title is another book.
+    go("var isbnWish = { title: 'Some Edition', isbn: '9780306406157', found: false }");
+    assert.equal(
+      go(`[
+        wishAnswered({ title: 'The Hobbit', found: false }, { id: 'x', data: { Title: 'the hobbit!' } }),
+        wishAnswered({ title: 'The Hobbit', found: false }, { id: 'x', data: { Title: 'The Hobbit Companion' } }),
+        wishAnswered({ title: 'The Hobbit', found: true }, { id: 'x', data: { Title: 'The Hobbit' } }),
+        wishAnswered(isbnWish, { id: 'x', data: { Title: 'Other words', ISBN: '0-306-40615-2' } }),
+        wishAnswered(isbnWish, { id: 'x', data: { Title: 'Other words', ISBN: '' } }),
+        wishAnswered({ title: 'Up', collectionId: 'set-movies', found: false }, { id: 'x', collectionId: 'set-movies', data: { Title: 'UP' } }),
+        wishAnswered({ title: 'Up', collectionId: 'set-movies', found: false }, { id: 'x', data: { Title: 'Up' } }),
+        wishAnswered({ title: 'Up', found: false }, { id: 'x', collectionId: 'set-movies', data: { Title: 'Up' } }),
+        wishAnswered({ title: 'A', collectionId: 'set-puzzles', barcode: '0123', found: false }, { id: 'x', collectionId: 'set-puzzles', barcode: '0123', data: { Title: 'B' } }),
+        wishAnswered({ title: 'A', collectionId: 'set-puzzles', found: false }, { id: 'x', collectionId: 'set-puzzles', data: { Title: 'B' } }),
+      ].join()`),
+      'true,false,false,true,false,true,false,false,true,false',
+    );
+    // What is new in the library ticks its wish off; what was there, or is archived, does not.
+    go(`var wl = [
+      { id: 'w1', title: 'Dune', found: false },
+      { id: 'w2', title: 'Up', collectionId: 'set-movies', found: false },
+      { id: 'w3', title: 'Emma', found: false },
+      { id: 'w4', title: 'Dune Messiah', found: false },
+      { id: 'w5', title: 'Persuasion', found: false },
+    ]`);
+    go(`var after = { wishes: wl, records: [
+      { id: 'old', data: { Title: 'Persuasion' } },
+      { id: 'n1', data: { Title: 'Dune' } },
+      { id: 'n2', collectionId: 'set-movies', data: { Title: 'Up' } },
+      { id: 'n3', deleted: true, data: { Title: 'Emma' } },
+    ] }`);
+    assert.equal(
+      go("tickWishes({ records: [{ id: 'old', data: { Title: 'Persuasion' } }] }, after).join()"),
+      'Dune,Up',
+    );
+    assert.equal(go('after.wishes.map((w) => +w.found).join("")'), '11000');
+    assert.equal(go('wl.map((w) => +w.found).join("")'), '00000');
+    assert.equal(go('tickWishes({ records: after.records }, after).length'), 0);
+    // And so it goes when a copy is saved in the library itself.
+    go(`var wished = structuredClone(state);
+      wished.wishes = [...(wished.wishes || []), { id: 'w-test', title: 'A Book Nobody Has', author: '', edition: '', reason: '', isbn: '', found: false }];
+      commit(wished)`);
+    go(`var got = structuredClone(state);
+      got.records.push({ id: 'copy-wished', data: { Title: 'a book nobody has' }, deleted: false });
+      said.length = 0`);
+    assert.equal(go('commit(got)'), true);
+    assert.equal(go("state.wishes.find((w) => w.id === 'w-test').found"), true);
+    assert.equal(go('said.join("|")'), 'Off the wish list: A Book Nobody Has.');
+    // The list in words: books first, the most wanted first, whose each is when it is
+    // everyone's, and the reasons only when asked for.
+    go(`var gifts = [
+      { id: '1', title: 'Dune', author: 'Frank Herbert', edition: 'hardcover', isbn: '', wanter: 'Ann', top: true, found: false, reason: 'Loved the film' },
+      { id: '2', title: 'Up', collectionId: 'set-movies', author: '', edition: '', isbn: '', wanter: 'Ben', found: false, reason: '' },
+      { id: '3', title: 'Emma', author: 'Jane Austen', edition: '', isbn: '9780306406157', wanter: 'Ann', found: false, reason: '' },
+      { id: '4', title: 'Found Already', author: '', edition: '', isbn: '', wanter: 'Ann', found: true, reason: '' },
+    ]; var kindOf = (id) => (id === 'set-movies' ? 'Movies' : '')`);
+    assert.equal(
+      go("wishListText(gifts, '', kindOf)"),
+      'Our family’s wish list\n\nBooks\n★ Dune, by Frank Herbert (hardcover) · for Ann\n• Emma, by Jane Austen (ISBN 9780306406157) · for Ann\n\nMovies\n• Up · for Ben\n\n★ wanted most',
+    );
+    assert.equal(
+      go("wishListText(gifts, 'Ann', kindOf, true)"),
+      'Ann’s wish list\n\n★ Dune, by Frank Herbert (hardcover)\n   Loved the film\n• Emma, by Jane Austen (ISBN 9780306406157)\n\n★ wanted most',
+    );
+    assert.equal(
+      go("wishListText(gifts, 'Ben', () => '')"),
+      'Ben’s wish list\n\nOther things\n• Up',
+    );
+    assert.equal(go("wishListText(gifts, 'Zed', kindOf)"), '');
+    assert.equal(go("wishListText([], '', kindOf)"), '');
+
+    // Sizes in words.
+    assert.equal(
+      go('[0, 1, 999, 1000, 308224, 9646899, 1024 ** 3, 1500 * 1024 ** 2].map(sizeWords).join()'),
+      '0 bytes,1 byte,999 bytes,1 KB,301 KB,9.2 MB,1 GB,1.5 GB',
+    );
+    // What a sync saw: the repository's size, its files, and the folders' fingerprints.
+    go(`var listing = [
+      { name: 'README.md', type: 'file', sha: 'r', size: 2400 },
+      { name: 'anderson-library-catalog.json', type: 'file', sha: 'c', size: 1250000 },
+      { name: 'anderson-library-sync.json', type: 'file', sha: 's', size: 301000 },
+      { name: 'history', type: 'dir', sha: 'h1', size: 0 },
+      { name: 'photos', type: 'dir', sha: 'p1', size: 0 },
+    ]; var names = { shared: 'anderson-library-sync.json', catalog: 'anderson-library-catalog.json' }`);
+    go("var space = spaceNoted(null, 'o/r', { size: 31000 }, listing, '2026-12-23T10:00:00.000Z')");
+    assert.equal(
+      go('JSON.stringify(space)'),
+      '{"repo":"o/r","at":"2026-12-23T10:00:00.000Z","repoKb":31000,"top":[["README.md",2400],["anderson-library-catalog.json",1250000],["anderson-library-sync.json",301000]],"folders":{"history":"h1","photos":"p1"},"measured":{}}',
+    );
+    // Nothing has been measured in the folders yet, so they are left out, not guessed.
+    assert.equal(go('spaceStale(space).join()'), 'history,photos');
+    assert.equal(
+      go('spaceSummary(space, names).parts.map((p) => p.key).join()'),
+      'catalog,library,other',
+    );
+    assert.equal(go('spaceStale(null).length + String(spaceSummary(null, names))'), '0null');
+    // A folder counted: only what belongs, the biggest first.
+    go(`space.measured.photos = folderMeasured('p1', [
+      { path: 'a.jpg', type: 'blob', size: 500 },
+      { path: 'b.jpg', type: 'blob', size: 900 },
+      { path: 'notes.txt', type: 'blob', size: 5 },
+      { path: 'sub', type: 'tree' },
+    ], (path) => path.endsWith('.jpg'));
+    space.measured.history = folderMeasured('h1', [{ path: '2026-12.json', type: 'blob', size: 44000 }])`);
+    assert.equal(
+      go('JSON.stringify(space.measured.photos)'),
+      '{"tree":"p1","count":2,"bytes":1400,"largest":[["b.jpg",900],["a.jpg",500]]}',
+    );
+    go('var sum = spaceSummary(space, names)');
+    assert.equal(
+      go("sum.parts.map((p) => p.key + ':' + p.count + ':' + p.bytes).join()"),
+      'catalog:null:1250000,library:null:301000,history:1:44000,other:1:2400,photos:2:1400',
+    );
+    assert.equal(
+      go('sum.total + " " + sum.pending.length + " " + sum.largest.length'),
+      '31744000 0 2',
+    );
+    assert.equal(
+      go('spaceWords(sum)'),
+      'The family’s repository is about 30 MB: about 3% of the 1 GB GitHub recommends staying under. There is plenty of room.',
+    );
+    // GitHub's figure is 0 for a while in a new repository: then what is in it now is said.
+    go('var young = { ...space, repoKb: 0 }');
+    assert.equal(go('spaceSummary(young, names).total'), 1250000 + 301000 + 44000 + 2400 + 1400);
+    assert.equal(
+      go("spaceSummary({ repo: 'o/r', top: [], folders: {}, measured: {} }, names).total"),
+      null,
+    );
+    assert.match(go('spaceWords({ total: 5e6, share: 0.004 })'), /less than 1% .* plenty of room/);
+    assert.match(go('spaceWords({ total: 6e8, share: 0.6 })'), /More than half/);
+    assert.match(go('spaceWords({ total: 9e8, share: 0.9 })'), /getting close/);
+    assert.match(go('spaceWords({ total: 13e8, share: 1.2 })'), /past what GitHub recommends/);
+    assert.match(go('spaceWords({ total: null, share: null })'), /has not said yet/);
+    // The next sync: the photos folder has changed, so it is to be measured again; what was
+    // counted in the other is kept. Another repository starts from nothing.
+    go("listing[4] = { name: 'photos', type: 'dir', sha: 'p2', size: 0 }");
+    go(
+      "var later = spaceNoted(space, 'o/r', { size: 32000 }, listing, '2026-12-23T11:00:00.000Z')",
+    );
+    assert.equal(go('spaceStale(later).join() + " " + later.repoKb'), 'photos 32000');
+    assert.equal(
+      go(
+        'spaceSummary(later, names).parts.map((p) => p.key).join() + " " + spaceSummary(later, names).largest.length',
+      ),
+      'catalog,library,history,other 0',
+    );
+    assert.equal(go("JSON.stringify(spaceNoted(space, 'o/other', {}, [], 't').measured)"), '{}');
+    assert.equal(go("spaceNoted(space, 'o/r', {}, listing, 't').repoKb"), 31000);
+    // A repository with no photos folder has none to measure once that is known.
+    go("var bare = spaceNoted(null, 'o/r', { size: 10 }, listing.slice(0, 3), 't')");
+    go('for (const name of spaceStale(bare)) bare.measured[name] = folderMeasured(null, [])');
+    assert.equal(go('spaceStale(bare).length'), 0);
+    assert.equal(go("spaceSummary(bare, names).parts.find((p) => p.key === 'photos').count"), 0);
+    // What a photo is of, by its file name.
+    go(`var owners = [
+      { id: 'copy-1', data: { Title: 'Dune' } },
+      { id: 'item-9', collectionId: 'set-puzzles', data: { Title: 'Lighthouse', picture: 'item-photo/abc' } },
+    ]`);
+    assert.equal(
+      go(`JSON.stringify([
+        photoSubject(photoFileName('copy-1/Cover'), owners),
+        photoSubject(photoFileName('item-photo/abc'), owners),
+        photoSubject(photoFileName('item-photo/gone'), owners),
+        photoSubject(photoFileName('face-photo/ann'), owners),
+        photoSubject(photoFileName('copy-2/Spine'), owners),
+      ])`),
+      '[{"label":"Dune · cover","id":"copy-1"},{"label":"Lighthouse","id":"item-9"},{"label":"A photo nothing uses now","id":""},{"label":"A reader’s face","id":""},{"label":"A photo of a copy this device does not have","id":""}]',
+    );
+    console.log(
+      'PASS: the people the library lends to and one spelling each, a borrower’s story and reminder, a name changed, wishes for anything that tick themselves off, the list in words, and the space the repository takes.',
     );
   }
 

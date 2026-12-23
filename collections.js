@@ -166,7 +166,9 @@ function renderCollections() {
     (schema
       ? '<button data-retail>' +
         collectionGlyph('scan') +
-        ' Shopping check / barcode lookup</button>'
+        ' Shopping check / barcode lookup</button><button type="button" data-wish-here>' +
+        collectionGlyph('plus') +
+        ' Wish for one</button>'
       : '') +
     (typeof takesSteamDays === 'function' && takesSteamDays(schema)
       ? '<button type="button" data-steam-fill>' +
@@ -557,7 +559,10 @@ $('#collection-options').onclick = (e) => {
   else if (b.hasAttribute('data-inventory')) shelfInventory();
   else if (b.hasAttribute('data-csv')) importCollectionCSV(catalogSchema(selectedSet));
   else if (b.hasAttribute('data-retail')) retailScanner(catalogSchema(selectedSet));
-  else if (b.hasAttribute('data-steam-fill')) openSteamFill(catalogSchema(selectedSet));
+  else if (b.hasAttribute('data-wish-here')) {
+    $('#collection-menu').open = false;
+    editWish(undefined, { collectionId: selectedSet });
+  } else if (b.hasAttribute('data-steam-fill')) openSteamFill(catalogSchema(selectedSet));
   else if (b.hasAttribute('data-pass')) {
     $('#collection-menu').open = false;
     openPass(selectedSet);

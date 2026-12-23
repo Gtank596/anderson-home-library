@@ -95,39 +95,6 @@ function activityLog(copy) {
     }
   };
 }
-function borrowerView(name) {
-  const loans = state.records.filter((r) => r.loan && norm(r.loan.borrower) === norm(name));
-  openWorkbench(
-    'Borrowed by ' + name,
-    '<form id="borrow-returns">' +
-      loans
-        .map(
-          (r) =>
-            '<label><input type="checkbox" value="' +
-            esc(r.id) +
-            '"> ' +
-            esc(copyCaption(r)) +
-            ' · Lent ' +
-            esc(r.loan.date) +
-            ' · ' +
-            esc(loanTiming(r.loan, todayForLoan())) +
-            '</label>',
-        )
-        .join('') +
-      '<button disabled>Return selected</button></form>',
-  );
-  const form = $('#borrow-returns');
-  form.onchange = () => (form.querySelector('button').disabled = !form.querySelector(':checked'));
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    const ids = [...form.querySelectorAll(':checked')].map((c) => c.value);
-    if (ids.length && saveLoans(ids, null)) {
-      workDialog.close();
-      render();
-      $('#loan-notice').textContent = ids.length + ' returned by ' + name + '.';
-    }
-  };
-}
 function inventoryLocationKey(r) {
   return catalogSchema(r.collectionId)?.fields.find(
     (f) =>

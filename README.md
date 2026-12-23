@@ -318,7 +318,7 @@ Use this in a shop to check whether you already own a book.
    - **It is from a series you own**, when the title does not say which volume.
    - **You do not own this.**
 
-   The last three offer **Add to the wish list** and **Add to the library**.
+   The last three offer **Add to the wish list** and **Add to the library**. When you own it, the verdict also offers **Lend it**, or **Back from** the borrower when that copy is out, so scanning a book at the door is enough to lend it or take it back.
 
 After a scan, **That's my copy** attaches the ISBN to the physical edition you choose, and **Add as new copy** opens the add form with the catalog fields filled in for review.
 
@@ -333,10 +333,12 @@ Things to know:
 
 **Covers.** When an ISBN is attached, the app fetches that book's cover from Open Library once and saves it as the copy's own Cover photo. **Get missing covers** does the same for books that already have an ISBN, forty at a time. A saved cover shows on the book's card, works without a connection, and travels with backups and photo sharing. A copy's page also offers **Get cover from Open Library**.
 
-**The wish list** has a page of its own, under More. **Add a wish** records the title, author, the edition you want, why, and optionally who wants it and whether it is at the **top of the list**. An optional wanted ISBN confirms an exact edition match when scanned.
+**The wish list** has a page of its own, under More. **Add a wish** records the title, author, the edition you want, why, and optionally who wants it and whether it is at the **top of the list**. An optional wanted ISBN confirms an exact edition match when scanned. **What it is** makes it a wish for a book or for something in any other collection: a game, a film, a puzzle. A collection's menu has **Wish for one** too.
 
 - Wishes are cards in three groups: the top of the list, the ones that complete a series, and everything else. The star in a card's corner moves it to the top and back.
-- Press a name above the cards to see one person's wishes. **Save as a gift list** downloads what is showing as a picture to send to whoever is asking.
+- Press a name above the cards to see one person's wishes.
+- **Hand the list over** is for whoever is asking what to give: choose everyone's wishes or one person's, with or without why each is wanted, and **Copy the words**, **Print** it, or **Save as a picture**. It holds the wishes (title, who makes it, the wanted edition and ISBN, who it is for) and nothing else from the library. The app sends nothing; you do.
+- **A wish ticks itself off** when the thing is added to the library: the same title in the same collection, or the wanted ISBN or barcode. The message that follows says so, and its Undo takes back both.
 - **Found it** marks a wish found and opens the add form with its details filled in. **Show found** lists the found ones, each with **Look for again**.
 
 ## Reading room
@@ -394,7 +396,9 @@ Under the cards is everything finished that year. **Save as a picture** download
 ## Out on loan
 
 - **Lend books** lends one or more copies to a borrower with a date, and optionally a date they are due back. Books and items from other collections can be lent together.
-- **Lend this copy** on a copy's page does the same for one copy.
+- **Lend this copy** on a copy's page takes two presses: the person, from the people the library has lent to before, then **In two weeks**, **In a month** or **No date**. A new name is typed once; **Another day** is there for a loan that started earlier or is due on a day of your choosing. Lending several selected cards, and **Lend it** after a scan in Bookstore mode, work the same way.
+- **A name is one person however it is typed.** "sam k" and "Sam K." are the same borrower, kept in the spelling used first, and the borrower box suggests the names the library knows.
+- **People**, under the list, has a page for each borrower: what they have now (tick and **Return selected**), what they have brought back and how long they kept it, and how long they usually keep something. **A reminder to send** is written for you, asking for what is overdue and easy about what is not; copy it and send it yourself, since the app sends nothing. **Change the name** corrects a spelling everywhere, or joins two names that are one person.
 - The page lists everything that is out: overdue copies first, then by due date, then the ones out longest. Each shows how long it has been out. Set or change **Due back** right in the list.
 - The Loans tab in the bottom bar shows how many copies are overdue, and the home screen lists the ones due back.
 - Marking a copy returned shows its home shelf for reshelving.
@@ -479,7 +483,9 @@ This page keeps the catalog's paper trail.
 
 ## Backups & sharing
 
-The page is in cards: **Back up**, **Restore**, **Another device** and, below them, the sharing with the family's repository.
+The page is in cards: **Space**, **Back up**, **Restore**, **Another device** and, below them, the sharing with the family's repository.
+
+**Space** says how big the family's repository is against the 1 GB GitHub recommends staying under, with a meter, and what is in it now: the photos, the catalog, the changes to the library, the history and anything else. **The largest photos** lists the biggest ones by what they are of; each opens its copy, where a photo can be retaken or removed. The repository's size is GitHub's own estimate, and includes the earlier versions of files that GitHub keeps, so it is bigger than what is in it now. The folders are measured when this page is open and something in them has changed, never during an ordinary sync; **Measure again** does it on request. It also says how much room the library takes on this device.
 
 **Add a device**, under Settings, sets up a phone or tablet for someone in the family in four steps: a code to scan that opens the library on the new device, how to make that device its own password on GitHub, what to type to sign in, and making the device theirs. The password is made by you, on GitHub; the app never makes, shows or keeps one readable.
 
@@ -650,7 +656,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 node tests.cjs
 ```
 
-The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search (two letters swapped included), backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, the code for another device, the search that finds everything, recent searches, lists in order with their notes and progress, the activity told as a story, the order copies are sorted in, the Collection's page numbers, goals for any collection, which cubby a label stands for, what is waiting to be shared, how the camera finds, snips and judges a photo, on drawn scenes, and which copy a scanned barcode is. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
+The tests run the real app logic against a minimal stand-in for the page, using a small invented catalog. They cover starting with no catalog, rebuilding records from a catalog, a newer or corrected catalog arriving, distinct copy identities, unknown bindings, contained-work lookup, typo search (two letters swapped included), backup validation, saving and storage failure, catalog updates, CSV export, series guides, ISBN matching, the guided ISBN pass, loans and due dates, wishes, protected backups, the device's encryption, photo sharing, collections, filter counts, saved shelves, undo, the activity list, the home screen for the family and for one reader (the day's pick, series nudges, one-tap statuses, the search box, what arrived from other devices), the charts' numbers, the shelf map, bookmarks, what each copy's card says, ratings, named lists, selecting several cards, the Series page's rows, reading goals, a reader's look and home panels, the year in review with its comparison and awards, books finished in years gone by, what to read next, the Bookstore's verdict, the wish list's groups, each collection's word for done, the Tonight suggestions, a copy's history in words and what goes with it, where a new book belongs, the bookcase's layout, a bookcase for each shelf area, checking and emptying a cubby, and the views, filters and bottom bar a reader chooses, a reader's face, the order of a photo run, what is asked of Open Library when finding a cover, the code for another device, the search that finds everything, recent searches, lists in order with their notes and progress, the activity told as a story, the order copies are sorted in, the Collection's page numbers, goals for any collection, which cubby a label stands for, what is waiting to be shared, how the camera finds, snips and judges a photo, on drawn scenes, and which copy a scanned barcode is, the people the library lends to, a borrower's story and reminder, wishes that tick themselves off, the wish list in words, and the space the repository takes. They do not cover how the pages look or behave in a browser. Checks on the family's real catalog are kept with it, in the private repository.
 
 GitHub runs the same tests on every push (`.github/workflows/tests.yml`) and marks the commit with the result. This flags a broken change; it does not stop it being published.
 

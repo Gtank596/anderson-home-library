@@ -154,6 +154,12 @@ function drawVerdict() {
   const verdict = storeVerdict(active(), state.wishes, isbn, title, author);
   const button = (attribute, label) =>
     '<button type="button" class="row-action" ' + attribute + '>' + label + '</button>';
+  // A book of ours in the hand can be lent, or taken back, from here (lending.js).
+  const ours = ['own', 'title'].includes(verdict.kind) ? verdict.copies : [],
+    key = canonicalISBN(isbn),
+    exact = (list) => list.find((r) => key && canonicalISBN(r.data.ISBN) === key) || list[0],
+    onShelf = exact(ours.filter((r) => !r.loan)),
+    lent = exact(ours.filter((r) => r.loan));
   box.hidden = false;
   box.className = 'verdict verdict--' + verdict.kind;
   box.innerHTML =
@@ -170,6 +176,10 @@ function drawVerdict() {
     (['gap', 'series', 'new'].includes(verdict.kind)
       ? button('data-wish', 'Add to the wish list') + button('data-add', 'Add to the library')
       : '') +
+    (onShelf ? button('data-lend="' + esc(onShelf.id) + '"', 'Lend it') : '') +
+    (lent
+      ? button('data-return="' + esc(lent.id) + '"', 'Back from ' + esc(lent.loan.borrower))
+      : '') +
     '</div>';
   return verdict;
 }
@@ -177,7 +187,10 @@ $('#store-verdict').onclick = (e) => {
   const button = e.target.closest('button');
   if (!button) return;
   if (button.dataset.found) foundWish(button.dataset.found);
-  else if (button.hasAttribute('data-wish')) editWish();
+  else if (button.dataset.lend) openQuickLend([button.dataset.lend]);
+  else if (button.dataset.return) {
+    if (saveLoans([button.dataset.return], null)) render();
+  } else if (button.hasAttribute('data-wish')) editWish();
   else if (button.hasAttribute('data-add'))
     edit(null, {
       Title: $('#store-title').value.trim(),
@@ -268,10 +281,7 @@ function drawWishPage() {
   $('#wish-count').textContent = shown
     ? shown + (shown === 1 ? ' wish' : ' wishes') + (wishFor ? ' for ' + wishFor : '')
     : '';
-  $('#wish-gift').hidden = !shown;
-  $('#wish-gift').textContent = wishFor
-    ? 'Save ' + wishFor + '’s gift list'
-    : 'Save as a gift list';
+  $('#wish-hand-open').hidden = !open.length;
   const card = (w) => {
     const set = w.collectionId ? catalogSchema(w.collectionId) : null;
     return (
@@ -288,7 +298,11 @@ function drawWishPage() {
       '</span><h3>' +
       esc(w.title) +
       '</h3><p>' +
-      esc([w.author, w.edition || 'Any edition', w.isbn].filter(Boolean).join(' · ')) +
+      esc(
+        [w.author, set ? w.edition : w.edition || 'Any edition', w.isbn]
+          .filter(Boolean)
+          .join(' · '),
+      ) +
       '</p>' +
       (w.reason ? '<p class="card-loan">' + esc(w.reason) + '</p>' : '') +
       '<div class="card-actions">' +
@@ -337,6 +351,7 @@ $('#wish-chips').onclick = (e) => {
 };
 $('#wish-found').onchange = drawWishPage;
 $('#wish-add').onclick = () => editWish();
+
 $('#wish-groups').onclick = (e) => {
   const d = e.target.closest('button')?.dataset;
   if (!d) return;
@@ -349,17 +364,23 @@ $('#wish-groups').onclick = (e) => {
     if (wish && changeWish(d.top, { top: !wish.top })) render();
   }
 };
-/** The wishes on the page as a picture to send to whoever is asking what to give. */
-$('#wish-gift').onclick = () => {
+/**
+ * The wishes as a picture to send to whoever is asking what to give: one person's, or
+ * everyone's when `wishFor` is ''. The picture is as tall as the list needs.
+ */
+function wishPicture(wishFor = '') {
   const wishes = wishGroups(state.wishes, wishFor).flatMap((g) => g.wishes),
     canvas = document.createElement('canvas'),
     ctx = canvas.getContext('2d'),
     style = getComputedStyle(document.documentElement),
     colour = (name) => style.getPropertyValue(name).trim(),
     pad = 90,
-    shown = wishes.slice(0, 11);
+    shown = wishes.slice(0, 40);
   const w = (canvas.width = 1080),
-    h = (canvas.height = 1350);
+    h = (canvas.height = Math.max(
+      1350,
+      pad * 2 + 186 + shown.length * 92 + (wishes.length > shown.length ? 40 : 0) + 30,
+    ));
   ctx.fillStyle = colour('--bg');
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = colour('--panel');
@@ -383,8 +404,9 @@ $('#wish-gift').onclick = () => {
     text((wish.top ? '★ ' : '') + wish.title, '38px Georgia, serif', colour('--text'), 48);
     text(
       [
+        wish.collectionId ? catalogSchema(wish.collectionId)?.name : '',
         wish.author,
-        wish.edition || 'Any edition',
+        wish.collectionId ? '' : wish.edition || 'Any edition',
         !wishFor && wish.wanter ? 'for ' + wish.wanter : '',
       ]
         .filter(Boolean)
@@ -412,4 +434,4 @@ $('#wish-gift').onclick = () => {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast('Gift list saved.');
   }, 'image/png');
-};
+}

@@ -105,6 +105,41 @@
   globalThis.syncNow = () => {
     if (session) sync(true);
   };
+  /**
+   * Measures the folders of the repository that have changed since they were last
+   * measured: one request for each (space.js). With `fresh`, asks about the repository
+   * and its list of files first. It only reads.
+   */
+  globalThis.measureSpace = async (fresh = false) => {
+    const s = session;
+    if (!s) throw Error('Sign in first.');
+    let space = devicePref('space');
+    if (fresh || !space || space.repo !== s.repo)
+      space = spaceNoted(
+        space,
+        s.repo,
+        await check(await request(s, '')),
+        await check(await request(s, '/contents/')),
+        new Date().toISOString(),
+      );
+    const measured = { ...space.measured };
+    for (const name of spaceStale(space)) {
+      const sha = space.folders[name];
+      if (!sha) {
+        measured[name] = folderMeasured(null, []);
+        continue;
+      }
+      const tree = await check(await request(s, '/git/trees/' + sha));
+      if (tree.truncated || !Array.isArray(tree.tree))
+        throw Error('the ' + name + ' folder could not be listed.');
+      measured[name] = folderMeasured(
+        sha,
+        tree.tree,
+        name === 'photos' ? (path) => !!photoKeyFromFile(path) : (path) => !!historyFilePlace(path),
+      );
+    }
+    if (session === s) setDevicePref('space', { ...space, measured });
+  };
   // Called by commit() in app.js whenever something is saved on this device.
   globalThis.syncStateChanged = () => {
     updateSyncChip();
@@ -299,6 +334,8 @@
       // The catalog is kept in the same private repository. Load it when this device
       // has none, or holds a different copy, then start again with it in place.
       const listing = await check(await request(s, '/contents/'));
+      // Both answers carry sizes, kept for the space meter on Backups & sharing (space.js).
+      if (typeof noteSpace === 'function') noteSpace(s.repo, meta, listing);
       const entry = Array.isArray(listing) ? listing.find((f) => f.name === catalogFile) : null;
       if (entry && entry.sha !== storedCatalog?.sha) {
         notice('Loading the catalog…');

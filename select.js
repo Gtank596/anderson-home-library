@@ -205,33 +205,15 @@ $('#select-bar').onclick = (e) => {
     setSelecting(false);
     moveStack(ids);
   } else if (action === 'lend') {
-    const dialog = $('#bulk-lend'),
-      form = $('#bulk-lend-form');
-    $('#bulk-lend-what').textContent =
-      copiesWord(s.lendable.length) +
-      (s.out.length === 1
-        ? '. The one already out on loan is left as it is.'
+    // Who, then when they are due back (lending.js).
+    openQuickLend(
+      s.lendable,
+      () => setSelecting(false),
+      s.out.length === 1
+        ? 'The one already out on loan is left as it is.'
         : s.out.length
-          ? '. The ' + s.out.length + ' already out on loan are left as they are.'
-          : '.');
-    form.elements.borrower.value = '';
-    form.elements.due.value = '';
-    form.elements.date.max = form.elements.date.value = todayForLoan();
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      const borrower = form.elements.borrower.value.trim();
-      if (!borrower) return form.elements.borrower.focus();
-      if (
-        saveLoans(s.lendable, newLoan(borrower, form.elements.date.value, form.elements.due.value))
-      ) {
-        dialog.close();
-        setSelecting(false);
-      } else
-        $('#bulk-lend-note').textContent =
-          'Check the dates: a loan cannot start in the future or be due before it starts.';
-    };
-    $('#bulk-lend-note').textContent = '';
-    dialog.showModal();
-    form.elements.borrower.focus();
+          ? 'The ' + s.out.length + ' already out on loan are left as they are.'
+          : '',
+    );
   }
 };

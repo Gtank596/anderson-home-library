@@ -5,6 +5,16 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-23T10:05',
+    notes: [
+      'Lend in two presses: Lend this copy, the person, then In two weeks, In a month or No date. The same after a scan in Bookstore mode, which also offers Back from whoever has it.',
+      'A page for each borrower, under People on Out on loan: what they have, what they brought back, and a reminder written for you to copy and send.',
+      'Wish for a game, a film or a puzzle as well as a book. A wish ticks itself off when the thing is added to the library.',
+      'Hand the list over, on the Wish list: everyone’s wishes or one person’s, to copy, print or save as a picture.',
+      'Space, at the top of Backups & sharing: how big the family’s repository is, what is in it, and the largest photos.',
+    ],
+  },
+  {
     at: '2026-12-22T17:03',
     notes: [
       'New themes on Profile, under Look: Paper, Sepia, Forest and Midnight, and one that is light by day and dark by night.',

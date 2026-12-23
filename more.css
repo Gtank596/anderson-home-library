@@ -163,7 +163,6 @@ body:has(#select-bar:not([hidden])) .toasts {
 }
 #list-new-form,
 #list-edit-form,
-#bulk-lend-form,
 #goal-form {
   display: grid;
   gap: 0.75rem;
@@ -171,8 +170,7 @@ body:has(#select-bar:not([hidden])) .toasts {
   margin: 1rem 0;
 }
 #list-pick,
-#list-edit,
-#bulk-lend {
+#list-edit {
   width: min(32rem, 94vw);
 }
 
@@ -3036,6 +3034,7 @@ button.series-cubby:focus-visible {
 .kid-device #cubby-open [data-shelve],
 .kid-device #cubby-open [data-bring],
 .kid-device #loan-start,
+.kid-device [data-lend],
 .kid-device [data-return],
 .kid-device .due-edit,
 .kid-device #tidy-sections .chip,
@@ -3384,4 +3383,208 @@ button.series-cubby:focus-visible {
 }
 .kid-device .face-photo-pick {
   display: none !important;
+}
+
+/* ---- Lending in two presses, and the people lent to (lending.js) --------------------------------- */
+.lend-quick,
+.wish-hand {
+  width: min(32rem, 94vw);
+}
+.lend-quick h3 {
+  margin: 1.1rem 0 0.5rem;
+  font-size: 1rem;
+}
+.lend-quick > label {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 22rem;
+  margin: 0.75rem 0 0;
+}
+.lend-quick-due {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.lend-quick-due button {
+  min-height: 3.2rem;
+  font-weight: 600;
+}
+.lend-quick details {
+  margin-top: 1rem;
+}
+#lend-quick-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 22rem;
+  margin: 0.75rem 0 0;
+}
+.lend-button {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.loan-people:not([hidden]) {
+  margin-top: 1.5rem;
+}
+.loan-people h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+.borrower-page h3 {
+  margin: 1.2rem 0 0.4rem;
+  font-size: 1rem;
+}
+.borrower-line {
+  margin: 0;
+  color: var(--muted);
+}
+.borrower-page textarea,
+.wish-hand textarea {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+  line-height: 1.45;
+}
+.borrower-back {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.borrower-back li {
+  display: grid;
+  gap: 0.1rem;
+  justify-items: start;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.borrower-back small {
+  color: var(--muted);
+}
+.borrower-rename {
+  margin-top: 1.2rem;
+}
+
+/* ---- The wish list, handed over (wish-hand.js) --------------------------------------------------- */
+.wish-hand > label {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 22rem;
+  margin: 0.75rem 0;
+}
+.wish-hand > label.hide-field {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.wish-hand-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+@media print {
+  .print-sheet h2 {
+    margin: 1rem 0 0.3rem;
+    font-family: system-ui, sans-serif;
+    font-size: 11pt;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .print-sheet .print-wishes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .print-sheet .print-wishes li {
+    display: block;
+    padding: 0.25rem 0;
+    border: 0;
+    font-size: 12pt;
+  }
+  .print-sheet .print-wishes .print-why {
+    padding: 0 0 0.3rem 1.2rem;
+    font-family: system-ui, sans-serif;
+    font-size: 9.5pt;
+    font-style: italic;
+  }
+}
+
+/* ---- Space in the private repository (space.js) -------------------------------------------------- */
+.space-card {
+  grid-column: 1 / -1;
+}
+.space-card h3 {
+  margin: 1.1rem 0 0.4rem;
+  font-size: 1rem;
+}
+.space-meter {
+  height: 0.9rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--raised);
+}
+.space-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 999px 4px 4px 999px;
+  background: var(--accent);
+}
+.space-meter[data-level='close'] span {
+  background: var(--gold);
+}
+.space-meter[data-level='over'] span {
+  background: var(--bad);
+}
+.space-parts {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.space-parts li {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) minmax(2rem, 1fr) 5rem;
+  gap: 0.75rem;
+  align-items: center;
+}
+.space-name small,
+.space-largest small {
+  color: var(--muted);
+}
+.space-bar {
+  height: 0.5rem;
+  border-radius: 4px;
+  background: var(--raised);
+}
+.space-bar span {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.space-size {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.space-largest {
+  margin-top: 0.9rem;
+}
+.space-largest ol {
+  margin: 0.5rem 0 0;
+  padding-left: 1.3rem;
+}
+.space-largest li {
+  margin: 0.3rem 0;
+}
+@media (max-width: 520px) {
+  .space-parts li {
+    grid-template-columns: minmax(0, 1fr) 4.5rem;
+  }
+  .space-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
