@@ -3728,3 +3728,334 @@ button.series-cubby:focus-visible {
 #backup-standing {
   margin: 0.8rem 0 0.4rem;
 }
+
+/* ---- Out on loan, as cards (loan-cards.js) --------------------------------------------------------
+   The colour of the edge and of the pill says how a loan stands; the pill says it in words too. */
+#loan-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+}
+#loan-list li.loan-card {
+  display: grid;
+  grid-template-columns: 4.2rem minmax(0, 1fr);
+  gap: 0.2rem 0.9rem;
+  padding: 0.85rem;
+  border: 1px solid var(--line);
+  border-left-width: 4px;
+  border-radius: 14px;
+  background: var(--raised);
+}
+#loan-list li.loan-none {
+  border: 0;
+  color: var(--muted);
+}
+.loan-card[data-tone='late'] {
+  border-left-color: var(--bad-line);
+}
+.loan-card[data-tone='soon'] {
+  border-left-color: var(--gold-line);
+}
+.loan-card[data-tone='fine'] {
+  border-left-color: var(--good-line);
+}
+.loan-cover {
+  align-self: start;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+.loan-text {
+  min-width: 0;
+}
+.loan-text h3 {
+  margin: 0;
+  font:
+    600 1.08rem Georgia,
+    serif;
+}
+.loan-text .copy-link {
+  display: inline;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  font: inherit;
+  text-align: left;
+}
+.loan-who {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.loan-who .copy-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.loan-card .loan-timing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.6rem;
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.due-pill {
+  padding: 0.12rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.due-pill[data-tone='late'] {
+  border-color: var(--bad-line);
+  background: var(--bad-wash);
+  color: var(--bad-text);
+}
+.due-pill[data-tone='soon'] {
+  border-color: var(--gold-line);
+  background: var(--gold-wash);
+  color: var(--gold);
+}
+.due-pill[data-tone='fine'] {
+  border-color: var(--good-line);
+  background: var(--good-wash);
+  color: var(--good-text);
+}
+.loan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  grid-column: 1 / -1;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+.loan-pick .due-edit {
+  margin: 0 0.4rem 0 0;
+}
+.kid-device .loan-actions,
+.kid-device #tidy-mode {
+  display: none !important;
+}
+.people-list {
+  max-width: 34rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.person-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.person-name > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.person-face {
+  display: grid;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--accent);
+  font:
+    600 1.05rem Georgia,
+    serif;
+  place-items: center;
+}
+.person-name small {
+  color: var(--muted);
+}
+.person-name .person-late {
+  color: var(--bad);
+}
+
+/* ---- Loose ends: how far along, the kinds as chips, and one at a time (tidy.js) ------------------- */
+.tidy-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+.tidy-ring {
+  flex: none;
+  width: 5.5rem;
+  height: 5.5rem;
+}
+.tidy-ring .ring {
+  display: block;
+}
+.tidy-clear {
+  display: grid;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--good-line);
+  border-radius: 50%;
+  background: var(--good-wash);
+  color: var(--good-text);
+  font-size: 2.2rem;
+  place-items: center;
+}
+.tidy-left {
+  margin: 0;
+  color: var(--text);
+  font:
+    600 1.25rem Georgia,
+    serif;
+}
+.tidy-head-text .small {
+  margin: 0.15rem 0 0.5rem;
+}
+#tidy-chips {
+  margin-bottom: 1rem;
+}
+.shelf-chip.is-clear {
+  color: var(--muted);
+}
+.chip-count.tidy-tick {
+  background: var(--good-wash);
+  color: var(--good-text);
+}
+.tidy-one {
+  max-width: 30rem;
+  margin: 0 auto;
+}
+.one-count {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+.one-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--raised);
+  text-align: center;
+}
+.one-pictures {
+  display: flex;
+  justify-content: center;
+  gap: 0.8rem;
+}
+.one-cover {
+  width: 8.5rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+.one-card[data-kind='double'] .one-cover {
+  width: 6.5rem;
+}
+.one-shelf {
+  display: grid;
+  width: 8.5rem;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--accent);
+  font:
+    600 2rem Georgia,
+    serif;
+  aspect-ratio: 1;
+  place-items: center;
+}
+.one-text h2 {
+  margin: 0.1rem 0 0.4rem;
+  font:
+    600 1.35rem Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.one-text p {
+  margin: 0.25rem 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.one-text .eyebrow {
+  text-transform: uppercase;
+}
+.one-text strong {
+  color: var(--text);
+}
+.one-answers {
+  display: grid;
+  gap: 0.5rem;
+}
+.one-answers .chip {
+  justify-content: center;
+  width: 100%;
+  min-height: 52px;
+  font-size: 1rem;
+}
+.one-answers .tidy-place {
+  display: grid;
+  gap: 0.5rem;
+  text-align: left;
+}
+.one-foot .chip {
+  border-style: dashed;
+  background: none;
+  color: var(--muted);
+}
+
+/* ---- Profile: what a finger can do, and the switches for it (gestures.js) ------------------------ */
+.touch-choices {
+  max-width: 34rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.touch-choices li {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.touch-choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  color: var(--text);
+  font-size: 1rem;
+}
+.touch-choices input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.2rem;
+}
+.touch-choices span {
+  display: grid;
+  gap: 0.15rem;
+}
+.touch-choices small {
+  color: var(--muted);
+}

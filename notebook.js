@@ -158,57 +158,51 @@ function drawLoans() {
       (late ? ' · ' + late + ' overdue' : '') +
       '. Overdue first, then by due date, then longest out.'
     : '';
+  if (!loans.some((r) => r.id === loanPicking)) loanPicking = '';
   $('#loan-list').innerHTML =
-    loans
-      .map(
-        (r) =>
-          '<li>' +
-          copyLink(r) +
-          '<p>' +
-          esc(
-            r.collectionId
-              ? catalogSchema(r.collectionId).name + ' / ' + r.id.slice(-8)
-              : binding(r.data),
-          ) +
-          ' · Lent to <button class="copy-link" data-borrower="' +
-          esc(r.loan.borrower) +
-          '">' +
-          esc(r.loan.borrower) +
-          '</button> on ' +
-          esc(r.loan.date) +
-          '</p><p class="loan-timing">' +
-          (daysOverdue(r.loan, today) ? '<span class="tag overdue">Overdue</span> ' : '') +
-          esc(loanTiming(r.loan, today)) +
-          '</p><label class="due-edit">Due back<input type="date" data-due="' +
-          esc(r.id) +
-          '" min="' +
-          esc(r.loan.date) +
-          '" value="' +
-          esc(r.loan.due || '') +
-          '"></label><button data-return="' +
-          esc(r.id) +
-          '">Mark returned</button></li>',
-      )
-      .join('') ||
-    (mixed ? '<li>All items are checked in.</li>' : '<li>All books are checked in.</li>');
+    loans.map((r) => loanCard(r, today, r.id === loanPicking)).join('') ||
+    '<li class="loan-none">' +
+      (mixed ? 'All items are checked in.' : 'All books are checked in.') +
+      '</li>';
   if (typeof drawLoanPeople === 'function') drawLoanPeople();
 }
 $('#loan-list').onchange = (e) => {
   const input = e.target.closest('input[data-due]');
   if (!input) return;
   if (saveDue(input.dataset.due, input.value)) {
+    loanPicking = '';
     render();
-    $('#loan-notice').textContent = input.value ? 'Due date saved.' : 'Due date removed.';
+    $('#loan-notice').textContent = input.value
+      ? 'Due back ' + loanDayWords(input.value) + '.'
+      : 'Due date removed.';
   } else {
     $('#loan-notice').textContent = 'Choose a due date on or after the day it was lent.';
     drawLoans();
   }
 };
 $('#loan-list').onclick = (e) => {
-  const button = e.target.closest('button');
-  if (button?.dataset.borrower) borrowerView(button.dataset.borrower);
-  else if (button?.dataset.return) returnCopy(button.dataset.return, false);
-  else if (button?.dataset.copy) detail(button.dataset.copy);
+  const button = e.target.closest('button'),
+    d = button?.dataset;
+  if (!d) return;
+  if (d.borrower) borrowerView(d.borrower);
+  else if (d.return) returnCopy(d.return, false);
+  else if (d.copy) detail(d.copy);
+  else if (d.later) {
+    const due = giveMoreTime(d.later);
+    if (!due) return;
+    render();
+    $('#loan-notice').textContent = 'Two more weeks: due back ' + loanDayWords(due) + '.';
+  } else if (d.noDue) {
+    if (!saveDue(d.noDue, '')) return;
+    loanPicking = '';
+    render();
+    $('#loan-notice').textContent = 'Due date removed.';
+  } else if (d.pick) {
+    // The same button opens the date box and, as Cancel, puts it away.
+    loanPicking = loanPicking === d.pick ? '' : d.pick;
+    drawLoans();
+    $('#loan-list').querySelector('input[data-due]')?.focus();
+  }
 };
 /** Opens the wish form: for a wish there is, or a new one. `preset` may name a collection. */
 function editWish(id, preset = {}) {

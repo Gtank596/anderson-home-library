@@ -406,6 +406,11 @@ const bookLine = (r) =>
   ]
     .filter(Boolean)
     .join(' · ');
+/** How many a section has left, or the tick of one with nothing left. */
+const tidyTally = (count) =>
+  count
+    ? '<span class="chip-count">' + count + '</span>'
+    : '<span class="chip-count tidy-tick"><span aria-hidden="true">✓</span><span class="visually-hidden">all done</span></span>';
 /** One section of the page: its name, how many, a line of explanation, and its rows. */
 function tidySection(key, title, count, words, body) {
   return (
@@ -415,9 +420,9 @@ function tidySection(key, title, count, words, body) {
     (count && tidyOpen.has(key) ? ' open' : '') +
     '><summary><span>' +
     esc(title) +
-    '</span><span class="chip-count">' +
-    count +
-    '</span></summary>' +
+    '</span>' +
+    tidyTally(count) +
+    '</summary>' +
     (count
       ? '<p class="small">' + esc(words) + '</p>' + body
       : '<p class="small">Nothing here.</p>') +
@@ -453,14 +458,328 @@ function shelfChoices() {
     )
     .join('');
 }
+
+// ---- How far along, the kinds as chips, and one at a time ------------------------------------------
+// The page as a list of sections, or one loose end at a time.
+let tidyMode = 'list',
+  // The loose end the card showed last: a new one slides in.
+  tidyOneKey = '';
+// The ones passed over in "one at a time", until the page is left for good.
+const tidySkipped = new Set();
+const tidyKinds = [
+  ['doubles', 'Doubles'],
+  ['unfinished', 'Shelves'],
+  ['unscanned', 'Never scanned'],
+  ['misplaced', 'Not on a shelf'],
+  ['thin', 'Thin details'],
+  ['noIsbn', 'No ISBN'],
+];
+/** How many loose ends each section has, by its key. */
+function tidyCounts(ends) {
+  return {
+    doubles: ends.doubles.length,
+    unfinished: ends.unfinished.length + ends.unchecked.length,
+    unscanned: ends.unscanned.length,
+    misplaced: ends.misplaced.length,
+    thin: ends.thin.length,
+    noIsbn: ends.noIsbn.length,
+  };
+}
+/**
+ * How far the clearing has come: { most, cleared }. `most` is the most there have been
+ * since the page was last clear, which this device remembers; with nothing left it
+ * starts again from nothing.
+ */
+function tidyProgress(total, most = 0) {
+  const top = total ? Math.max(total, Number(most) || 0) : 0;
+  return { most: top, cleared: top - total };
+}
+/** A ring that empties as the loose ends are cleared. */
+function tidyRing(left, most) {
+  const share = most ? Math.min(100, (left / most) * 100) : 0;
+  return (
+    '<svg class="ring" viewBox="0 0 100 100" role="img" aria-label="' +
+    esc(left + ' left of ' + most) +
+    '"><circle class="ring-track" cx="50" cy="50" r="42" pathLength="100"></circle>' +
+    (share
+      ? '<circle class="ring-mark" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="' +
+        share.toFixed(2) +
+        ' 100" transform="rotate(-90 50 50)"></circle>'
+      : '') +
+    '<text class="ring-figure" x="50" y="53" text-anchor="middle">' +
+    left +
+    '</text><text class="ring-of" x="50" y="68" text-anchor="middle">left</text></svg>'
+  );
+}
+function drawTidyHead(ends, total) {
+  const { most, cleared } = tidyProgress(total, devicePref('tidyMost')),
+    counts = tidyCounts(ends),
+    parent = typeof deviceIsParent !== 'function' || deviceIsParent();
+  if ((devicePref('tidyMost') || 0) !== most) setDevicePref('tidyMost', most);
+  if (!total || !parent) tidyMode = 'list';
+  $('#tidy-ring').innerHTML = total
+    ? tidyRing(total, most)
+    : '<span class="tidy-clear" aria-hidden="true">✓</span>';
+  $('#tidy-left').textContent = total
+    ? tidyPlural(total, 'loose end', 'loose ends') + ' left'
+    : 'Nothing left to put right';
+  $('#tidy-summary').textContent = total
+    ? (cleared ? cleared + ' put right since there were ' + most + '. ' : '') +
+      'Each one has its own way out; nothing here is urgent.'
+    : 'Every scanned shelf is accounted for.';
+  const mode = $('#tidy-mode');
+  mode.hidden = !total;
+  mode.textContent = tidyMode === 'one' ? 'Back to the list' : 'One at a time';
+  mode.setAttribute('aria-pressed', tidyMode === 'one');
+  $('#tidy-chips').hidden = tidyMode === 'one';
+  $('#tidy-sections').hidden = tidyMode === 'one';
+  $('#tidy-one').hidden = tidyMode !== 'one';
+  $('#tidy-chips').innerHTML = tidyKinds
+    .map(
+      ([key, label]) =>
+        '<button type="button" class="chip shelf-chip' +
+        (counts[key] ? '' : ' is-clear') +
+        '" data-jump="' +
+        key +
+        '">' +
+        label +
+        ' ' +
+        tidyTally(counts[key]) +
+        '</button>',
+    )
+    .join('');
+}
+/**
+ * The loose ends to go through one at a time: [{ key, kind, … }]. The ones a press
+ * answers come first and the books that need a shelf chosen last. A book without an
+ * ISBN is not one of them, as it is not counted.
+ */
+function tidyQueue(ends) {
+  return [
+    ...ends.doubles.map(([keep, extra]) => ({
+      key: 'double ' + pairKey(keep, extra),
+      kind: 'double',
+      keep,
+      extra,
+    })),
+    ...ends.unfinished.map((s) => ({
+      key: 'finish ' + s.area + '|' + s.code,
+      kind: 'finish',
+      ...s,
+    })),
+    ...ends.unchecked.map((s) => ({ key: 'scan ' + s.area + '|' + s.code, kind: 'scan', ...s })),
+    ...ends.unscanned.map((record) => ({ key: 'here ' + record.id, kind: 'here', record })),
+    ...ends.thin.map((record) => ({ key: 'thin ' + record.id, kind: 'thin', record })),
+    ...ends.misplaced.map((record) => ({ key: 'place ' + record.id, kind: 'place', record })),
+  ];
+}
+/** Whose turn it is: { item, waiting, skipped }, the item null when none waits. */
+function tidyTurn(queue, skipped) {
+  const waiting = queue.filter((item) => !skipped.has(item.key));
+  return {
+    item: waiting[0] || null,
+    waiting: waiting.length,
+    skipped: queue.length - waiting.length,
+  };
+}
+/** One loose end as a card: what it is, what is the matter, and its answers as buttons. */
+function tidyOneCard(item) {
+  const cover = (r) =>
+      '<button type="button" class="one-cover" data-copy="' +
+      esc(r.id) +
+      '" aria-label="' +
+      esc('Open ' + (r.data.Title || 'Untitled')) +
+      '">' +
+      coverTile(r) +
+      '</button>',
+    // The answer a swipe to the right gives is marked data-yes.
+    yes = (name, value, label) =>
+      tidyButton(name, value, label, true).replace('<button ', '<button data-yes '),
+    title = (r) => esc(r?.data.Title || 'Untitled'),
+    place = (s) => JSON.stringify([s.area, s.code]),
+    shelf = (s) => '<span class="one-shelf" aria-hidden="true">' + esc(s.code) + '</span>';
+  let eyebrow, pictures, heading, lines, answers;
+  if (item.kind === 'double') {
+    const { keep, extra } = item,
+      after = { ...keep, data: mergePlan(keep, extra).data };
+    eyebrow = 'Possible double';
+    pictures = cover(keep) + cover(extra);
+    heading = 'Are these one book?';
+    lines = [
+      title(keep) + ' · ' + esc(bookLine(keep)),
+      title(extra) + ' · ' + esc(bookLine(extra)),
+      '<strong>Merged:</strong> ' + title(after) + ' · ' + esc(bookLine(after)),
+    ];
+    answers =
+      yes('merge', pairKey(keep, extra), 'Merge') +
+      tidyButton('two', pairKey(keep, extra), 'They are two books');
+  } else if (item.kind === 'finish') {
+    eyebrow = 'Shelf to finish';
+    pictures = shelf(item);
+    heading = esc(item.code);
+    lines = [
+      esc(item.area),
+      esc(
+        tidyPlural(item.ids.length, 'book', 'books') + ' put here, and the shelf not checked off.',
+      ),
+    ];
+    answers =
+      yes('finish', place(item), 'Mark it done') + tidyButton('scan', place(item), 'Open it');
+  } else if (item.kind === 'scan') {
+    eyebrow = 'Shelf never checked';
+    pictures = shelf(item);
+    heading = esc(item.code);
+    lines = [
+      esc(item.area),
+      esc(tidyPlural(item.count, 'book', 'books') + ' listed here, and the shelf never checked.'),
+    ];
+    answers = yes('scan', place(item), 'Scan it');
+  } else if (item.kind === 'here') {
+    const r = item.record;
+    eyebrow = 'Never scanned';
+    pictures = cover(r);
+    heading = title(r);
+    lines = [
+      esc(r.data.Author || ''),
+      esc('Listed on ' + homeShelf(r) + ', and not found there when the shelf was checked.'),
+    ];
+    answers = yes('here', r.id, 'It is here') + tidyButton('lost', r.id, 'Misplaced');
+  } else if (item.kind === 'place') {
+    const r = item.record,
+      // Where its series or its author's other books stand, as the shelf offered first.
+      hint =
+        typeof suggestShelf === 'function'
+          ? suggestShelf(
+              active().filter((other) => other.id !== r.id && hasPlace(other)),
+              r.data,
+            )
+          : null,
+      choices = shelfChoices(),
+      offered = hint ? 'value="' + esc(JSON.stringify([hint.area, hint.code])) + '"' : '',
+      known = !!offered && choices.includes(offered);
+    eyebrow = 'Not on a shelf';
+    pictures = cover(r);
+    heading = title(r);
+    lines = [
+      esc(r.data.Author || ''),
+      esc(
+        r.data['Shelf Area']
+          ? 'It is in ' + r.data['Shelf Area'] + '.'
+          : 'It has no place recorded.',
+      ),
+      known ? esc(hint.code + ' is offered: ' + hint.why + '.') : '',
+    ];
+    // Placing is never a swipe: the shelf has to be looked at first.
+    answers =
+      '<form class="tidy-place" data-place-form="' +
+      esc(r.id) +
+      '"><label>It goes on<select name="where">' +
+      (known ? choices.replace(offered, offered + ' selected') : choices) +
+      '</select></label><button class="chip bookcase-done">Put it there</button></form>' +
+      tidyButton('shelving', '', 'Shelve by scanning');
+  } else {
+    const r = item.record,
+      found = tidyFound.get(r.id),
+      offer = Object.entries(proposal(r))
+        .map(([field, value]) => esc((field === 'Format' ? 'Binding' : field) + ': ' + value))
+        .join(' · '),
+      lacks = thinDetails(r)
+        .map(
+          (f) => ({ Title: 'its title is untidy', Author: 'no author', Format: 'no binding' })[f],
+        )
+        .join(', '),
+      canLook = canonicalISBN(r.data.ISBN) && !found;
+    eyebrow = 'Thin details';
+    pictures = cover(r);
+    heading = title(r);
+    lines = [
+      esc([r.data.Author, homeShelf(r)].filter(Boolean).join(' · ')),
+      esc(lacks ? lacks[0].toUpperCase() + lacks.slice(1) + '.' : ''),
+      offer
+        ? '<strong>Would become:</strong> ' + offer
+        : found?.state === 'wait'
+          ? 'Looking it up…'
+          : found?.state === 'none'
+            ? 'Open Library has nothing more.'
+            : found?.state === 'failed'
+              ? 'Open Library could not be reached.'
+              : '',
+    ];
+    answers =
+      (offer ? yes('save', r.id, 'Save') : canLook ? yes('look', r.id, 'Look it up') : '') +
+      tidyButton('edit', r.id, 'Edit');
+  }
+  return (
+    '<article class="one-card" data-kind="' +
+    item.kind +
+    '"><div class="one-pictures">' +
+    pictures +
+    '</div><div class="one-text"><p class="eyebrow">' +
+    eyebrow +
+    '</p><h2>' +
+    heading +
+    '</h2>' +
+    lines
+      .filter(Boolean)
+      .map((line) => '<p>' + line + '</p>')
+      .join('') +
+    '</div><div class="one-answers">' +
+    answers +
+    '</div><div class="one-foot">' +
+    tidyButton('one-skip', item.key, 'Skip') +
+    '</div></article>'
+  );
+}
+function drawTidyOne(ends) {
+  const box = $('#tidy-one');
+  if (tidyMode !== 'one') {
+    tidyOneKey = '';
+    box.innerHTML = '';
+    return;
+  }
+  const { item, waiting, skipped } = tidyTurn(tidyQueue(ends), tidySkipped),
+    // Whoever was answering with the keyboard goes on answering.
+    within = typeof document !== 'undefined' && !!box.contains?.(document.activeElement);
+  box.innerHTML =
+    '<p class="one-count" role="status">' +
+    (item ? waiting + ' to go' : 'That is all of them') +
+    (skipped ? ' · ' + skipped + ' skipped' : '') +
+    '</p>' +
+    (item
+      ? tidyOneCard(item)
+      : '<div class="one-card one-end"><p>' +
+        (skipped
+          ? 'You have been through every one but the ' +
+            (skipped === 1 ? 'one' : skipped) +
+            ' you skipped.'
+          : 'Nothing left to put right.') +
+        '</p><div class="one-answers">' +
+        (skipped ? tidyButton('one-again', '', 'Go through those', true) : '') +
+        '</div></div>');
+  const card = box.querySelector?.('.one-card'),
+    fresh = (item?.key || '') !== tidyOneKey;
+  tidyOneKey = item?.key || '';
+  if (!card) return;
+  if (within) card.querySelector('.one-answers button, .one-answers select')?.focus();
+  if (
+    fresh &&
+    typeof stillMotion === 'function' &&
+    !stillMotion() &&
+    typeof card.animate === 'function'
+  )
+    card.animate(
+      [
+        { opacity: 0, translate: '48px 0' },
+        { opacity: 1, translate: '0 0' },
+      ],
+      { duration: 220, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' },
+    );
+}
 function drawTidy() {
   const ends = looseEnds(),
     total = looseEndCount(ends),
     top = (list) => list.slice(0, tidyShown);
-  $('#tidy-summary').textContent = total
-    ? tidyPlural(total, 'loose end', 'loose ends') +
-      '. Each row has its own way out; nothing here is urgent.'
-    : 'Nothing left to put right. Every scanned shelf is accounted for.';
+  drawTidyHead(ends, total);
 
   const doubles = tidyList(
     top(ends.doubles).map(([keep, extra]) => {
@@ -679,6 +998,7 @@ function drawTidy() {
       'These have a place and no ISBN yet. Older books never have one, so this is not counted above.',
       noIsbn,
     );
+  drawTidyOne(ends);
 }
 /** What would be saved onto a thin entry: what its lookup found, or its own title tidied. */
 function proposal(r) {
@@ -737,7 +1057,7 @@ $('#tidy-sections').addEventListener(
   },
   true,
 );
-$('#tidy-sections').onsubmit = (e) => {
+function tidyPlaceSubmit(e) {
   const id = e.target.dataset.placeForm;
   if (!id) return;
   e.preventDefault();
@@ -745,8 +1065,8 @@ $('#tidy-sections').onsubmit = (e) => {
   tidyPlacing = '';
   if (moveToCubby(id, code, area)) options();
   render();
-};
-$('#tidy-sections').onclick = (e) => {
+}
+function tidyPress(e) {
   const button = e.target.closest('button'),
     d = button?.dataset;
   // A form's own button is the form's to answer.
@@ -761,6 +1081,8 @@ $('#tidy-sections').onclick = (e) => {
   if (d.lookAll !== undefined) return void tidyLookUpAll();
   if (d.series) return openSeriesPlace(d.series);
   if (d.place !== undefined) tidyPlacing = d.place;
+  else if (d.oneSkip) tidySkipped.add(d.oneSkip);
+  else if (d.oneAgain !== undefined) tidySkipped.clear();
   else if (d.merge) {
     if (mergeDoubles(...pair(d.merge)))
       toast('Merged. The other entry is in Corrections & archives.');
@@ -787,6 +1109,29 @@ $('#tidy-sections').onclick = (e) => {
   }
   options();
   render();
+}
+for (const box of [$('#tidy-sections'), $('#tidy-one')]) {
+  box.onclick = tidyPress;
+  box.onsubmit = tidyPlaceSubmit;
+}
+$('#tidy-mode').onclick = () => {
+  tidyMode = tidyMode === 'one' ? 'list' : 'one';
+  drawTidy();
+};
+// A chip opens its section, alone, and goes to it.
+$('#tidy-chips').onclick = (e) => {
+  const key = e.target.closest('[data-jump]')?.dataset.jump;
+  if (!key) return;
+  tidyMode = 'list';
+  tidyOpen.clear();
+  tidyOpen.add(key);
+  drawTidy();
+  $('#tidy-sections')
+    .querySelector('[data-section="' + key + '"]')
+    ?.scrollIntoView({
+      block: 'start',
+      behavior: typeof stillMotion === 'function' && !stillMotion() ? 'smooth' : 'auto',
+    });
 };
 
 // ---- Placing a series: a bookcase to press a cubby of ---------------------------------------------

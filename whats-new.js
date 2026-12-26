@@ -5,6 +5,16 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-25T16:40',
+    notes: [
+      'Out on loan is cards now: each loan with its cover, who has it, and a pill that says how it stands, from “3 days late” to “Due tomorrow”.',
+      'Two more weeks, on a loan’s card, moves its due date in one press; Pick a date is there for any other day.',
+      'Remind, beside each person who has something out, opens their reminder already written for you to copy. The app still sends nothing itself.',
+      'Loose ends has a ring that empties as you put things right, a chip for each kind, and One at a time: a single card with its answers as large buttons, and Skip.',
+      'Touch & motion, on Profile: what swiping, pressing and holding and pulling down do, with a switch for each and one for celebrations. A row now shows its swipe once, the first time you open its page.',
+    ],
+  },
+  {
     at: '2026-12-25T11:30',
     notes: [
       'A copy’s page opens out of the cover you pressed and closes back into it. Pull it down to close; swipe sideways or use the arrows at its top for the next one in the list.',

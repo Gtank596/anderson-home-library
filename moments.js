@@ -264,7 +264,8 @@ const commitPlainly = commit;
 commit = function (next, undoLabel, message, foreign = false) {
   const before = state,
     saved = commitPlainly(next, undoLabel, message, foreign);
-  if (saved && !foreign && $('#moment'))
+  // Celebrations can be switched off on Profile › Touch & motion (gestures.js).
+  if (saved && !foreign && $('#moment') && (typeof touchOn !== 'function' || touchOn('moments')))
     try {
       const found = momentsIn(before, state);
       if (found.length) {

@@ -91,6 +91,7 @@
     <link rel="preload" as="script" href="parent-code.js" />
     <link rel="preload" as="script" href="personal.js" />
     <link rel="preload" as="script" href="lending.js" />
+    <link rel="preload" as="script" href="loan-cards.js" />
     <link rel="preload" as="script" href="wish-hand.js" />
     <link rel="preload" as="script" href="space.js" />
     <link rel="preload" as="script" href="mending.js" />
@@ -823,6 +824,25 @@
           </p>
           <div id="bar-choices" class="bar-choices"></div>
         </div>
+        <!-- What a finger can do here, and the switches for it (gestures.js). -->
+        <div id="profile-touch" hidden>
+          <h2>Touch &amp; motion</h2>
+          <p class="small">
+            None of these is the only way to anything: every swipe presses a button that is on the
+            row, and what a held cover offers is on the book&rsquo;s own page. Switch off what gets
+            in your way. The choices are kept on this device only.
+          </p>
+          <ul id="touch-choices" class="touch-choices"></ul>
+          <p>
+            <button type="button" id="touch-again" class="chip">Show the swipe hints again</button>
+          </p>
+          <p id="touch-said" class="small" role="status"></p>
+          <p class="small">
+            A cover you press opens into its page: pull that page down to close it, and swipe it
+            sideways for the next book in the list you came from. If this device is set to reduce
+            motion, pages open at once and nothing slides, whatever is chosen here.
+          </p>
+        </div>
         <div id="profile-device" hidden>
           <h2>This device</h2>
           <form id="device-form">
@@ -916,8 +936,20 @@
       </section>
       <!-- What is left to put right once the shelves are scanned (tidy.js). -->
       <section id="tidy" hidden>
-        <p id="tidy-summary" class="small" role="status"></p>
+        <!-- How far along, the kinds to jump between, and one at a time (tidy.js). -->
+        <div class="tidy-head">
+          <div id="tidy-ring" class="tidy-ring"></div>
+          <div class="tidy-head-text">
+            <p id="tidy-left" class="tidy-left"></p>
+            <p id="tidy-summary" class="small" role="status"></p>
+            <button type="button" id="tidy-mode" class="chip bookcase-done" hidden>
+              One at a time
+            </button>
+          </div>
+        </div>
+        <div id="tidy-chips" class="shelf-chips" role="group" aria-label="Kinds of loose end"></div>
         <div id="tidy-sections"></div>
+        <div id="tidy-one" class="tidy-one" hidden></div>
       </section>
       <!-- The check-up: how everything stands, each line with the button that puts it right (keeping.js). -->
       <section id="checkup" hidden>

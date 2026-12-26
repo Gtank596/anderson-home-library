@@ -134,12 +134,13 @@ if (typeof matchMedia === 'function')
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyLook());
 
 // ---- Choosing (the Profile page) ----------------------------------------------------
-// The page is in four parts, shown one at a time.
+// The page is in parts, shown one at a time.
 const profileParts = [
   ['you', 'You'],
   ['look', 'Look'],
   ['home', 'Home page'],
   ['bar', 'Bottom bar'],
+  ['touch', 'Touch & motion'],
   ['device', 'This device'],
 ];
 let profilePart = 'you';
@@ -152,11 +153,13 @@ function drawProfileParts() {
         '" aria-pressed="' +
         (key === profilePart) +
         '">' +
-        label +
+        esc(label) +
         '</button>',
     )
     .join('');
   for (const [key] of profileParts) $('#profile-' + key).hidden = key !== profilePart;
+  // What a finger can do, and the switches for it (gestures.js).
+  if (profilePart === 'touch' && typeof drawTouchChoices === 'function') drawTouchChoices();
 }
 $('#profile-tabs').onclick = (e) => {
   const key = e.target.closest('[data-part]')?.dataset.part;

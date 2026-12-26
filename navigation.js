@@ -144,6 +144,8 @@ function showScreen(name) {
   }
   window.scrollTo(0, 0);
   if (typeof returnToCollectionPlace === 'function') returnToCollectionPlace();
+  // The first visit to a page whose rows swipe: one of them shows how (gestures.js).
+  if (typeof nudgeSoon === 'function') nudgeSoon();
   if (document.querySelector('dialog[open]')) return;
   const heading = view === 'home' ? $('#home h1') : $('#screen-title');
   heading.tabIndex = -1;

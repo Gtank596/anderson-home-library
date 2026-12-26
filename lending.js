@@ -282,31 +282,40 @@ document.addEventListener('focusin', (e) => {
 function drawLoanPeople() {
   const box = $('#loan-people');
   if (!box) return;
-  const people = borrowersKnown(state.records, state.history).sort(
-    (a, b) => (b.out > 0) - (a.out > 0),
-  );
+  const people = peopleRows(state.records, state.history, todayForLoan());
   box.hidden = !people.length;
   box.innerHTML = people.length
-    ? '<h2>People</h2><div class="shelf-chips">' +
+    ? '<h2>People</h2><ul class="people-list">' +
       people
         .slice(0, 24)
         .map(
           (p) =>
-            '<button type="button" class="chip shelf-chip" data-borrower="' +
+            '<li class="person-row"><button type="button" class="person-name" data-borrower="' +
             esc(p.name) +
-            '">' +
+            '"><span class="person-face" aria-hidden="true">' +
+            esc([...p.name.trim()][0]?.toUpperCase() || '?') +
+            '</span><span><strong>' +
             esc(p.name) +
-            ' <span class="chip-count">' +
-            (p.out ? p.out + ' out' : 'nothing out') +
-            '</span></button>',
+            '</strong><small' +
+            (p.late ? ' class="person-late"' : '') +
+            '>' +
+            esc(personLine(p, p.late)) +
+            '</small></span></button>' +
+            (p.out
+              ? '<button type="button" class="chip" data-remind="' +
+                esc(p.name) +
+                '">Remind</button>'
+              : '') +
+            '</li>',
         )
         .join('') +
-      '</div>'
+      '</ul>'
     : '';
 }
 $('#loan-people').onclick = (e) => {
-  const button = e.target.closest('[data-borrower]');
-  if (button) borrowerView(button.dataset.borrower);
+  const button = e.target.closest('button');
+  if (button?.dataset.remind) openReminder(button.dataset.remind);
+  else if (button?.dataset.borrower) borrowerView(button.dataset.borrower);
 };
 /** One borrower's page: what they have, what they brought back, and a reminder to send. */
 function borrowerView(name) {
@@ -333,12 +342,8 @@ function borrowerView(name) {
         ? '<h3>Has now</h3><form id="borrow-returns">' +
           story.out.map(row).join('') +
           '<button disabled>Return selected</button></form>' +
-          '<h3>A reminder to send</h3><p class="small">The app sends nothing: copy the words and send them yourself.</p>' +
-          '<textarea id="borrow-reminder" rows="5" aria-label="Reminder">' +
-          esc(reminderText(story.name, story.out, today)) +
-          '</textarea><p><button type="button" id="borrow-copy" class="chip">Copy the reminder</button> ' +
-          '<button type="button" id="borrow-share" class="chip" hidden>Send it with…</button></p>' +
-          '<p id="borrow-said" class="small" role="status"></p>'
+          '<h3>A reminder to send</h3>' +
+          reminderBox(story.name, story.out, today)
         : '') +
       '<p class="borrower-lend"><button type="button" id="borrow-lend" class="chip">Lend ' +
       esc(story.name) +
@@ -388,20 +393,7 @@ function borrowerView(name) {
         borrowerView(story.name);
       }
     };
-    const words = () => $('#borrow-reminder').value;
-    $('#borrow-copy').onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(words());
-        $('#borrow-said').textContent = 'Copied. Paste it into a message to ' + story.name + '.';
-      } catch {
-        $('#borrow-reminder').select();
-        $('#borrow-said').textContent = 'Select the words and copy them.';
-      }
-    };
-    if (navigator.share) {
-      $('#borrow-share').hidden = false;
-      $('#borrow-share').onclick = () => navigator.share({ text: words() }).catch(() => {});
-    }
+    wireReminder(story.name);
   }
   $('#borrow-lend').hidden = !parent;
   $('#borrow-lend').onclick = () => {

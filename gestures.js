@@ -6,6 +6,65 @@
 // peek's actions are on the copy's own page, and syncing has its button. A mouse reaches
 // the peek with a right-click.
 
+// ---- What is switched on ----------------------------------------------------------------------
+// Each can be switched off on Profile › Touch & motion, for this device; all are on until then.
+const touchKinds = [
+  [
+    'swipe',
+    'Swipe a row',
+    'On Out on loan, the Wish list, a list and Loose ends, slide a row sideways to press its button. The row says what it will do before you let go.',
+  ],
+  [
+    'peek',
+    'Press and hold a cover',
+    'A small card rises with the usual things to do. With a mouse, right-click.',
+  ],
+  ['pull', 'Pull down to sync', 'At the top of a page, pull down and let go.'],
+  [
+    'moments',
+    'Celebrations',
+    'A short card when a book is finished, a series is read through, a goal is reached or a shelf is checked.',
+  ],
+];
+/** Whether a kind of touch ('swipe', 'peek', 'pull', 'moments') is on: yes, unless switched off. */
+function touchOn(name, prefs = devicePref('touch')) {
+  return !(prefs && typeof prefs === 'object' && prefs[name] === false);
+}
+function setTouch(name, on) {
+  const prefs = { ...(devicePref('touch') || {}) };
+  if (on) delete prefs[name];
+  else prefs[name] = false;
+  setDevicePref('touch', prefs);
+}
+function drawTouchChoices() {
+  $('#touch-choices').innerHTML = touchKinds
+    .map(
+      ([key, label, words]) =>
+        '<li><label><input type="checkbox" data-touch="' +
+        key +
+        '"' +
+        (touchOn(key) ? ' checked' : '') +
+        '><span><strong>' +
+        label +
+        '</strong><small>' +
+        esc(words) +
+        '</small></span></label></li>',
+    )
+    .join('');
+}
+$('#touch-choices').onchange = (e) => {
+  const box = e.target.closest('[data-touch]');
+  if (!box) return;
+  setTouch(box.dataset.touch, box.checked);
+  $('#touch-said').textContent =
+    touchKinds.find(([key]) => key === box.dataset.touch)[1] +
+    (box.checked ? ' is on.' : ' is off on this device.');
+};
+$('#touch-again').onclick = () => {
+  setDevicePref('nudged', []);
+  $('#touch-said').textContent = 'A row will show its swipe once more on each page that has one.';
+};
+
 // ---- Swiping a row --------------------------------------------------------------------------
 // For each kind of row, the button a swipe to the right presses and the one a swipe to the
 // left presses. A button that is not there (a kid's device hides some) means no swipe that way.
@@ -24,6 +83,8 @@ const swipeRules = [
     left: '[data-note-no]',
   },
   { row: '.book-tile.has-action', right: '[data-finish], [data-start], [data-begin]', left: '' },
+  // Loose ends, one at a time: the answer marked as the usual one, or Skip (tidy.js).
+  { row: '.one-card', right: '[data-yes]', left: '[data-one-skip]' },
 ];
 /** Whether a button can be pressed: there, shown, and not switched off. */
 const pressable = (button) =>
@@ -78,7 +139,9 @@ function peekActions(record, parent = typeof deviceIsParent !== 'function' || de
 }
 let peekId = '',
   // What was held to open it: its page opens out of that cover (opening.js).
-  peekFrom = null;
+  peekFrom = null,
+  // The list that cover stood in, which a redraw of the page behind must not lose.
+  peekRun = [];
 function drawPeek() {
   const record = state.records.find((r) => r.id === peekId);
   if (!record) return;
@@ -142,6 +205,8 @@ function openPeek(id, from = null) {
   if (!dialog || dialog.open || !state.records.some((r) => r.id === id)) return false;
   peekId = id;
   peekFrom = from;
+  const holder = from?.closest?.(copyHolders);
+  peekRun = holder && !holder.closest('dialog') ? runAround(holder, id) : [];
   drawPeek();
   dialog.showModal();
   return true;
@@ -159,8 +224,14 @@ function peekAct(name) {
   }
   dialog.close();
   if (name === 'open') {
-    if (peekFrom?.isConnected) pressed = { el: peekFrom, at: Date.now() };
+    // A heart or a bookmark given in the peek redrew the page: the cover is another now.
+    const from = peekFrom?.isConnected ? peekFrom : tileOnPage(id);
+    if (from) pressed = { el: from, at: Date.now() };
     detail(id);
+    if (!detailRun.ids.length && peekRun.includes(id)) {
+      detailRun = { ids: peekRun, id: '' };
+      drawDetailRun(id);
+    }
   } else if (name === 'lists') openListPicker([id]);
   else if (name === 'lend') openQuickLend([id], () => render());
   else if (name === 'return') returnCopy(id, false);
@@ -225,6 +296,10 @@ function pullSync() {
   }, 350);
 }
 
+// Filled in below, where there is a page to touch: the hint a row gives of its swipe.
+let nudgeRow = () => false,
+  nudgeSoon = () => {};
+
 // ---- One finger, one meaning ------------------------------------------------------------------
 if (typeof addEventListener === 'function' && typeof matchMedia === 'function' && $('#peek')) {
   // What the finger that is down may turn out to be doing.
@@ -273,11 +348,12 @@ if (typeof addEventListener === 'function' && typeof matchMedia === 'function' &
         y: at.clientY,
         mode: '',
         by: 0,
-        swipe: typing || insideStrip(target) ? null : swipeFor(target),
+        swipe: typing || !touchOn('swipe') || insideStrip(target) ? null : swipeFor(target),
         box: null,
         // The bookcases have their own press-and-hold: it picks a book up (shelf-drag.js).
-        peek: view === 'pretty' ? '' : peekTarget(target),
+        peek: view === 'pretty' || !touchOn('peek') ? '' : peekTarget(target),
         pull:
+          touchOn('pull') &&
           !typing &&
           !inDialog &&
           scrollY <= 0 &&
@@ -371,7 +447,7 @@ if (typeof addEventListener === 'function' && typeof matchMedia === 'function' &
   document.addEventListener('touchcancel', letGo);
   // A right-click, and the long press of the phones that turn one into this.
   document.addEventListener('contextmenu', (e) => {
-    if (e.shiftKey || (view === 'pretty' && e.pointerType === 'touch')) return;
+    if (e.shiftKey || !touchOn('peek') || (view === 'pretty' && e.pointerType === 'touch')) return;
     if ($('#peek').open) return e.preventDefault();
     const id = peekTarget(e.target);
     if (!id) return;
@@ -402,6 +478,86 @@ if (typeof addEventListener === 'function' && typeof matchMedia === 'function' &
     // A press on the dimmed page around the card closes it.
     else if (e.target === peek) peek.close();
   });
+
+  // ---- A row shows its swipe, once ------------------------------------------------------------------
+  /** The first row in view of a kind that has not shown its swipe on this device yet. */
+  const rowToNudge = (seen) => {
+    for (const rule of swipeRules) {
+      if (seen.includes(rule.row)) continue;
+      for (const row of $('main').querySelectorAll(rule.row)) {
+        const swipe = swipeFor(row),
+          box = row.getBoundingClientRect();
+        if (swipe?.right && box.height && box.top > 60 && box.bottom < innerHeight - 60)
+          return { rule, swipe, box };
+      }
+    }
+    return null;
+  };
+  /**
+   * Carries one row a little way and back, with the word of what the swipe would do, the
+   * first time a page with such rows is opened. Where motion is unwelcome it says so in
+   * words. Returns whether a row was found.
+   */
+  nudgeRow = () => {
+    if (!touchOn('swipe') || touch || document.querySelector('dialog[open]')) return false;
+    const seen = devicePref('nudged') || [],
+      found = rowToNudge(seen);
+    if (!found) return false;
+    setDevicePref('nudged', [...seen, found.rule.row]);
+    const { swipe, box } = found,
+      word = swipe.says || buttonWords(swipe.right),
+      label = $('#swipe-label'),
+      far = 76;
+    if (still() || typeof swipe.row.animate !== 'function') {
+      toast('A row here can be swiped: to the right for “' + word + '”.');
+      return true;
+    }
+    label.textContent = word;
+    label.dataset.side = 'right';
+    label.removeAttribute('data-ready');
+    label.style.top = box.top + 'px';
+    label.style.height = box.height + 'px';
+    label.style.left = box.left + 'px';
+    label.style.width = far + 'px';
+    label.hidden = false;
+    document.body.classList.add('swiping');
+    const there = far + 'px 0',
+      timing = { duration: 1300, easing: 'ease-in-out' },
+      done = () => {
+        // A real swipe that began meanwhile has the label now.
+        if (touch) return;
+        label.hidden = true;
+        document.body.classList.remove('swiping');
+      };
+    label.animate(
+      [
+        { clipPath: 'inset(0 100% 0 0)' },
+        { clipPath: 'inset(0 0 0 0)', offset: 0.3 },
+        { clipPath: 'inset(0 0 0 0)', offset: 0.7 },
+        { clipPath: 'inset(0 100% 0 0)' },
+      ],
+      timing,
+    );
+    swipe.row
+      .animate(
+        [
+          { translate: '0 0' },
+          { translate: there, offset: 0.3 },
+          { translate: there, offset: 0.7 },
+          { translate: '0 0' },
+        ],
+        timing,
+      )
+      .finished.then(done, done);
+    return true;
+  };
+  let nudging = 0;
+  /** Called as a page is shown (navigation.js): a touch screen gets the hint a moment later. */
+  nudgeSoon = () => {
+    clearTimeout(nudging);
+    if (!(navigator.maxTouchPoints > 0)) return;
+    nudging = setTimeout(nudgeRow, 900);
+  };
 
   // ---- The header makes itself small once the page has been scrolled ----------------------------
   let small = false,

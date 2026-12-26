@@ -1173,6 +1173,7 @@ var filled=migrateHandoff(begun);`);
     'parent-code.js',
     'personal.js',
     'lending.js',
+    'loan-cards.js',
     'wish-hand.js',
     'space.js',
     'mending.js',
@@ -6409,7 +6410,7 @@ var filled=migrateHandoff(begun);`);
     assert.equal(go('pullReach(pullNeed * 2) >= pullNeed'), true);
     assert.equal(
       go('swipeRules.map((r) => r.row).join()'),
-      '#loan-list li,.wish-card,.list-row,.tidy-row,.today-row,.book-tile.has-action',
+      '#loan-list li,.wish-card,.list-row,.tidy-row,.today-row,.book-tile.has-action,.one-card',
     );
 
     // The peek offers what the device may do with the copy.
@@ -6555,6 +6556,182 @@ var filled=migrateHandoff(begun);`);
     assert.equal(go('shownMoments.length'), 1);
     console.log(
       'PASS: the rail’s marks and where a reader is among them, the list a copy’s page was opened from, how far a swipe and a pull go, what a peek offers on a parent’s device and a kid’s, and what earns a celebration.',
+    );
+  }
+
+  // ---- Loans as cards, Loose ends one at a time, and the switches for touch ----
+  {
+    const x = withCatalog();
+    x.load(...everyPage.slice(0, everyPage.indexOf('space.js')), 'photo-sync.js');
+    x.load(...everyPage.slice(everyPage.indexOf('space.js')));
+    const go = x.run;
+    go('var bk = (id, data = {}, more = {}) => ({ id, data: { Title: id, ...data }, ...more })');
+    go('var plain = (day) => day');
+    go("var lent = (date, due) => ({ borrower: 'Sam', date, ...(due ? { due } : {}) })");
+    // How a loan stands against its due date, in a tone and in words.
+    const standing = (due) =>
+      go(
+        "JSON.stringify(Object.values(dueStanding(lent('2026-12-01'" +
+          (due ? ", '" + due + "'" : '') +
+          "), '2026-12-10', plain)))",
+      );
+    assert.equal(standing(''), '["open","No due date"]');
+    assert.equal(standing('2026-12-09'), '["late","1 day late"]');
+    assert.equal(standing('2026-12-03'), '["late","7 days late"]');
+    assert.equal(standing('2026-12-10'), '["soon","Due today"]');
+    assert.equal(standing('2026-12-11'), '["soon","Due tomorrow"]');
+    assert.equal(standing('2026-12-13'), '["soon","Due in 3 days"]');
+    assert.equal(standing('2026-12-14'), '["fine","Due 2026-12-14"]');
+    // More time runs from the due date while that is ahead, and from today once it is not.
+    assert.equal(go("dueLater(lent('2026-12-01', '2026-12-20'), '2026-12-10')"), '2027-01-03');
+    assert.equal(go("dueLater(lent('2026-12-01', '2026-12-05'), '2026-12-10')"), '2026-12-24');
+    assert.equal(go("dueLater(lent('2026-12-01'), '2026-12-10')"), '2026-12-24');
+    assert.equal(go("dueLater(lent('2026-12-01'), '2026-12-10', 7)"), '2026-12-17');
+    assert.equal(
+      go(
+        "['2026-12-01', '2026-12-09', '2026-12-10'].map((d) => loanOutWords(lent(d), '2026-12-10')).join()",
+      ),
+      'Out 9 days,Out 1 day,Lent today',
+    );
+    // A card has its three presses, and the date box only while a date is being picked.
+    go("var out = bk('<b>', { Title: 'Tom & Jerry' }, { loan: lent('2026-12-01', '2026-12-05') })");
+    go("var card = loanCard(out, '2026-12-10', false, plain)");
+    assert.equal(
+      go(
+        "['data-return=', 'data-later=', 'data-pick=', 'data-due=', 'data-no-due='].map((a) => card.includes(a)).join()",
+      ),
+      'true,true,true,false,false',
+    );
+    assert.equal(go("card.includes('data-tone=\"late\"') && card.includes('5 days late')"), true);
+    assert.equal(go("card.includes('Tom &amp; Jerry') && !card.includes('<b>')"), true);
+    go("var picking = loanCard(out, '2026-12-10', true, plain)");
+    assert.equal(
+      go(
+        "['data-return=', 'data-later=', 'data-pick=', 'data-due=', 'data-no-due='].map((a) => picking.includes(a)).join()",
+      ),
+      'false,false,true,true,true',
+    );
+    assert.equal(
+      go(
+        "loanCard(bk('a', {}, { loan: lent('2026-12-01') }), '2026-12-10', true, plain).includes('data-no-due=')",
+      ),
+      false,
+    );
+    // The people: whoever is late first, then whoever has something, then the rest.
+    go(
+      "var folk = [bk('a', {}, { loan: { borrower: 'Ann', date: '2026-12-01' } }), bk('b', {}, { loan: { borrower: 'Bo', date: '2026-11-01', due: '2026-11-20' } }), bk('c', {}, { loan: { borrower: 'bo ', date: '2026-12-02' } })]",
+    );
+    go(
+      "var past = [{ id: 'z', action: 'lend', at: '2026-01-05T10:00:00.000Z', after: { borrower: 'Cy', date: '2026-01-05' } }]",
+    );
+    assert.equal(
+      go(
+        "peopleRows(folk, past, '2026-12-10').map((p) => p.name.trim() + ':' + p.out + ':' + p.late).join()",
+      ),
+      'bo:2:1,Ann:1:0,Cy:0:0',
+    );
+    assert.equal(
+      go("peopleRows(folk, past, '2026-12-10').map((p) => personLine(p, p.late)).join('|')"),
+      '2 out · 1 overdue|1 out|Nothing out · 1 borrowed in all',
+    );
+
+    // Loose ends: how far along, what waits, and whose turn it is.
+    assert.equal(go('JSON.stringify(tidyProgress(40, 50))'), '{"most":50,"cleared":10}');
+    assert.equal(go('JSON.stringify(tidyProgress(60, 50))'), '{"most":60,"cleared":0}');
+    assert.equal(go('JSON.stringify(tidyProgress(40))'), '{"most":40,"cleared":0}');
+    // Once clear, the count begins again from nothing.
+    assert.equal(go('JSON.stringify(tidyProgress(0, 50))'), '{"most":0,"cleared":0}');
+    assert.equal(go('tidyRing(5, 10).includes(\'stroke-dasharray="50.00 100"\')'), true);
+    assert.equal(go("tidyRing(0, 10).includes('ring-mark')"), false);
+    go(
+      "var ends = { doubles: [[bk('d1'), bk('d2')]], unfinished: [{ area: 'Main Shelves', code: 'G01', ids: ['x', 'y'] }], unchecked: [{ area: 'Main Shelves', code: 'G02', count: 3 }], unscanned: [bk('u1', { 'Shelf Area': 'Main Shelves', 'Shelf Code': 'G03' })], misplaced: [bk('m1', { 'Shelf Area': 'Misplaced' }), bk('m2')], thin: [bk('copy-t1')], noIsbn: [bk('n1'), bk('n2')] }",
+    );
+    assert.equal(
+      go('JSON.stringify(tidyCounts(ends))'),
+      '{"doubles":1,"unfinished":2,"unscanned":1,"misplaced":2,"thin":1,"noIsbn":2}',
+    );
+    go('var queue = tidyQueue(ends)');
+    // Everything that is counted waits its turn, and a missing ISBN, not being counted, does not.
+    assert.equal(go('queue.length === looseEndCount(ends)'), true);
+    assert.equal(go('queue.map((i) => i.kind).join()'), 'double,finish,scan,here,thin,place,place');
+    assert.equal(go('new Set(queue.map((i) => i.key)).size'), 7);
+    assert.equal(
+      go('Object.values(tidyTurn(queue, new Set())).map((v) => v?.key ?? v).join()'),
+      'double d1|d2,7,0',
+    );
+    assert.equal(
+      go(
+        'Object.values(tidyTurn(queue, new Set([queue[0].key, queue[2].key]))).map((v) => v?.key ?? v).join()',
+      ),
+      'finish Main Shelves|G01,5,2',
+    );
+    assert.equal(
+      go('JSON.stringify(tidyTurn(queue, new Set(queue.map((i) => i.key))))'),
+      '{"item":null,"waiting":0,"skipped":7}',
+    );
+    assert.equal(
+      go('JSON.stringify(tidyTurn([], new Set()))'),
+      '{"item":null,"waiting":0,"skipped":0}',
+    );
+    // The ones a press answers come before the books that need a shelf chosen.
+    // Each card has the answer a swipe gives, and Skip; placing is never a swipe.
+    go('var cards = Object.fromEntries(queue.map((i) => [i.kind, tidyOneCard(i)]))');
+    assert.equal(
+      go(
+        "['double', 'finish', 'scan', 'here', 'place', 'thin'].map((k) => cards[k].includes('data-yes')).join()",
+      ),
+      'true,true,true,true,false,true',
+    );
+    // A thin entry's own title, tidied, is something to save before anything is looked up.
+    assert.equal(go('/<button data-yes [^>]*data-save="copy-t1"/.test(cards.thin)'), true);
+    assert.equal(go("Object.values(cards).every((c) => c.includes('data-one-skip='))"), true);
+    assert.equal(
+      go(
+        "cards.double.includes('data-merge=\"d1|d2\"') && cards.double.includes('data-two=') && cards.here.includes('data-here=\"u1\"') && cards.here.includes('data-lost=') && cards.place.includes('data-place-form=\"m2\"') && cards.thin.includes('data-edit=')",
+      ),
+      true,
+    );
+
+    // What a finger may do is on until it is switched off, each kind by itself.
+    assert.equal(go('touchKinds.map((k) => k[0]).join()'), 'swipe,peek,pull,moments');
+    assert.equal(
+      go("[touchOn('swipe', undefined), touchOn('swipe', {}), touchOn('swipe', 'no')].join()"),
+      'true,true,true',
+    );
+    assert.equal(
+      go("[touchOn('swipe', { swipe: false }), touchOn('peek', { swipe: false })].join()"),
+      'false,true',
+    );
+
+    // Through the app itself: more time for a loan, and a celebration that is switched off.
+    go(
+      "var first = lendable().find((r) => !r.collectionId && !r.loan); saveLoans([first.id], newLoan('Sam', todayForLoan()))",
+    );
+    assert.equal(go('giveMoreTime(first.id)'), go('dayAfter(todayForLoan(), 14)'));
+    assert.equal(
+      go('state.records.find((r) => r.id === first.id).loan.due'),
+      go('dayAfter(todayForLoan(), 14)'),
+    );
+    assert.equal(go('giveMoreTime(first.id)'), go('dayAfter(todayForLoan(), 28)'));
+    assert.equal(
+      go(
+        "state.history.at(-1).action + ':' + state.history.at(-1).id === 'loan due date:' + first.id",
+      ),
+      true,
+    );
+    assert.equal(go("giveMoreTime('nothing-of-ours')"), '');
+    go('var shownMoments = []; showMoment = (words) => shownMoments.push(words)');
+    go("setTouch('moments', false)");
+    assert.equal(go("touchOn('moments') + ':' + touchOn('swipe')"), 'false:true');
+    go('var other = lendable().find((r) => !r.collectionId && r.id !== first.id)');
+    go("setReaderStatus(other.id, 'Ben', 'Finished')");
+    assert.equal(go('shownMoments.length'), 0);
+    go(
+      "setTouch('moments', true); setReaderStatus(other.id, 'Ben', ''); setReaderStatus(other.id, 'Ben', 'Finished')",
+    );
+    assert.equal(go("shownMoments.length + ':' + JSON.stringify(devicePref('touch'))"), '1:{}');
+    console.log(
+      'PASS: how a loan stands against its due date, what more time comes to, a loan as a card, the people and who is late, how far Loose ends has come, whose turn it is one at a time, and what a finger may do once a kind is switched off.',
     );
   }
 
