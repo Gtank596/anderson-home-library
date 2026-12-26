@@ -1,0 +1,432 @@
+/* What moves, and what a finger can do (endless.js, opening.js, gestures.js, moments.js).
+   Anything that only moves is inside "no-preference": a device that asks for less motion
+   gets the same pages, standing still. */
+
+/* ---- The header stays, and makes itself small ------------------------------------------- */
+header.app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  background: var(--bar);
+  backdrop-filter: blur(10px);
+}
+/* What is scrolled to lands under the header, not behind it. */
+html {
+  scroll-padding-top: 4rem;
+}
+body.scrolled header.app-bar {
+  min-height: 3.4rem;
+  padding-top: 0.35rem;
+  padding-bottom: 0.35rem;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+}
+body.scrolled .brand {
+  font-size: 28px;
+}
+body.scrolled .brand span {
+  font-size: 9px;
+  line-height: 1.4;
+}
+@media (max-width: 760px) {
+  body.scrolled header.app-bar {
+    min-height: 3.1rem;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
+  body.scrolled .brand {
+    font-size: 24px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  header.app-bar {
+    transition:
+      min-height 180ms ease,
+      padding 180ms ease,
+      box-shadow 180ms ease;
+  }
+  .brand,
+  .brand span {
+    transition: font-size 180ms ease;
+  }
+}
+@media print {
+  header.app-bar {
+    position: static;
+  }
+}
+
+/* ---- The Collection as one long shelf ---------------------------------------------------- */
+.more-cards {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.5rem 0 1rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.more-cards[hidden] {
+  display: none;
+}
+.more-cards p {
+  margin: 0;
+}
+/* The rail: letters or shelves down the right edge, in reach of a thumb. */
+.rail {
+  position: fixed;
+  z-index: 6;
+  top: 50%;
+  right: max(0.15rem, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 12rem);
+  padding: 0.3rem 0.1rem;
+  border-radius: 999px;
+  background: var(--bar);
+  translate: 0 -50%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.rail[hidden] {
+  display: none;
+}
+.rail--aside {
+  visibility: hidden;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rail {
+    transition:
+      opacity 160ms ease,
+      visibility 160ms;
+  }
+}
+.rail button {
+  min-width: 1.5rem;
+  min-height: 0;
+  height: 17px;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font:
+    600 10px/17px system-ui,
+    sans-serif;
+  letter-spacing: 0.02em;
+}
+.rail button[aria-current] {
+  background: var(--accent);
+  color: var(--bg);
+}
+@media (hover: hover) {
+  .rail button:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+}
+.rail-bubble {
+  position: fixed;
+  z-index: 7;
+  right: 2.6rem;
+  min-width: 3rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px 999px 0.3rem 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font:
+    700 1.4rem/1.3 Georgia,
+    serif;
+  text-align: center;
+  translate: 0 -60%;
+  pointer-events: none;
+}
+.rail-bubble[hidden] {
+  display: none;
+}
+/* The cards keep clear of the rail where it would sit on them. */
+@media (max-width: 760px) {
+  #catalog:has(.rail:not([hidden])) .cards {
+    padding-right: 1.5rem;
+  }
+}
+/* A selection being made has its own bar; the rail steps aside from nothing, it is beside it. */
+
+/* ---- A copy's page, and the list it was opened from ------------------------------------------ */
+.detail-run {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  margin-bottom: 0.6rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.detail-run[hidden] {
+  display: none;
+}
+.detail-run span {
+  min-width: 4.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#detail .detail-run button {
+  margin: 0;
+  border-color: transparent;
+  background: none;
+}
+#detail .detail-run button:disabled {
+  opacity: 0.3;
+}
+#detail {
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The cover that was pressed grows into the one on the page, and back. */
+  ::view-transition-group(cover) {
+    animation-duration: 320ms;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  ::view-transition-old(cover),
+  ::view-transition-new(cover) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  html.cover-moving::view-transition-old(root),
+  html.cover-moving::view-transition-new(root) {
+    animation-duration: 240ms;
+  }
+  /* The page does not also rise the way other dialogs do: the cover is its way in. */
+  html.cover-moving dialog[open],
+  html.cover-moving dialog[open]::backdrop {
+    animation: none;
+  }
+}
+
+/* ---- Swiping a row ------------------------------------------------------------------------- */
+body.swiping main {
+  overflow-x: clip;
+}
+.swipe-label {
+  position: fixed;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 0.6rem;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.25;
+  pointer-events: none;
+}
+.swipe-label[hidden] {
+  display: none;
+}
+.swipe-label[data-side='left'] {
+  justify-content: flex-end;
+}
+.swipe-label[data-ready] {
+  background: var(--good-wash);
+  color: var(--good-text);
+}
+.swipe-label[data-side='left'][data-ready] {
+  background: var(--notice);
+  color: var(--text);
+}
+
+/* ---- The peek ------------------------------------------------------------------------------ */
+dialog.peek {
+  width: min(26rem, calc(100% - 1.5rem));
+  padding: 1.1rem;
+  border-radius: 16px;
+}
+.peek-top {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  margin-bottom: 0.9rem;
+}
+.peek-cover {
+  flex: none;
+  width: 5rem;
+}
+.peek-text {
+  min-width: 0;
+}
+.peek-text .eyebrow {
+  margin: 0 0 0.2rem;
+  text-transform: uppercase;
+}
+dialog.peek h2 {
+  margin: 0 0 0.2rem;
+  font:
+    1.3rem/1.25 Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.peek-text .small {
+  margin: 0;
+  color: var(--muted);
+}
+.peek-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+dialog.peek .peek-actions button {
+  margin: 0;
+}
+.peek-actions [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+@media (max-width: 760px) {
+  /* On a phone it comes up from the bottom, where the thumb is. */
+  dialog.peek {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    padding-bottom: calc(1.1rem + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+    border-width: 1px 0 0;
+  }
+  .peek-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .peek-actions button {
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+/* A cover that is being held is not text to select or a picture to save. */
+.card-cover,
+.book-tile,
+.tile-button,
+.list-cover {
+  -webkit-touch-callout: none;
+}
+
+/* ---- Pull down to sync ---------------------------------------------------------------------- */
+.pull {
+  position: fixed;
+  z-index: 30;
+  top: -3.2rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: calc(100% - 2rem);
+  padding: 0.45rem 0.95rem 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.3);
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-left: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.pull[hidden] {
+  display: none;
+}
+.pull-ring {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+}
+.pull[data-state='ready'] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.pull[data-state='ready'] .pull-ring {
+  border-color: var(--accent);
+}
+.pull[data-state='done'] .pull-ring {
+  border-color: var(--good);
+  background: var(--good);
+}
+.pull[data-state='off'] .pull-ring {
+  border-color: var(--dim);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pull[data-state='busy'] .pull-ring {
+    animation: pull-turn 800ms linear infinite;
+  }
+}
+@keyframes pull-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---- A moment ---------------------------------------------------------------------------------- */
+.moment {
+  position: fixed;
+  z-index: 30;
+  top: 22vh;
+  right: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.moment[hidden] {
+  display: none;
+}
+.moment-card {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  max-width: min(24rem, calc(100% - 2rem));
+  padding: 0.9rem 1.3rem 0.9rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.4);
+}
+.moment-card strong {
+  display: block;
+  font:
+    1.35rem/1.2 Georgia,
+    serif;
+}
+.moment-card p {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.moment-card .ring {
+  width: 4.6rem;
+  height: 4.6rem;
+}
+.moment-mark {
+  display: grid;
+  flex: none;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 50%;
+  background: var(--good-wash);
+  color: var(--good-text);
+  place-items: center;
+}
+.moment-piece {
+  position: absolute;
+  top: 2rem;
+  left: 50%;
+  width: 0.45rem;
+  height: 0.7rem;
+  border-radius: 2px;
+}

@@ -52,7 +52,8 @@ function selectView(name) {
   const asked = Object.hasOwn(screens, name) ? name : 'home';
   if (appLocked) wantedScreen = asked;
   view = appLocked ? 'signin' : asked;
-  page = 0;
+  // The Collection opens as far down as it was left (endless.js).
+  page = typeof collectionPlacePage === 'function' ? collectionPlacePage(view) : 0;
   const home = view === 'home',
     signin = view === 'signin';
   const browsing = view === 'catalog' || view === 'pretty';
@@ -128,6 +129,7 @@ function showScreen(name) {
   if (from === 'activity' && name !== from) activitySeen();
   // Each visit to the home page shuffles its strip of new arrivals afresh.
   if (name === 'home' && from !== 'home') newHomeVisit();
+  if (typeof keepCollectionPlace === 'function') keepCollectionPlace(name);
   selectView(name);
   if (view !== from) {
     const main = $('main');
@@ -141,6 +143,7 @@ function showScreen(name) {
     main.dataset.enter = back ? 'back' : 'forward';
   }
   window.scrollTo(0, 0);
+  if (typeof returnToCollectionPlace === 'function') returnToCollectionPlace();
   if (document.querySelector('dialog[open]')) return;
   const heading = view === 'home' ? $('#home h1') : $('#screen-title');
   heading.tabIndex = -1;

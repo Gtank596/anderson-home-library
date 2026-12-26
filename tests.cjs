@@ -1177,6 +1177,10 @@ var filled=migrateHandoff(begun);`);
     'space.js',
     'mending.js',
     'keeping.js',
+    'endless.js',
+    'opening.js',
+    'gestures.js',
+    'moments.js',
     'version.js',
     'whats-new.js',
     'updates.js',
@@ -6329,6 +6333,228 @@ var filled=migrateHandoff(begun);`);
     assert.match(go('keepingPanel()'), /runs out in 3 days, on .*How to replace it/);
     console.log(
       'PASS: the Archive and a copy brought back, one past change put back and when it no longer can be, backups and the password’s last day, and the check-up.',
+    );
+  }
+
+  // ---- Movement and touch: the rail, the run of a copy's page, swipes, the peek, moments ----
+  {
+    const x = withCatalog();
+    x.load(...everyPage.slice(0, everyPage.indexOf('space.js')), 'photo-sync.js');
+    x.load(...everyPage.slice(everyPage.indexOf('space.js')));
+    const go = x.run;
+    go('var bk = (id, data = {}, more = {}) => ({ id, data: { Title: id, ...data }, ...more })');
+    // The rail files a copy under its shelf, or the first letter of its title or author.
+    assert.equal(go("railKey(bk('a', { Title: 'Éowyn' }), 'title')"), 'E');
+    assert.equal(go("railKey(bk('a', { Title: '1984' }), 'title')"), '#');
+    assert.equal(go("railKey(bk('a', { Author: ' le Guin' }), 'author')"), 'L');
+    assert.equal(go("railKey(bk('a', {}), 'author')"), '–');
+    assert.equal(go("railKey(bk('a', { 'Shelf Code': 'P08' }), 'shelf')"), 'P08');
+    assert.equal(go("railKey(bk('a', {}), 'shelf')"), '–');
+    assert.equal(go("railKey(bk('a', {}), 'rating')"), '');
+    go(
+      "var fruit = ['Apple', 'Avocado', 'Banana', 'banjo', 'Cherry', 'Date', 'Date 2'].map((t) => bk(t))",
+    );
+    assert.equal(go("railMarks(fruit, 'title').map((m) => m.label + m.at).join()"), 'A0,B2,C4,D5');
+    // Nothing to file under, or only one mark: no rail.
+    assert.equal(go("railMarks(fruit, 'rating').length"), 0);
+    assert.equal(go("railMarks(fruit.slice(0, 2), 'title').length"), 0);
+    // Of too many shelves an even choice is shown, the first and the last among them.
+    go(
+      "var rows = Array.from({ length: 80 }, (_, i) => bk('c' + i, { 'Shelf Code': 'G' + String(Math.floor(i / 2) + 1).padStart(2, '0') }))",
+    );
+    assert.equal(go("railMarks(rows, 'shelf', 100).length"), 40);
+    assert.equal(
+      go("railMarks(rows, 'shelf', 8).map((m) => m.label).join()"),
+      'G01,G07,G12,G18,G23,G29,G34,G40',
+    );
+    assert.equal(
+      go("railMarks(rows, 'shelf', 8).map((m) => m.at).join()"),
+      '0,12,22,34,44,56,66,78',
+    );
+    go("var marks = railMarks(fruit, 'title')");
+    assert.equal(
+      go('[0, 1, 2, 3, 4, 6, 99].map((at) => railMarkAt(marks, at)).join()'),
+      '0,0,1,1,2,3,3',
+    );
+    assert.equal(go('railMarkAt([{ label: "B", at: 3 }], 1)'), -1);
+
+    // A copy's page knows where it stands in the list it was opened from.
+    assert.equal(
+      go("JSON.stringify(runPlace(['a', 'b', 'c'], 'b'))"),
+      '{"at":1,"before":"a","after":"c"}',
+    );
+    assert.equal(
+      go("JSON.stringify(runPlace(['a', 'b', 'c'], 'a'))"),
+      '{"at":0,"before":"","after":"b"}',
+    );
+    assert.equal(
+      go("JSON.stringify(runPlace(['a', 'b', 'c'], 'c'))"),
+      '{"at":2,"before":"b","after":""}',
+    );
+    assert.equal(
+      go("JSON.stringify(runPlace(['a', 'b'], 'z'))"),
+      '{"at":-1,"before":"","after":""}',
+    );
+    assert.equal(go("JSON.stringify(runPlace([], 'z'))"), '{"at":-1,"before":"","after":""}');
+
+    // A row follows a finger only the way it has something to do, and only so far.
+    assert.equal(go('[swipeReach(40, true, true), swipeReach(-40, true, true)].join()'), '40,-40');
+    assert.equal(go('[swipeReach(40, false, true), swipeReach(-40, true, false)].join()'), '0,0');
+    assert.equal(
+      go('[swipeReach(900, true, true), swipeReach(-900, true, true)].join()'),
+      '150,-150',
+    );
+    assert.equal(go('swipeNeed < swipeMost'), true);
+    assert.equal(go('[pullReach(-30), pullReach(100), pullReach(9000)].join()'), '0,50,124');
+    assert.equal(go('pullReach(pullNeed * 2) >= pullNeed'), true);
+    assert.equal(
+      go('swipeRules.map((r) => r.row).join()'),
+      '#loan-list li,.wish-card,.list-row,.tidy-row,.today-row,.book-tile.has-action',
+    );
+
+    // The peek offers what the device may do with the copy.
+    assert.equal(
+      go("peekActions(bk('a', { 'Shelf Area': 'Pretty Side', 'Shelf Code': 'P08' }), true).join()"),
+      'open,heart,bookmark,lists,lend,map,move',
+    );
+    assert.equal(
+      go(
+        "peekActions(bk('a', { 'Shelf Area': 'Pretty Side', 'Shelf Code': 'P08' }, { loan: { borrower: 'Sam' } }), true).join()",
+      ),
+      'open,heart,bookmark,lists,return,map,move',
+    );
+    // A kid's device lends, returns and moves nothing.
+    assert.equal(
+      go(
+        "peekActions(bk('a', { 'Shelf Area': 'Pretty Side', 'Shelf Code': 'P08' }), false).join()",
+      ),
+      'open,heart,bookmark,lists,map',
+    );
+    // A game has no place on a bookcase; an archived copy only has its page.
+    assert.equal(
+      go("peekActions(bk('a', {}, { collectionId: 'games' }), true).join()"),
+      'open,heart,bookmark,lists,lend,move',
+    );
+    assert.equal(go("peekActions(bk('a', {}, { deleted: true }), true).join()"), 'open');
+    assert.equal(go('peekActions(null, true).join()'), 'open');
+
+    // What a save added to the history says whether there is something to mark.
+    go(`var was = { history: [{ action: 'edit', id: 'a' }] };
+      var now = { history: [...was.history,
+        { action: 'reader note', id: 'a', at: '2026-12-25T10:00:00.000Z', before: [], after: [{ name: 'Ben', status: 'Finished' }] },
+        { action: 'reader note', id: 'b', at: '2026-12-25T10:00:01.000Z', before: [{ name: 'Ben', status: 'Finished' }], after: [{ name: 'ben', status: 'Finished', rating: 4 }] },
+        { action: 'reader note', id: 'c', at: '2026-12-25T10:00:02.000Z', before: [{ name: 'Ben', status: 'Reading' }], after: [{ name: 'Ben', status: 'Want to read' }] },
+        { action: 'shelf check', location: 'Pretty Side · P08', present: ['a', 'b'], loaned: ['c'], missing: [] },
+        { action: 'move', id: 'a' }] }`);
+    assert.equal(
+      go(
+        "momentsIn(was, now).map((m) => m.kind + ':' + (m.id || m.location) + ':' + (m.reader || m.present + '/' + m.missing)).join('|')",
+      ),
+      'finished:a:Ben|shelf:Pretty Side · P08:2/0',
+    );
+    // Undone, or nothing new: no moment.
+    assert.equal(
+      go('momentsIn(now, was).length + momentsIn(now, now).length + momentsIn({}, {}).length'),
+      0,
+    );
+
+    // A series is read through when every volume on the shelves has a copy the reader finished.
+    go(`var done = (name) => ({ readers: [{ name, status: 'Finished' }] });
+      var saga = [
+        bk('one', { Series: 'Saga', 'Series #': '1' }, done('Ben')),
+        bk('two', { Series: 'Saga', 'Series #': '2' }),
+        bk('two-b', { Series: 'Saga', 'Series #': '2' }, done('ben ')),
+        bk('solo', { Series: 'Alone', 'Series #': '1' }, done('Ben')),
+        bk('other', {})]`);
+    assert.equal(go("seriesReadThrough(saga, 'Saga', 'Ben')"), true);
+    assert.equal(go("seriesReadThrough(saga, 'Saga', 'Ann')"), false);
+    assert.equal(go("seriesReadThrough(saga.slice(0, 2), 'Saga', 'Ben')"), false);
+    // One volume is not a series read through, and no series is none.
+    assert.equal(go("seriesReadThrough(saga, 'Alone', 'Ben')"), false);
+    assert.equal(go("seriesReadThrough(saga, '', 'Ben')"), false);
+
+    // What the card says.
+    go(
+      "var fin = (id, at = '2026-12-25T10:00:00.000Z') => ({ kind: 'finished', id, reader: 'Ben', at })",
+    );
+    assert.equal(
+      go("JSON.stringify(momentWords([fin('other')], saga))"),
+      '{"title":"Finished!","lines":["other"],"ring":null,"big":false}',
+    );
+    assert.equal(
+      go(
+        "momentWords([fin('two-b')], saga).lines.join('|') + ':' + momentWords([fin('two-b')], saga).big",
+      ),
+      'two-b|That is every Saga book on the shelves.:true',
+    );
+    // A goal: the ring runs from where it stood, and reaching it is said once.
+    go(
+      "var goalAt = (done) => () => [{ set: '', done, target: 3, things: 'books', word: 'finished' }]",
+    );
+    assert.equal(
+      go("JSON.stringify(momentWords([fin('other')], saga, goalAt(2), 2026))"),
+      '{"title":"Finished!","lines":["other","2 of 3 books this year."],"ring":{"from":1,"done":2,"target":3,"things":"books"},"big":false}',
+    );
+    assert.equal(
+      go(
+        "momentWords([fin('other')], saga, goalAt(3), 2026).lines[1] + ':' + momentWords([fin('other')], saga, goalAt(3), 2026).big",
+      ),
+      'Goal reached: 3 books this year.:true',
+    );
+    assert.equal(
+      go("momentWords([fin('other')], saga, goalAt(4), 2026).lines[1]"),
+      '4 of 3 books this year.',
+    );
+    // A finish written down for a year gone by is no part of this year's goal.
+    assert.equal(
+      go("momentWords([fin('other', '2019-06-01T00:00:00.000Z')], saga, goalAt(2), 2026).ring"),
+      null,
+    );
+    // Several at once, and a copy that is gone.
+    assert.equal(go("momentWords([fin('one'), fin('other')], saga).title"), '2 finished');
+    assert.equal(go("momentWords([fin('nobody')], saga)"), null);
+    assert.equal(go('momentWords([], saga)'), null);
+    go(
+      "var chk = (present, missing, location = 'Pretty Side · P08') => ({ kind: 'shelf', location, present, missing })",
+    );
+    assert.equal(
+      go('JSON.stringify(momentWords([chk(14, 0)], saga))'),
+      '{"title":"Shelf checked","lines":["Pretty Side · P08","All 14 are here."],"ring":null,"big":false}',
+    );
+    assert.equal(go('momentWords([chk(12, 2)], saga).lines[1]'), '12 of 14 found.');
+    assert.equal(go('momentWords([chk(1, 0)], saga).lines[1]'), 'The one book is here.');
+    assert.equal(go('momentWords([chk(0, 0)], saga).lines[1]'), 'It stands empty.');
+    assert.equal(
+      go(
+        "momentWords([chk(5, 0), chk(4, 1)], saga).title + '|' + momentWords([chk(5, 0), chk(4, 1)], saga).lines.join('|')",
+      ),
+      '2 shelves checked|9 of 10 found.',
+    );
+    // A number counts up to exactly what it says, never past it and never backwards.
+    assert.equal(go('countSteps(0, 589, 20).at(-1)'), 589);
+    assert.equal(go('countSteps(0, 589, 20).length'), 20);
+    assert.equal(
+      go('countSteps(0, 589, 20).every((n, i, all) => n <= 589 && (!i || n >= all[i - 1]))'),
+      true,
+    );
+    assert.equal(go('countSteps(7, 3, 4).join()'), '5,4,3,3');
+    assert.equal(go('countSteps(2, 3, 0).join()'), '3');
+
+    // The library itself: finishing a book through the app is a moment, and what another
+    // device did is not; the collection says how much of itself it shows.
+    go('var shownMoments = []; showMoment = (words) => shownMoments.push(words)');
+    go(
+      "var first = lendable().find((r) => !r.collectionId); setReaderStatus(first.id, 'Ben', 'Finished')",
+    );
+    assert.equal(go('shownMoments.length + ":" + shownMoments[0].title'), '1:Finished!');
+    go("setReaderStatus(first.id, 'Ben', '')");
+    assert.equal(go('shownMoments.length'), 1);
+    go(
+      "var far = structuredClone(state); far.history.push({ action: 'shelf check', at: new Date().toISOString(), location: 'x', present: [], loaned: [], missing: [] }); commit(far, '', '', true)",
+    );
+    assert.equal(go('shownMoments.length'), 1);
+    console.log(
+      'PASS: the rail’s marks and where a reader is among them, the list a copy’s page was opened from, how far a swipe and a pull go, what a peek offers on a parent’s device and a kid’s, and what earns a celebration.',
     );
   }
 

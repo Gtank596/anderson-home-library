@@ -671,10 +671,14 @@ function render() {
   // Every copy the books' search and filters show, for "Select all".
   if (info && !$('#catalog').hidden) shownIds = result.map((r) => r.id);
   const narrowed = query.search.trim() || query.quality || Object.keys(query.fields).length;
+  // The Collection is one long list, drawn a screenful further each time its end comes
+  // near (endless.js); without that script it is turned by pages (views.js).
+  const endless = typeof drawShelfScroll === 'function',
+    slid = endless ? cardsBefore() : null;
   $('#cards').innerHTML =
     (info
       ? result
-          .slice(page * perPage, page * perPage + perPage)
+          .slice(endless ? 0 : page * perPage, page * perPage + perPage)
           .map((r) => bookCard(r, info))
           .join('')
       : '') ||
@@ -683,7 +687,10 @@ function render() {
         ? '<button type="button" class="row-action" data-clear>Clear the filters</button>'
         : '') +
       '</div>';
-  if (typeof drawPager === 'function') drawPager(result, perPage, query.sort);
+  if (endless) {
+    drawShelfScroll(result, perPage, query.sort, info);
+    cardsAfter(slid);
+  } else if (typeof drawPager === 'function') drawPager(result, perPage, query.sort);
   if (typeof drawFilterBar === 'function') drawFilterBar();
   if (view === 'home' && typeof drawToday === 'function') drawToday();
   if (view === 'activity' && typeof drawActivity === 'function') drawActivity();

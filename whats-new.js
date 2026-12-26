@@ -5,6 +5,16 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-25T11:30',
+    notes: [
+      'A copy’s page opens out of the cover you pressed and closes back into it. Pull it down to close; swipe sideways or use the arrows at its top for the next one in the list.',
+      'The collection is one long list now: it keeps going as you scroll, a rail down the side jumps by letter or shelf, and it is where you left it when you come back.',
+      'Swipe a row to act on it: Returned on Out on loan, Found it on the Wish list, Finished on the home page, and the first button on Loose ends. The buttons are still there.',
+      'Press and hold a cover (or right-click it) for a peek, with Favourite, Bookmark, Add to a list, Lend and more.',
+      'A small celebration when you finish a book, a series or a shelf check, and goal rings that fill. The header stays at the top, and pulling a page down syncs.',
+    ],
+  },
+  {
     at: '2026-12-23T14:20',
     notes: [
       'The Archive, at the top of Corrections & archives: every copy that was archived, when it left and why, and Bring back in one press.',

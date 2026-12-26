@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="handoff.css" />
     <link rel="stylesheet" href="dynamic.css" />
     <link rel="stylesheet" href="more.css" />
+    <link rel="stylesheet" href="motion.css" />
     <!-- The app's scripts, in the order they run. boot.js loads the catalog saved on this
          device and then starts them; the offline worker saves the same list. -->
     <link rel="preload" as="script" href="version.js" />
@@ -94,6 +95,10 @@
     <link rel="preload" as="script" href="space.js" />
     <link rel="preload" as="script" href="mending.js" />
     <link rel="preload" as="script" href="keeping.js" />
+    <link rel="preload" as="script" href="endless.js" />
+    <link rel="preload" as="script" href="opening.js" />
+    <link rel="preload" as="script" href="gestures.js" />
+    <link rel="preload" as="script" href="moments.js" />
     <link rel="preload" as="script" href="whats-new.js" />
     <link rel="preload" as="script" href="updates.js" />
     <link rel="preload" as="script" href="navigation.js" />
@@ -500,6 +505,13 @@
                 </svg>
               </button>
             </nav>
+            <!-- More of the list as it scrolls, and a rail to jump along it (endless.js). -->
+            <div id="more-cards" class="more-cards" hidden>
+              <p id="more-line" role="status"></p>
+              <button type="button" id="more-button" class="chip">Show more</button>
+            </div>
+            <nav id="rail" class="rail" aria-label="Jump along the list" hidden></nav>
+            <span id="rail-bubble" class="rail-bubble" aria-hidden="true" hidden></span>
           </section>
         </div>
       </section>
@@ -1921,8 +1933,47 @@
           <use href="#icon-close"></use>
         </svg>
       </button>
+      <!-- The one before and the next one of the list the page was opened from (opening.js). -->
+      <div id="detail-run" class="detail-run" hidden>
+        <button
+          type="button"
+          id="detail-prev"
+          aria-label="The one before"
+          title="The one before"
+          data-icon-button="only"
+        >
+          <svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#icon-previous"></use>
+          </svg>
+        </button>
+        <span id="detail-count" role="status"></span>
+        <button
+          type="button"
+          id="detail-next"
+          aria-label="The next one"
+          title="The next one"
+          data-icon-button="only"
+        >
+          <svg class="ui-icon" aria-hidden="true" focusable="false">
+            <use href="#icon-next"></use>
+          </svg>
+        </button>
+      </div>
       <div id="detail-body"></div>
     </dialog>
+    <!-- A copy at a glance, from a long press or a right-click on its cover (gestures.js). -->
+    <dialog id="peek" class="peek" aria-labelledby="peek-heading">
+      <div id="peek-body"></div>
+    </dialog>
+    <!-- What a row being swiped will do, in the room the row leaves (gestures.js). -->
+    <div id="swipe-label" class="swipe-label" aria-hidden="true" hidden></div>
+    <!-- Comes down with a finger that pulls the page from its top (gestures.js). -->
+    <div id="pull" class="pull" role="status" hidden>
+      <span class="pull-ring" aria-hidden="true"></span>
+      <span id="pull-words"></span>
+    </div>
+    <!-- A short celebration; the message that follows a save says the same aloud (moments.js). -->
+    <div id="moment" class="moment" aria-hidden="true" hidden></div>
     <dialog id="editor">
       <button class="close" aria-label="Close editor" title="Close editor" data-icon-button="only">
         <svg class="ui-icon" aria-hidden="true" focusable="false">
