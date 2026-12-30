@@ -117,6 +117,8 @@ function describeChange(h, title = 'a copy', collectionId = '') {
               (entry.rating === 1 ? ' star' : ' stars'),
             'reading',
           );
+        if (entry.review && entry.review !== old?.review)
+          return say(entry.name + ' reviewed ' + t, 'reading');
         if (entry.note && entry.note !== old?.note)
           return say(entry.name + ' left a note on ' + t, 'reading');
       }
@@ -262,6 +264,8 @@ function runOf(h) {
           );
         if (entry.rating && entry.rating !== old?.rating)
           return run('rated|' + key, (n) => entry.name + ' rated ' + copies(n));
+        if (entry.review && entry.review !== old?.review)
+          return run('reviewed|' + key, (n) => entry.name + ' reviewed ' + copies(n));
         if (entry.note && entry.note !== old?.note)
           return run('noted|' + key, (n) => entry.name + ' left notes on ' + copies(n));
       }

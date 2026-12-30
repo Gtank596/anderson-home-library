@@ -228,6 +228,9 @@ function validateBackup(x) {
             // A reader may also rate a copy, one to five stars.
             (n.rating !== undefined &&
               (!Number.isInteger(n.rating) || n.rating < 1 || n.rating > 5)) ||
+            // Write what they thought of it at more length (reviews.js).
+            (n.review !== undefined &&
+              (typeof n.review !== 'string' || !n.review.trim() || n.review.length > 4000)) ||
             // And say the year, or the day, they finished it.
             (n.finished !== undefined &&
               !(

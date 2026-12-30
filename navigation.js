@@ -22,6 +22,7 @@ const screens = {
   series: 'Series',
   review: 'Year in review',
   tidy: 'Loose ends',
+  libraries: 'Other libraries',
   wishes: 'Wish list',
   explore: 'Explore',
   join: 'Add a device',
@@ -32,7 +33,16 @@ const screens = {
   backup: 'Backups & sharing',
 };
 // The pages under More in the bottom bar, and the ones Settings leads to.
-const morePages = ['bookmarks', 'wishes', 'series', 'pretty', 'reading', 'review', 'tidy'];
+const morePages = [
+  'bookmarks',
+  'wishes',
+  'series',
+  'pretty',
+  'reading',
+  'review',
+  'tidy',
+  'libraries',
+];
 const settingsPages = ['checkup', 'profile', 'activity', 'backup', 'join', 'history'];
 // The page to open once the library is unlocked.
 let wantedScreen = 'home';
@@ -93,6 +103,7 @@ function selectView(name) {
   $('#series').hidden = view !== 'series';
   $('#review').hidden = view !== 'review';
   $('#tidy').hidden = view !== 'tidy';
+  $('#libraries').hidden = view !== 'libraries';
   $('#settings').hidden = view !== 'settings';
   $('#profile').hidden = view !== 'profile';
   $('#history').hidden = view !== 'history';
@@ -112,6 +123,8 @@ function selectView(name) {
     drawPicks();
   }
   if (view === 'history') renderHistory();
+  // What is kept of the linked libraries is shown, and looked at again (libraries.js).
+  if (view === 'libraries' && typeof openLibrariesPage === 'function') openLibrariesPage();
   if (view === 'profile') {
     // The names to choose from are the readers the library already knows.
     updateReadingMenus();

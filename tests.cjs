@@ -1153,6 +1153,9 @@ var filled=migrateHandoff(begun);`);
     'look.js',
     'review.js',
     'reading-room.js',
+    'reviews.js',
+    'recipes.js',
+    'libraries.js',
     'shop.js',
     'together.js',
     'copy-page.js',
@@ -4552,7 +4555,7 @@ var filled=migrateHandoff(begun);`);
     );
     assert.equal(
       hs('JSON.stringify(sharedMain(whole))'),
-      '{"wishes":[],"version":3,"catalogRevision":"2030-01-15","records":[]}',
+      '{"wishes":[],"version":4,"catalogRevision":"2030-01-15","records":[]}',
     );
     assert.equal(
       hs('JSON.stringify(sharedWhole(sharedMain(whole), whole.history)) === JSON.stringify(whole)'),
@@ -4568,13 +4571,13 @@ var filled=migrateHandoff(begun);`);
     // The layouts before this one are read too: the history inside the file, or beside it.
     assert.equal(
       hs(
-        '[1, 2, 3].map(v => sharedWhole({ ...sharedMain(whole), version: v }, whole.history).history.length).join()',
+        '[1, 2, 3, 4].map(v => sharedWhole({ ...sharedMain(whole), version: v }, whole.history).history.length).join()',
       ),
-      '2,2,2',
+      '2,2,2,2',
     );
     // A file this app cannot read is refused, and one from a newer app says to update.
     assert.throws(
-      () => hs('sharedWhole({ ...whole, version: 4 }, [])'),
+      () => hs('sharedWhole({ ...whole, version: 5 }, [])'),
       /newer version of this app/,
     );
     assert.throws(
@@ -5059,7 +5062,7 @@ var filled=migrateHandoff(begun);`);
     );
     assert.equal(
       go('sharedMain(lockedLibrary).version + "|" + sharedMain(lockedLibrary).locks.length'),
-      '3|1',
+      '4|1',
     );
     assert.match(script('index.html'), /id="parent-card"/);
     assert.match(script('index.html'), /<dialog id="parent-dialog"/);
@@ -5282,7 +5285,7 @@ var filled=migrateHandoff(begun);`);
     );
     assert.match(
       go("syncReportAbout().join(' / ')"),
-      /^Anderson Home Library · version [0-9a-f]+ · layout 3 \/ No parent code · \d+ copies · \d+ history entries$/,
+      /^Anderson Home Library · version [0-9a-f]+ · layout 4 \/ No parent code · \d+ copies · \d+ history entries$/,
     );
 
     // What was read back against what was written: the same, or how it differs.
@@ -6733,6 +6736,617 @@ var filled=migrateHandoff(begun);`);
     console.log(
       'PASS: how a loan stands against its due date, what more time comes to, a loan as a card, the people and who is late, how far Loose ends has come, whose turn it is one at a time, and what a finger may do once a kind is switched off.',
     );
+  }
+
+  // ---- Reviews, recipes and other libraries ----------------------------------------
+  {
+    const x = withCatalog();
+    x.load(...everyPage.slice(0, everyPage.indexOf('space.js')), 'photo-sync.js');
+    x.load(...everyPage.slice(everyPage.indexOf('space.js')));
+    const go = x.run;
+    go('var said = []; toast = (words) => said.push(words); confirm = () => true');
+    // What tells a catalog file from anything else is in boot.js, which the page runs first.
+    go(script('boot.js').match(/function validCatalog\(c\) \{[\s\S]*?\n\}\n/)[0]);
+
+    // A review is a reader's own words at more length, tidied and kept to a length.
+    assert.equal(
+      go("reviewText('  Loved it.\\r\\n\\r\\n\\r\\n\\r\\nTwice.  ')"),
+      'Loved it.\n\nTwice.',
+    );
+    assert.equal(go("reviewText('x'.repeat(5000)).length"), 2000);
+    go(
+      "var book = lendable().find((r) => !r.collectionId); setReaderStatus(book.id, 'Ann', 'Finished'); setReaderRating(book.id, 'Ann', 4)",
+    );
+    assert.equal(
+      go("setReaderReview(book.id, 'Ann', 'A slow start, then I could not stop.')"),
+      true,
+    );
+    go(
+      'var entry = () => state.records.find((r) => r.id === book.id).readers.find((n) => n.name === "Ann")',
+    );
+    assert.equal(
+      go("[entry().status, entry().rating, entry().review].join('|')"),
+      'Finished|4|A slow start, then I could not stop.',
+    );
+    assert.equal(go('validateBackup(structuredClone(state)).version'), 1);
+    // Changing the rating or the status keeps the review, and the other way about.
+    go("setReaderRating(book.id, 'Ann', 5); setReaderStatus(book.id, 'Ann', 'Reading')");
+    assert.equal(
+      go("entry().review + '|' + entry().rating + '|' + entry().status"),
+      'A slow start, then I could not stop.|5|Reading',
+    );
+    // A review alone is enough to keep a reader's entry, and it goes when the review does.
+    go("setReaderReview(book.id, 'Ben', 'Not for me.')");
+    assert.equal(
+      go('state.records.find((r) => r.id === book.id).readers.map((n) => n.name).join()'),
+      'Ann,Ben',
+    );
+    go("setReaderReview(book.id, 'Ben', '   ')");
+    assert.equal(
+      go('state.records.find((r) => r.id === book.id).readers.map((n) => n.name).join()'),
+      'Ann',
+    );
+    assert.equal(go("setReaderReview('no-such-copy', 'Ann', 'Words')"), false);
+    // The reviews of a copy, this device's reader first; what is written is never markup.
+    go("setReaderReview(book.id, 'Zed', '<b>Bold</b> claims & little else.')");
+    assert.equal(
+      go(
+        "copyReviews(state.records.find((r) => r.id === book.id), 'Zed').map((n) => n.name + ':' + n.mine).join()",
+      ),
+      'Zed:true,Ann:false',
+    );
+    go("var drawn = reviewsHtml(state.records.find((r) => r.id === book.id), 'Zed', false)");
+    assert.equal(
+      go(
+        "drawn.includes('&lt;b&gt;Bold&lt;/b&gt; claims &amp; little else.') && !drawn.includes('<b>Bold')",
+      ),
+      true,
+    );
+    assert.equal(go("drawn.includes('data-review-write') && !drawn.includes('<form')"), true);
+    assert.equal(
+      go(
+        "reviewsHtml(state.records.find((r) => r.id === book.id), 'Zed', true).includes('name=\"review\"')",
+      ),
+      true,
+    );
+    // A device that is nobody's reads them and is offered nothing to write.
+    assert.equal(
+      go(
+        "reviewsHtml(state.records.find((r) => r.id === book.id), '', false).includes('data-review-write')",
+      ),
+      false,
+    );
+    assert.equal(go("reviewsHtml({ id: 'n', data: {}, readers: [] }, '', false)"), '');
+    assert.equal(
+      go(
+        "reviewIsLong('short') + ':' + reviewIsLong('x'.repeat(481)) + ':' + reviewIsLong('a\\n'.repeat(9))",
+      ),
+      'false:true:true',
+    );
+    // A review that is too long, or empty, is not a valid library.
+    assert.throws(
+      () =>
+        go(
+          "(() => { const s = structuredClone(state); s.records.find((r) => r.id === book.id).readers[0].review = 'x'.repeat(4001); validateBackup(s); })()",
+        ),
+      /Invalid reader notes/,
+    );
+    assert.throws(
+      () =>
+        go(
+          "(() => { const s = structuredClone(state); s.records.find((r) => r.id === book.id).readers[0].review = ' '; validateBackup(s); })()",
+        ),
+      /Invalid reader notes/,
+    );
+    // A kid's device may review as its own reader, and not as someone else.
+    assert.equal(
+      go(
+        "(() => { const s = structuredClone(state); s.records.find((r) => r.id === book.id).readers.find((n) => n.name === 'Ann').review = 'Mine.'; return kidRefuses(state, s, 'Ann'); })()",
+      ),
+      '',
+    );
+    assert.notEqual(
+      go(
+        "(() => { const s = structuredClone(state); s.records.find((r) => r.id === book.id).readers.find((n) => n.name === 'Ann').review = 'Not mine.'; return kidRefuses(state, s, 'Zed'); })()",
+      ),
+      '',
+    );
+
+    // ---- Recipes ----
+    // The collection: text of several lines for what goes in and how it is made.
+    go("var recipes = { ...templateSchema('recipes'), id: 'set-recipes' }");
+    assert.equal(
+      go(
+        "recipes.name + '|' + recipes.icon + '|' + recipes.cover + '|' + recipes.fields.filter((f) => f.type === 'lines').map((f) => f.id).join()",
+      ),
+      'Recipes|recipe|cover|ingredients,method,notes',
+    );
+    assert.equal(
+      go(
+        "fieldTypes.includes('lines') + ':' + fieldTypeName('lines') + ':' + fieldTypeName('photo') + ':' + ('recipe' in collectionIcons) + ':' + doneWordsFor.recipe.done",
+      ),
+      'true:Long text:Photo:true:Made it',
+    );
+    assert.equal(
+      go(
+        'isRecipeSet(recipes) + ":" + isRecipeSet(templateSchema("games")) + ":" + isRecipeSet(undefined)',
+      ),
+      'true:false:false',
+    );
+    const k1 = 'item-photo/11111111-1111-4111-8111-111111111111',
+      k2 = 'item-photo/22222222-2222-4222-8222-222222222222',
+      k3 = 'item-photo/33333333-3333-4333-8333-333333333333';
+    go(`var k1 = '${k1}', k2 = '${k2}', k3 = '${k3}'`);
+    go(
+      "var method = ['Dough:', '1. Mix the flour and water.', '- Knead for ten minutes.', '[photo:' + k1 + '] Smooth and springy', '', 'Bake:', 'Step 3: Bake until golden.'].join('\\n')",
+    );
+    // A method in parts: headings, steps without the numbers they were typed with, photos.
+    assert.equal(
+      go("recipeParts(method).map((p) => p.kind + '=' + (p.key ? 'K ' : '') + p.text).join(' / ')"),
+      'head=Dough / item=Mix the flour and water. / item=Knead for ten minutes. / photo=K Smooth and springy / head=Bake / item=Bake until golden.',
+    );
+    assert.equal(go('photoKeysIn(method).join()'), k1);
+    assert.equal(
+      go(
+        "photoKeysIn('No photos here.\\n[photo:nothing]').length + ':' + photoKeysIn(undefined).length",
+      ),
+      '0:0',
+    );
+    // The form shows a photo's line as [Photo 1] and puts the photo back on saving.
+    go('var shown = photoLinesShown(method)');
+    assert.equal(
+      go("shown.text.split('\\n')[3] + '|' + shown.keys.join()"),
+      '[Photo 1] Smooth and springy|' + k1,
+    );
+    assert.equal(go("shown.text.includes('item-photo')"), false);
+    assert.equal(
+      go('photoLinesKept(shown.text, shown.keys) === method.replace("\\n\\n", "\\n\\n")'),
+      true,
+    );
+    // Moved, its caption changed, a number that stands for nothing, and one named twice.
+    assert.equal(
+      go(
+        "photoLinesKept('[Photo 1] First\\r\\nStir.\\n[photo 2]\\n[Photo 1] again\\n[Photo 9] none\\n\\n\\n\\nEnd.  ', [k1, k2])",
+      ),
+      `[photo:${k1}] First\nStir.\n[photo:${k2}]\n\nEnd.`,
+    );
+    assert.equal(go("photoLinesKept('Just words.', [])"), 'Just words.');
+    // Photos put in where they were asked for, moved, captioned and taken out.
+    assert.equal(
+      go(
+        "recipeParts(methodWithPhotos('One.\\nTwo.', 1, [k2, k3])).map((p) => p.kind[0] + (p.key ? p.key.slice(11, 12) : '')).join()",
+      ),
+      'i,p2,p3,i',
+    );
+    assert.equal(
+      go("recipeParts(methodWithPhotos('One.', undefined, [k2])).map((p) => p.kind).join()"),
+      'item,photo',
+    );
+    assert.equal(
+      go("recipeParts(methodWithPhotos('', 0, [k2])).map((p) => p.kind).join()"),
+      'photo',
+    );
+    go("var m2 = methodWithPhotos('One.\\nTwo.', 1, [k2])");
+    assert.equal(
+      go("recipeParts(methodPhotoChanged(m2, 1, 'up')).map((p) => p.kind).join()"),
+      'photo,item,item',
+    );
+    assert.equal(
+      go("recipeParts(methodPhotoChanged(m2, 1, 'down')).map((p) => p.kind).join()"),
+      'item,item,photo',
+    );
+    assert.equal(
+      go(
+        "methodPhotoChanged(methodPhotoChanged(m2, 1, 'down'), 2, 'down') === methodPhotoChanged(m2, 1, 'down')",
+      ),
+      true,
+    );
+    assert.equal(
+      go("methodPhotoChanged(m2, 1, 'caption', '  Ready   to roll ').split('\\n')[1]"),
+      `[photo:${k2}] Ready to roll`,
+    );
+    assert.equal(go("methodPhotoChanged(m2, 1, 'remove')"), 'One.\nTwo.');
+    // Something that is not a photo is left as it is.
+    assert.equal(go("methodPhotoChanged(m2, 0, 'remove') === m2"), true);
+
+    // The page. With no photos there is nothing where they would be.
+    go(
+      "var plain = { id: 'item-soup', collectionId: 'set-recipes', deleted: false, data: { Title: 'Leek <soup>', course: 'Main', serves: '4', time: '40 min', ingredients: 'Soup:\\n3 leeks\\n1 potato', method: 'Slice.\\nSimmer.' } }",
+    );
+    go('var sheet = recipeHtml(plain, recipes, { marks: false })');
+    assert.equal(
+      go(
+        "['<img', 'recipe-hero', 'recipe-photo', 'step-slot', 'figure'].some((w) => sheet.includes(w))",
+      ),
+      false,
+    );
+    assert.equal(go("sheet.includes('Leek &lt;soup&gt;') && !sheet.includes('<soup>')"), true);
+    assert.equal(
+      go(
+        "(sheet.match(/class=\"step\"/g) || []).length + ':' + (sheet.match(/data-tick=/g) || []).length + ':' + sheet.includes('has-both')",
+      ),
+      '2:2:true',
+    );
+    assert.equal(
+      go("sheet.includes('<li><span>Serves</span> 4</li>') && sheet.includes('Recipes · Main')"),
+      true,
+    );
+    // Nothing written yet says so, and offers the way to write it.
+    assert.equal(
+      go(
+        "recipeHtml({ id: 'e', data: { Title: 'Empty' } }, recipes, { marks: false }).includes('Nothing is written for this one yet')",
+      ),
+      true,
+    );
+    // With photos: the dish across the top, and each photo at its step with its caption.
+    go(
+      "var rich = { id: 'item-bread', collectionId: 'set-recipes', deleted: false, data: { Title: 'Bread', cover: k3, ingredients: 'Flour', method: method, notes: 'Keeps two days.' } }",
+    );
+    go(
+      "var urls = { [k1]: 'blob:one', [k3]: 'blob:three' }; sheet = recipeHtml(rich, recipes, { photoOf: (key) => urls[key] || '', marks: false })",
+    );
+    assert.equal(
+      go(
+        "sheet.includes('recipe-hero') && sheet.includes('src=\"blob:three\"') && sheet.includes('src=\"blob:one\"') && sheet.includes('<figcaption>Smooth and springy</figcaption>')",
+      ),
+      true,
+    );
+    assert.equal(
+      go(
+        "sheet.indexOf('Knead for ten minutes.') < sheet.indexOf('blob:one') && sheet.indexOf('blob:one') < sheet.indexOf('Bake until golden.')",
+      ),
+      true,
+    );
+    assert.equal(go("sheet.includes('Keeps two days.')"), true);
+    // A photo that has not reached this device takes no room; arranging shows where it is.
+    go("sheet = recipeHtml(rich, recipes, { photoOf: () => '', marks: false })");
+    assert.equal(
+      go("sheet.includes('recipe-photo') + ':' + sheet.includes('recipe-hero')"),
+      'false:false',
+    );
+    go(
+      "sheet = recipeHtml(rich, recipes, { photoOf: (key) => urls[key] || '', arranging: true, marks: false })",
+    );
+    assert.equal(
+      go(
+        "(sheet.match(/data-slot=\"\\d+\"/g) || []).length + ':' + sheet.includes('data-photo-remove=\"3\"') + ':' + sheet.includes('data-caption=\"3\"') + ':' + sheet.includes('data-photo-up=\"3\"')",
+      ),
+      '7:true:true:true',
+    );
+    // A ticked ingredient is drawn ticked.
+    assert.equal(
+      go(
+        'recipeHtml(plain, recipes, { ticked: new Set([1]), marks: false }).match(/aria-pressed="(true|false)"/g).join()',
+      ),
+      'aria-pressed="false",aria-pressed="true"',
+    );
+
+    // In the library: a photo named in the method is in use, so syncing does not remove it.
+    go(
+      '(() => { const s = structuredClone(state); s.collections = [...(s.collections || []), recipes]; s.records.push(plain, rich); commit(s); })()',
+    );
+    assert.equal(go('validateBackup(structuredClone(state)).version'), 1);
+    assert.equal(go('[...itemPhotosInUse(state.records)].sort().join()'), [k1, k3].join());
+    assert.equal(
+      go(
+        "copyTitle(state.records.find((r) => r.id === 'item-bread')) + '|' + doneWords(state.records.find((r) => r.id === 'item-bread')).want",
+      ),
+      'Bread|Want to make',
+    );
+    // Moving and captioning through the app saves the method; a remove takes the key out.
+    assert.equal(go("changeRecipePhoto('item-bread', 3, 'caption', 'After kneading')"), true);
+    assert.equal(
+      go("state.records.find((r) => r.id === 'item-bread').data.method.split('\\n')[3]"),
+      `[photo:${k1}] After kneading`,
+    );
+    assert.equal(go("changeRecipePhoto('item-bread', 0, 'remove')"), false);
+    go(
+      'dropReplaced = (keys) => { said.push("dropped " + keys.join()); return Promise.resolve(); }',
+    );
+    assert.equal(go("changeRecipePhoto('item-bread', 3, 'remove')"), true);
+    assert.equal(
+      go(
+        "photoKeysIn(state.records.find((r) => r.id === 'item-bread').data.method).length + ':' + said.at(-1)",
+      ),
+      '0:dropped ' + k1,
+    );
+    assert.equal(go('[...itemPhotosInUse(state.records)].join()'), k3);
+    // The shared file's layout went up with this, so an older app updates before it syncs.
+    assert.equal(go('sharedLayout + ":" + sharedMain(state).version'), '4:4');
+
+    // ---- Other libraries ----
+    // Another household's files: a catalog, and a shared file over it.
+    go(`var theirCatalog = {
+      version: 1,
+      library: { books: [
+        { _source_row: 2, Title: 'Dune', Author: 'Frank Herbert', ISBN: '9780441172719', 'Shelf Code': 'A1', Notes: 'Behind the lamp' },
+        { _source_row: 3, Title: 'Emma', Author: 'Jane Austen', 'Shelf Code': 'A2' },
+        { _source_row: 4, Title: 'Gone', Author: 'Nobody' },
+      ], audits: {}, files: [] },
+      handoff: { revision: '2030-01-01', rows: { 3: { Title: 'Emma (annotated)' } }, historicalOnly: [4], added: [], placements: [], review: [], ownerDetails: [], displayNotes: [], directOwnerConfirmation: null, identityGroups: [] },
+    }`);
+    go(`var theirMain = {
+      version: sharedLayout,
+      collections: [{ ...templateSchema('recipes'), id: 'set-recipes' }, { ...templateSchema('games'), id: 'set-games' }],
+      wishes: [
+        { id: 'w1', title: 'Tidewater', author: 'Jonas Reed', edition: '', reason: 'Secret reason', found: false, wanter: 'Sam', top: true },
+        { id: 'w2', title: 'Found already', author: '', edition: '', reason: '', found: true },
+      ],
+      locks: [{ key: 'secret' }],
+      records: [
+        { id: 'source-row-2', deleted: false, data: { Title: 'Dune', Author: 'Frank Herbert', ISBN: '9780441172719', 'Shelf Code': 'A1', Notes: 'Behind the lamp' },
+          loan: { borrower: 'Private Person', date: '2026-12-01' },
+          readers: [{ name: 'Sam', status: 'Finished', note: 'a private note', rating: 5, review: 'The <best>.' }, { name: 'Lee', status: '', note: 'only a note' }] },
+        { id: 'copy-new', deleted: false, data: { Title: 'Persuasion', Author: 'Jane Austen' } },
+        { id: 'copy-gone', deleted: true, data: { Title: 'Archived' } },
+        { id: 'item-stew', collectionId: 'set-recipes', deleted: false, data: { Title: 'Stew', course: 'Main', method: 'Brown.\\n[photo:' + k1 + '] Browned\\nSimmer.', cover: k2 } },
+        { id: 'item-odd', collectionId: 'set-unknown', deleted: false, data: { Title: 'From nowhere' } },
+        { id: '', data: {} },
+        null,
+      ],
+    }`);
+    go('var theirs = linkedLibrary(theirCatalog, theirMain)');
+    // The copies shown: the catalog's with the shared file's over them; nothing archived.
+    assert.equal(
+      go('theirs.records.map((r) => r.id).sort().join()'),
+      'copy-new,item-stew,source-row-2,source-row-3',
+    );
+    assert.equal(
+      go(
+        "libraryParts(theirs).map((p) => p.name + ':' + p.records.map((r) => linkedTitle(theirs, r)).join('+')).join(' / ')",
+      ),
+      'Books:Dune+Emma (annotated)+Persuasion / Recipes:Stew',
+    );
+    // Only what is shown is kept: not who borrowed it, where it stands, notes, or the code.
+    go('var kept = JSON.stringify(theirs)');
+    assert.equal(
+      go(
+        "['Private Person', 'Behind the lamp', 'A1', 'a private note', 'only a note', 'Secret reason', 'secret', 'Found already', 'borrower'].filter((w) => kept.includes(w)).join()",
+      ),
+      '',
+    );
+    go("var dune = theirs.records.find((r) => r.id === 'source-row-2')");
+    assert.equal(
+      go("dune.onLoan + '|' + JSON.stringify(dune.readers)"),
+      'true|[{"name":"Sam","status":"Finished","rating":5,"review":"The <best>."}]',
+    );
+    assert.equal(
+      go('JSON.stringify(theirs.wishes)'),
+      '[{"title":"Tidewater","author":"Jonas Reed","edition":"","wanter":"Sam","top":true}]',
+    );
+    assert.equal(
+      go("JSON.stringify(linkedStars(dune)) + '|' + linkedStars(theirs.records[1])"),
+      '{"average":5,"count":1}|null',
+    );
+    // A library just begun, with no files yet, is an empty one.
+    assert.equal(
+      go('JSON.stringify(linkedLibrary(null, null))'),
+      '{"records":[],"collections":[],"wishes":[]}',
+    );
+    assert.equal(go('linkedLibrary(theirCatalog, null).records.length'), 2);
+    // Files that are not this app's, or from a newer one, are refused.
+    assert.throws(() => go('linkedLibrary({ version: 1 }, null)'), /not in the form/);
+    assert.throws(() => go('linkedLibrary(null, { version: 1, records: "x" })'), /not in the form/);
+    assert.throws(() => go('linkedLibrary(null, { version: 0, records: [] })'), /not in the form/);
+    assert.throws(
+      () =>
+        go(
+          'linkedLibrary(null, { version: sharedLayout, records: [], collections: [{ id: "bad" }] })',
+        ),
+      /not in the form/,
+    );
+    assert.throws(
+      () => go('linkedLibrary(null, { version: sharedLayout + 1, records: [] })'),
+      /newer version/,
+    );
+    // Searching one part of it, and what of theirs this library has too.
+    assert.equal(
+      go("searchLinked(theirs, libraryParts(theirs)[0].records, 'austen').map((r) => r.id).join()"),
+      'source-row-3,copy-new',
+    );
+    assert.equal(
+      go(
+        "searchLinked(theirs, libraryParts(theirs)[0].records, 'sam dune').length + ':' + searchLinked(theirs, libraryParts(theirs)[0].records, 'zzz').length",
+      ),
+      '1:0',
+    );
+    go(
+      "var ours = [{ id: 'm1', data: { Title: 'DUNE', Author: 'Herbert, Frank', ISBN: '0441172717' } }, { id: 'm2', data: { Title: 'Emma (Annotated)', Author: 'Jane Austen' } }, { id: 'm3', collectionId: 'set-r', data: { Title: 'stew' } }]",
+    );
+    assert.equal(go('mineLike(theirs, dune, ours).map((r) => r.id).join()'), 'm1');
+    assert.equal(
+      go(
+        "mineLike(theirs, theirs.records.find((r) => r.id === 'source-row-3'), ours).map((r) => r.id).join()",
+      ),
+      'm2',
+    );
+    assert.equal(
+      go("mineLike(theirs, theirs.records.find((r) => r.id === 'copy-new'), ours).length"),
+      0,
+    );
+    assert.equal(
+      go(
+        "mineLike(theirs, theirs.records.find((r) => r.id === 'item-stew'), ours, () => ({ name: 'recipes', title: 'Title' })).map((r) => r.id).join()",
+      ),
+      'm3',
+    );
+    // What the Bookstore says of a book another library has.
+    assert.equal(
+      go(
+        "elsewhereWords([{ name: 'Sam’s library', library: theirs }, { name: 'Unread', library: null }], '9780441172719', '', '')",
+      ),
+      'Sam’s library has it (out on loan there).',
+    );
+    assert.equal(
+      go(
+        "elsewhereWords([{ name: 'Sam’s library', library: theirs }], '', 'persuasion', 'austen')",
+      ),
+      'Sam’s library has it.',
+    );
+    assert.equal(
+      go("elsewhereWords([{ name: 'Sam’s library', library: theirs }], '', 'Middlemarch', '')"),
+      '',
+    );
+    // What a link needs before GitHub is asked.
+    assert.equal(go("linkProblem('Sam', 'owner/repo', 'key', [], 'me/mine')"), '');
+    assert.equal(
+      go(
+        "[linkProblem('', 'owner/repo', 'key'), linkProblem('Sam', 'repo', 'key'), linkProblem('Sam', 'owner/repo', ''), linkProblem('Sam', 'owner/repo', 'a b'), linkProblem('Sam', 'Me/Mine', 'key', [], 'me/mine'), linkProblem('Sam', 'owner/repo', 'key', [{ repo: 'Owner/Repo' }])].map((w) => !!w).join()",
+      ),
+      'true,true,true,true,true,true',
+    );
+
+    // As drawn. Everything of theirs says where it is, and has nothing to change it with.
+    go('var card = linkedCard(theirs, dune, 1)');
+    assert.equal(
+      go(
+        "['Out on loan', '★ 5', 'You have this too', 'data-linked=\"source-row-2\"'].every((w) => card.includes(w)) && !card.includes('Private')",
+      ),
+      true,
+    );
+    go(
+      "var view1 = libraryHtml('Sam’s <library>', { ...theirs, lookedAt: new Date().toISOString() }, { id: 'x', part: '', query: '', shown: 60 })",
+    );
+    assert.equal(
+      go(
+        "view1.includes('Sam’s &lt;library&gt;') && view1.includes('In another house, not on your shelves') && (view1.match(/role=\"tab\"/g) || []).length === 3 && (view1.match(/data-linked=/g) || []).length === 3",
+      ),
+      true,
+    );
+    assert.equal(
+      go(
+        "libraryHtml('S', { ...theirs, lookedAt: '' }, { id: 'x', part: 'set-recipes', query: '', shown: 60 }).includes('data-linked=\"item-stew\"')",
+      ),
+      true,
+    );
+    go(
+      "var wishesDrawn = libraryHtml('S', { ...theirs, lookedAt: '' }, { id: 'x', part: 'wishes', query: '', shown: 60 }, () => 0, (w) => w.title === 'Tidewater')",
+    );
+    assert.equal(
+      go(
+        "['Sam wishes for', 'Tidewater', 'Top wish', 'You have this'].every((w) => wishesDrawn.includes(w)) && !wishesDrawn.includes('data-linked=')",
+      ),
+      true,
+    );
+    go("var theirPage = linkedCopyHtml('Sam’s library', theirs, dune, { mine: [ours[0]] })");
+    assert.equal(
+      go(
+        "['At Sam’s library', 'It is out on loan from there just now', 'Readers there', 'The &lt;best&gt;.', 'data-mine=\"m1\"', 'Frank Herbert'].every((w) => theirPage.includes(w))",
+      ),
+      true,
+    );
+    assert.equal(
+      go(
+        "['<form', '<input', '<textarea', 'data-review-write', 'data-mark', 'edit-', 'remove-', 'Private'].some((w) => theirPage.includes(w))",
+      ),
+      false,
+    );
+    // A recipe of theirs reads as a recipe, its photos among the steps once they are here.
+    go(
+      "var stew = theirs.records.find((r) => r.id === 'item-stew'); theirPage = linkedCopyHtml('Sam’s library', theirs, stew, { photoOf: (key) => (key === k1 ? 'blob:theirs' : '') })",
+    );
+    assert.equal(
+      go(
+        "theirPage.includes('At Sam’s library') && theirPage.includes('class=\"recipe') && theirPage.includes('src=\"blob:theirs\"') && theirPage.includes('<figcaption>Browned</figcaption>') && !theirPage.includes('detail-marks')",
+      ),
+      true,
+    );
+    assert.equal(
+      go("linkedPhotoKeys(theirs, stew).join() + '|' + linkedPhotoKeys(theirs, dune).join()"),
+      k2 + '|source-row-2/Cover,source-row-2/Spine',
+    );
+    // The list: a kid's device sees the libraries and no way to link or unlink one.
+    go(
+      "var list = librariesListHtml([{ id: 'a', name: 'Sam’s library', library: { ...theirs, lookedAt: new Date().toISOString() } }], { parent: true })",
+    );
+    assert.equal(
+      go(
+        "['data-library=\"a\"', 'Books 3 · Recipes 1', 'looked at today', 'data-unlink', 'library-add', 'Read-only'].every((w) => list.includes(w))",
+      ),
+      true,
+    );
+    go(
+      "list = librariesListHtml([{ id: 'a', name: 'Sam', library: null }], { parent: false, trouble: new Map([['a', 'GitHub did not accept this key.']]) })",
+    );
+    assert.equal(
+      go(
+        "list.includes('disabled') && list.includes('GitHub did not accept this key.') && !list.includes('data-unlink') && !list.includes('library-add') && list.includes('data-look')",
+      ),
+      true,
+    );
+
+    // Asking GitHub: only ever a GET, with the library's own key, and never for the history.
+    const asked = [];
+    const files = {
+      '': { private: true },
+      '/contents/': [
+        { name: 'anderson-library-catalog.json', type: 'file', sha: 'c1' },
+        { name: 'anderson-library-sync.json', type: 'file', sha: 'm1' },
+        { name: 'history', type: 'dir', sha: 'h1' },
+        { name: 'photos', type: 'dir', sha: 'p1' },
+      ],
+    };
+    x.context.fetch = async (url, options = {}) => {
+      asked.push(
+        (options.method || 'GET') +
+          ' ' +
+          url.replace('https://api.github.com/repos/', '') +
+          ' ' +
+          options.headers.Authorization,
+      );
+      const path = url.replace('https://api.github.com/repos/sam/library', '');
+      if (x.context.failWith) return { ok: false, status: x.context.failWith };
+      if (path === '/contents/anderson-library-catalog.json')
+        return { ok: true, text: async () => JSON.stringify(go('theirCatalog')) };
+      if (path === '/contents/anderson-library-sync.json')
+        return { ok: true, text: async () => JSON.stringify(go('theirMain')) };
+      return { ok: true, json: async () => files[path] };
+    };
+    await (async () => {
+      go(
+        "var link = { id: 'L1', name: 'Sam’s library', repo: 'sam/library', key: 'github_pat_READONLYTEST' }",
+      );
+      const first = await go('fetchLibrary(link)');
+      assert.equal(
+        first.records.length + ':' + first.catalogSha + ':' + first.mainSha + ':' + first.photosSha,
+        '4:c1:m1:p1',
+      );
+      assert.equal(asked.length, 4);
+      assert.equal(
+        asked.every(
+          (a) => a.startsWith('GET sam/library') && a.endsWith('Bearer github_pat_READONLYTEST'),
+        ),
+        true,
+      );
+      assert.equal(
+        asked.some((a) => a.includes('history')),
+        false,
+      );
+      // Nothing has changed since: the files are not asked for again.
+      asked.length = 0;
+      x.context.had = first;
+      const again = await go('fetchLibrary(link, had)');
+      assert.equal(asked.length + ':' + again.records.length, '2:4');
+      // A key that has run out, a repository the key is not for, and no connection.
+      x.context.failWith = 401;
+      await assert.rejects(go('fetchLibrary(link)'), /did not accept this key/);
+      x.context.failWith = 404;
+      await assert.rejects(go('fetchLibrary(link)'), /would not show that repository/);
+      x.context.failWith = 0;
+      x.context.fetch = async () => {
+        throw Error('offline');
+      };
+      await assert.rejects(go('fetchLibrary(link)'), /could not be reached/);
+      // Nothing in the file can send anything.
+      const source = script('libraries.js');
+      assert.equal(/method\s*:|'PUT'|'POST'|'PATCH'|'DELETE'|\bbody\s*:/.test(source), false);
+      assert.equal((source.match(/\bfetch\(/g) || []).length, 1);
+      // And nothing of another library is put into this one.
+      assert.equal(/commit\(|state\.records\s*=|\.push\(.*state/.test(source), false);
+      console.log(
+        'PASS: a review beside a rating, a recipe’s steps and the photos among them, a tidy page with none, and another household’s library read without its private parts and with nothing that can change it.',
+      );
+    })();
   }
 
   // ---- The page itself ---------------------------------------------------------

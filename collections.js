@@ -608,7 +608,7 @@ function drawBuilder() {
         '<label>Type<select data-prop="type"' +
         (locked ? ' disabled' : '') +
         '>' +
-        fieldTypes.map((t) => optionTag(t, t[0].toUpperCase() + t.slice(1), f.type)).join('') +
+        fieldTypes.map((t) => optionTag(t, fieldTypeName(t), f.type)).join('') +
         '</select></label>' +
         (f.id === 'Title'
           ? ''
@@ -632,7 +632,8 @@ function drawBuilder() {
 }
 function drawLayout() {
   const visible = draftSet.fields.filter((f) => !f.hidden),
-    plain = visible.filter((f) => f.type !== 'photo'),
+    // What can stand on a card: not a photo, and not text of many lines.
+    plain = visible.filter((f) => f.type !== 'photo' && f.type !== 'lines'),
     images = visible.filter((f) => f.type === 'photo');
   if (!plain.some((f) => f.id === draftSet.title)) draftSet.title = 'Title';
   if (!images.some((f) => f.id === draftSet.cover)) draftSet.cover = '';
@@ -796,6 +797,29 @@ function itemInput(f, data) {
   }
   if (f.type === 'checkbox')
     return '<input type="checkbox" ' + name + (val === true ? ' checked' : '') + '>';
+  if (f.type === 'lines') {
+    // A photo set among the lines is shown as [Photo 1], and put back as it was on saving
+    // (recipes.js).
+    const shown = photoLinesShown(val);
+    return (
+      '<textarea ' +
+      name +
+      ' rows="' +
+      (f.id === 'notes' ? 3 : 7) +
+      '" data-photos="' +
+      esc(shown.keys.join(' ')) +
+      '">' +
+      esc(shown.text) +
+      '</textarea>' +
+      (f.id === 'ingredients' || f.id === 'method'
+        ? '<small class="field-hint">' +
+          (f.id === 'method'
+            ? 'One step on each line. A line that ends with a colon is a heading. Photos are added on the recipe’s own page.'
+            : 'One on each line. A line that ends with a colon is a heading.') +
+          '</small>'
+        : '')
+    );
+  }
   if (f.type === 'photo')
     return (
       (photoUrls.has(val)
@@ -893,6 +917,8 @@ function openItemEditor(schema, record = null, prefill = {}, continuing = false,
         if (f.type === 'photo') {
           if (input.files[0]) values[f.id] = await saveItemPhoto(input.files[0]);
         } else if (f.type === 'checkbox') values[f.id] = input.checked;
+        else if (f.type === 'lines')
+          values[f.id] = photoLinesKept(input.value, (input.dataset.photos || '').split(' '));
         else
           values[f.id] =
             f.type === 'number' && input.value !== '' ? input.valueAsNumber : input.value.trim();
@@ -909,9 +935,15 @@ function openItemEditor(schema, record = null, prefill = {}, continuing = false,
         };
         next.records.push(copy);
       }
-      const replaced = visible
-        .filter((f) => f.type === 'photo' && values[f.id])
-        .map((f) => copy.data[f.id]);
+      const replaced = [
+        ...visible.filter((f) => f.type === 'photo' && values[f.id]).map((f) => copy.data[f.id]),
+        // And the photos whose line was taken out of a text.
+        ...visible
+          .filter((f) => f.type === 'lines')
+          .flatMap((f) =>
+            photoKeysIn(copy.data[f.id]).filter((key) => !values[f.id].includes(key)),
+          ),
+      ];
       Object.assign(copy.data, values);
       if (barcode) copy.barcode = barcode;
       next.history.push({

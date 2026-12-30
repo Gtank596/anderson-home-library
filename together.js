@@ -17,6 +17,7 @@ const doneWordsFor = {
   puzzle: { done: 'Completed', want: 'Want to do', did: 'You completed it', things: 'puzzles' },
   game: { done: 'Played', want: 'Want to play', did: 'You played it', things: 'games' },
   music: { done: 'Listened', want: 'Want to hear', did: 'You listened to it', things: 'albums' },
+  recipe: { done: 'Made it', want: 'Want to make', did: 'You made it', things: 'recipes' },
 };
 /** The words for a copy's collection: { done, want, did, things }. */
 function doneWords(r) {
@@ -312,6 +313,17 @@ function drawExplore() {
         ' on the Pretty Side',
     ],
     ['tidy', 'checksave', 'Loose ends', typeof looseEndLine === 'function' ? looseEndLine() : ''],
+    [
+      'libraries',
+      'libraries',
+      'Other libraries',
+      typeof libraryLinks === 'function' && libraryLinks().length
+        ? libraryLinks()
+            .map((l) => l.name)
+            .slice(0, 3)
+            .join(' · ')
+        : 'Look through a library kept in another house',
+    ],
     [
       'review',
       'calendar',

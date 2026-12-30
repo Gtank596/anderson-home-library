@@ -4059,3 +4059,520 @@ button.series-cubby:focus-visible {
 .touch-choices small {
   color: var(--muted);
 }
+
+/* ---- Reviews (reviews.js) --------------------------------------------------------------
+   What readers wrote about a copy, under what everyone said of it. A long one is folded to
+   a few lines until it is asked for. */
+.reviews:empty {
+  display: none;
+}
+.reviews {
+  margin: 0.2rem 0 0.8rem;
+}
+.reviews h4 {
+  margin: 0.8rem 0 0.5rem;
+}
+.review {
+  margin: 0 0 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.review-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.35rem;
+}
+.review-stars {
+  margin-left: auto;
+  color: var(--gold);
+  letter-spacing: 0.08em;
+}
+.review-text {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.review.is-long:not(.is-open) .review-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+.review-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.link-like {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  min-height: 32px;
+  cursor: pointer;
+}
+.review-form label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.review-form textarea,
+#reader-form textarea {
+  width: 100%;
+  min-height: 7rem;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.5;
+}
+.review-count {
+  margin-left: auto;
+  color: var(--muted);
+}
+.room-reviews {
+  padding-left: 1.1rem;
+}
+
+/* ---- Recipes (recipes.js) --------------------------------------------------------------
+   A recipe's page: the dish's photo across the top when there is one, what goes in it
+   beside how it is made, and the family's photos among the steps. With no photos there is
+   nothing where they would be. */
+.long-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.field-hint {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-weight: 400;
+}
+#item-fields textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.5;
+}
+.recipe-hero {
+  width: auto;
+  margin: 0 0 1rem;
+}
+.recipe-hero .tile {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.recipe-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.recipe-hero-slot {
+  margin: 0 0 0.8rem;
+}
+.recipe-head .eyebrow {
+  margin: 0 2.8rem 0.2rem 0;
+  text-transform: uppercase;
+}
+.recipe-head h2 {
+  margin: 0 0 0.5rem;
+  font:
+    clamp(1.6rem, 4vw, 2.3rem) / 1.2 Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+:root[data-heads='sans'] .recipe-head h2 {
+  font-family: system-ui, sans-serif;
+}
+:root[data-heads='typed'] .recipe-head h2 {
+  font-family: ui-monospace, 'Courier New', monospace;
+}
+.recipe-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+.recipe-facts li {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+.recipe-facts span {
+  color: var(--muted);
+}
+.recipe-body {
+  display: grid;
+  gap: 1.4rem;
+  margin-top: 1.2rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 760px) {
+  .recipe-body.has-both {
+    grid-template-columns: minmax(13rem, 1fr) 2fr;
+    align-items: start;
+  }
+  .recipe-body.has-both .recipe-ingredients {
+    position: sticky;
+    top: 0.5rem;
+  }
+}
+.recipe-body h3 {
+  margin: 0 0 0.7rem;
+  color: var(--accent);
+  font: 600 0.75rem/1.4 system-ui;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.recipe-ingredients ul,
+.recipe-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recipe-body .step-head {
+  margin: 0.9rem 0 0.3rem;
+  color: var(--muted);
+  font: 600 0.85rem system-ui;
+}
+.recipe-body .step-head:first-child {
+  margin-top: 0;
+}
+.ingredient {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.35rem 0;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ingredient::before {
+  content: '';
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  translate: 0 0.12rem;
+}
+.ingredient[aria-pressed='true'] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.ingredient[aria-pressed='true']::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.recipe-steps {
+  counter-reset: step;
+}
+.recipe-steps .step {
+  position: relative;
+  margin: 0 0 0.9rem;
+  padding-left: 2.6rem;
+  line-height: 1.55;
+  counter-increment: step;
+}
+.recipe-steps .step::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.8rem;
+  height: 1.8rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+  font: 600 0.85rem system-ui;
+}
+.recipe-photo {
+  margin: 0.2rem 0 1.1rem;
+}
+.recipe-photo img {
+  display: block;
+  width: 100%;
+  max-height: 26rem;
+  object-fit: cover;
+  border-radius: 14px;
+}
+.recipe-photo figcaption {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.step-slot {
+  margin: 0 0 0.6rem;
+}
+.step-slot .chip,
+.recipe-hero-slot .chip {
+  border-style: dashed;
+}
+.photo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.photo-tools input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.recipe-empty {
+  margin-top: 1.2rem;
+  color: var(--muted);
+}
+.kid-device #recipe-photos {
+  display: none !important;
+}
+
+/* ---- Other libraries (libraries.js) ----------------------------------------------------
+   A library kept in another house. Everything of it carries the same band, so it is never
+   taken for something on these shelves. */
+#libraries .lede {
+  max-width: 44rem;
+  color: var(--muted);
+}
+.library-list {
+  display: grid;
+  gap: 0.8rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+.library-row {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.library-open {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.library-open > .ui-icon {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  color: var(--accent);
+}
+.library-open strong {
+  display: block;
+  font:
+    1.2rem/1.3 Georgia,
+    serif;
+}
+.library-open .small {
+  display: block;
+}
+.library-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+.library-trouble {
+  margin: 0.5rem 0 0;
+  color: var(--warn, #e0b050);
+}
+.library-none {
+  color: var(--muted);
+}
+.library-link,
+.library-key {
+  display: grid;
+  gap: 0.7rem;
+  max-width: 34rem;
+  margin-top: 1rem;
+}
+.library-link {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.library-link h3 {
+  margin: 0;
+}
+.library-link label,
+.library-key label {
+  display: grid;
+  gap: 0.25rem;
+}
+.key-input {
+  -webkit-text-security: disc;
+  font-family: ui-monospace, monospace;
+}
+.library-help {
+  max-width: 44rem;
+  margin-top: 1rem;
+  color: var(--muted);
+}
+.library-help summary {
+  cursor: pointer;
+}
+.library-help li {
+  margin: 0.3rem 0;
+}
+.elsewhere {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: 0.6rem 0 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.elsewhere > .ui-icon {
+  flex: none;
+  width: 1.8rem;
+  height: 1.8rem;
+  color: var(--accent);
+}
+.elsewhere h2 {
+  margin: 0;
+  font:
+    1.4rem/1.25 Georgia,
+    serif;
+}
+.elsewhere p {
+  margin: 0;
+  color: var(--muted);
+}
+.elsewhere p strong {
+  color: var(--text);
+}
+.library-item .elsewhere {
+  margin-right: 2.8rem;
+}
+.library-parts {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.library-parts .chip {
+  flex: none;
+}
+.library-parts .chip[aria-selected='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.library-search {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 30rem;
+}
+.linked-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.7rem;
+  margin: 0.6rem 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.linked-card {
+  display: flex;
+  gap: 0.8rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.linked-cover {
+  flex: none;
+  width: 3.6rem;
+}
+.linked-cover .tile-title {
+  padding: 0.3rem;
+  font-size: 0.55rem;
+}
+.linked-cover .tile-icon {
+  display: none;
+}
+.linked-text {
+  display: grid;
+  align-content: start;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.linked-text strong {
+  overflow-wrap: anywhere;
+}
+.linked-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+}
+.pill {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.pill-out {
+  border-color: color-mix(in srgb, var(--warn, #e0b050) 60%, transparent);
+  color: var(--warn, #e0b050);
+}
+.pill-mine {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
+}
+.linked-wishes ul {
+  padding: 0;
+  list-style: none;
+}
+.linked-wishes li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.linked-mine {
+  margin: 0 0 1rem;
+}
+.verdict-elsewhere {
+  margin-top: 0.4rem;
+  color: var(--accent);
+}

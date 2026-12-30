@@ -151,7 +151,8 @@ function drawVerdict() {
     box.hidden = true;
     return null;
   }
-  const verdict = storeVerdict(active(), state.wishes, isbn, title, author);
+  const verdict = storeVerdict(active(), state.wishes, isbn, title, author),
+    elsewhere = typeof elsewhereLine === 'function' ? elsewhereLine(isbn, title, author) : '';
   const button = (attribute, label) =>
     '<button type="button" class="row-action" ' + attribute + '>' + label + '</button>';
   // A book of ours in the hand can be lent, or taken back, from here (lending.js).
@@ -169,6 +170,8 @@ function drawVerdict() {
     esc(verdict.headline) +
     '</h2>' +
     (verdict.detail ? '<p>' + esc(verdict.detail) + '</p>' : '') +
+    // A library in another house that has it (libraries.js).
+    (elsewhere ? '<p class="verdict-elsewhere">' + esc(elsewhere) + '</p>' : '') +
     '<div class="verdict-actions">' +
     (verdict.kind === 'wished'
       ? button('data-found="' + esc(verdict.wishes[0].id) + '"', 'Found it')

@@ -174,6 +174,7 @@ function readerEntry(old, name, changes) {
     note: old?.note || '',
     rating: old?.rating,
     finished: old?.finished,
+    review: old?.review,
     ...changes,
   };
   return {
@@ -182,8 +183,12 @@ function readerEntry(old, name, changes) {
     note: all.note,
     ...(all.rating ? { rating: all.rating } : {}),
     ...(all.finished && all.status === 'Finished' ? { finished: all.finished } : {}),
+    // What they wrote about it at length (reviews.js).
+    ...(all.review ? { review: all.review } : {}),
   };
 }
+/** Whether a reader's entry says anything at all: one that does not is not kept. */
+const readerSays = (entry) => !!(entry.status || entry.note || entry.rating || entry.review);
 function readerForm(id) {
   const form = $('#reader-form');
   const record = state.records.find((r) => r.id === id);
@@ -196,6 +201,7 @@ function readerForm(id) {
     form.elements.status.value = entry?.status || '';
     form.elements.rating.value = entry?.rating || '';
     form.elements.note.value = entry?.note || '';
+    form.elements.review.value = entry?.review || '';
   }
   loadEntry();
   form.elements.reader.oninput = loadEntry;
@@ -210,11 +216,16 @@ function readerForm(id) {
     copy.readers = before.filter((n) => n !== old);
     const status = form.elements.status.value,
       rating = Number(form.elements.rating.value),
-      note = form.elements.note.value.trim();
-    if (status || note || rating)
-      copy.readers.push(
-        readerEntry(old, name, { name, status, note, rating: rating || undefined }),
-      );
+      note = form.elements.note.value.trim(),
+      review = reviewText(form.elements.review.value),
+      entry = readerEntry(old, name, {
+        name,
+        status,
+        note,
+        rating: rating || undefined,
+        review: review || undefined,
+      });
+    if (readerSays(entry)) copy.readers.push(entry);
     next.history.push({
       id,
       action: 'reader note',
@@ -323,8 +334,8 @@ function setReaderStatus(id, name, status) {
   const entry = readerEntry(old, name, { status });
   copy.readers = [
     ...before.filter((n) => readerKey(n.name) !== readerKey(name)),
-    // With no status, no note and no rating there is nothing left to keep.
-    ...(entry.status || entry.note || entry.rating ? [entry] : []),
+    // With no status, no note, no rating and no review there is nothing left to keep.
+    ...(readerSays(entry) ? [entry] : []),
   ];
   next.history.push({
     id,
@@ -373,8 +384,8 @@ function setReaderRating(id, name, rating, quiet = false) {
   const entry = readerEntry(old, name, { rating: rating || undefined });
   copy.readers = [
     ...before.filter((n) => readerKey(n.name) !== readerKey(name)),
-    // A reader with no status, no note and no rating has nothing left to say.
-    ...(entry.status || entry.note || rating ? [entry] : []),
+    // A reader with no status, no note, no rating and no review has nothing left to say.
+    ...(readerSays(entry) ? [entry] : []),
   ];
   next.history.push({
     id,

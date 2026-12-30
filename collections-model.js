@@ -1,5 +1,9 @@
 'use strict';
-const fieldTypes = ['text', 'number', 'date', 'photo', 'checkbox', 'choice'];
+// `lines` is text of several lines: a recipe's ingredients and method, or longer notes.
+const fieldTypes = ['text', 'number', 'date', 'photo', 'checkbox', 'choice', 'lines'];
+/** A field type as the collection's designer names it. */
+const fieldTypeName = (type) =>
+  type === 'lines' ? 'Long text' : type[0].toUpperCase() + type.slice(1);
 const collectionIcons = {
   puzzle: 'Puzzle',
   film: 'Movie',
@@ -9,6 +13,7 @@ const collectionIcons = {
   archive: 'Box',
   star: 'Star',
   music: 'Music',
+  recipe: 'Recipe',
 };
 function catalogField(id, label, type = 'text', choices = []) {
   return { id, label, type, choices, hidden: false };
@@ -247,6 +252,37 @@ function templateSchema(template) {
     );
     schema.cover = 'cover';
     schema.details = ['genre', 'players', 'status'];
+    return schema;
+  }
+  if (template === 'recipes') {
+    // A recipe is written here, not kept on a shelf: what goes in it, how it is made, and
+    // photos among the steps (recipes.js). `source` may name the cookbook it came from.
+    schema.name = 'Recipes';
+    schema.icon = 'recipe';
+    schema.fields.push(
+      catalogField('cover', 'Photo of the dish', 'photo'),
+      catalogField('course', 'Course', 'choice', [
+        'Breakfast',
+        'Starter',
+        'Main',
+        'Side',
+        'Dessert',
+        'Baking',
+        'Snack',
+        'Drink',
+        'Sauce',
+        'Other',
+      ]),
+      catalogField('serves', 'Serves'),
+      catalogField('time', 'Time'),
+      catalogField('source', 'From'),
+      catalogField('ingredients', 'Ingredients', 'lines'),
+      catalogField('method', 'Method', 'lines'),
+      catalogField('notes', 'Notes', 'lines'),
+      catalogField('favourite', 'Favourite', 'checkbox'),
+    );
+    schema.cover = 'cover';
+    schema.details = ['course', 'time', 'serves'];
     return schema;
   }
   const puzzle = template === 'puzzles';

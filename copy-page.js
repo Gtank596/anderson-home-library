@@ -226,7 +226,7 @@ function relatedSection(record) {
   );
 }
 const readerFormMarkup =
-  '<details class="copy-inline"><summary>Add or change a reader’s note</summary><form id="reader-form"><label>Reader<input name="reader" list="reader-names" maxlength="80" required></label><label>Reading status<select name="status"><option value="">Unrecorded</option><option>Want to read</option><option>Unread</option><option>Reading</option><option>Finished</option></select></label><label>Rating<select name="rating"><option value="">Not rated</option><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select></label><label>Family recommendation<input name="note" maxlength="280"></label><button>Save reader note</button></form></details>';
+  '<details class="copy-inline"><summary>Add or change a reader’s note</summary><form id="reader-form"><label>Reader<input name="reader" list="reader-names" maxlength="80" required></label><label>Reading status<select name="status"><option value="">Unrecorded</option><option>Want to read</option><option>Unread</option><option>Reading</option><option>Finished</option></select></label><label>Rating<select name="rating"><option value="">Not rated</option><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select></label><label>Family recommendation<input name="note" maxlength="280"></label><label>Review<textarea name="review" rows="4" maxlength="2000"></textarea></label><button>Save reader note</button></form></details>';
 function drawBookPage(r) {
   const id = r.id,
     b = r.data,
@@ -269,6 +269,7 @@ function drawBookPage(r) {
     (readers
       ? '<ul class="reader-lines">' + readers + '</ul>'
       : '<p>Nobody has said anything about this one yet.</p>') +
+    reviewsHolder(r) +
     readerFormMarkup +
     '<div id="loan-controls"></div></section>' +
     relatedSection(r) +
@@ -344,6 +345,9 @@ function drawBookPage(r) {
 }
 /** Something from another collection: the same page, with that collection's own fields. */
 function drawItemPage(copy) {
+  // A recipe has a page of its own shape (recipes.js).
+  if (typeof isRecipeSet === 'function' && isRecipeSet(catalogSchema(copy.collectionId)))
+    return drawRecipePage(copy, catalogSchema(copy.collectionId));
   const schema = catalogSchema(copy.collectionId),
     visible = schema.fields.filter((f) => !f.hidden && f.id !== schema.title),
     place = homeShelf(copy),
@@ -352,21 +356,25 @@ function drawItemPage(copy) {
     const v = copy.data[f.id];
     const photo = f.type === 'photo' && photoUrls.get(v);
     const value =
-      f.type !== 'photo'
-        ? esc(fieldDisplay(f, v))
-        : photo
-          ? '<a download="' +
-            esc(copy.id + '-' + f.id) +
-            '.jpg" href="' +
-            photo +
-            '"><img class="item-photo" src="' +
-            photo +
-            '" alt="' +
-            esc(f.label) +
-            '"></a>'
-          : v
-            ? 'Not on this device yet. It arrives as the library syncs.'
-            : '';
+      f.type === 'lines'
+        ? v
+          ? '<span class="long-text">' + esc(photoLinesShown(v).text) + '</span>'
+          : ''
+        : f.type !== 'photo'
+          ? esc(fieldDisplay(f, v))
+          : photo
+            ? '<a download="' +
+              esc(copy.id + '-' + f.id) +
+              '.jpg" href="' +
+              photo +
+              '"><img class="item-photo" src="' +
+              photo +
+              '" alt="' +
+              esc(f.label) +
+              '"></a>'
+            : v
+              ? 'Not on this device yet. It arrives as the library syncs.'
+              : '';
     return value ? '<dt>' + esc(f.label) + '</dt><dd>' + value + '</dd>' : '';
   };
   // A Steam app ID is shown as the way to the game on Steam, not as a number. Only a
@@ -427,6 +435,7 @@ function drawItemPage(copy) {
     (readers
       ? '<ul class="reader-lines">' + readers + '</ul>'
       : '<p>Nobody has said anything about this one yet.</p>') +
+    reviewsHolder(copy) +
     '<div id="loan-controls"></div></section>' +
     historyFold(copy) +
     '<div class="copy-actions">' +
@@ -484,6 +493,8 @@ function drawItemPage(copy) {
 function drawCopyPage(r) {
   if (r.collectionId) drawItemPage(r);
   else drawBookPage(r);
+  // What readers wrote about it, and the way to write one (reviews.js).
+  if (typeof wireReviews === 'function') wireReviews();
   // A new copy starts from the top, not from wherever the last one was left.
   $('#detail').scrollTop = 0;
 }

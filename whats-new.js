@@ -5,6 +5,16 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-30T10:30',
+    notes: [
+      'Recipes: a new kind of collection, with a page laid out to cook from. Write one line for each ingredient and each step, and press an ingredient to tick it off.',
+      'Add or arrange photos, on a recipe, sets your own photos between the steps, each with a caption. A recipe with no photos stays tidy: no empty frames.',
+      'Reviews: Write a review on anything you have read, watched, played or made. It is shown with your stars on its page and listed on your reader page.',
+      'Other libraries, under Explore: link a library kept in another house and look through its collections, ratings, reviews and wish lists. It always says the things are in another house, and nothing there can be changed from here.',
+      'Bookstore mode says when a linked library has the book you are holding.',
+    ],
+  },
+  {
     at: '2026-12-25T16:40',
     notes: [
       'Out on loan is cards now: each loan with its cover, who has it, and a pill that says how it stands, from “3 days late” to “Due tomorrow”.',

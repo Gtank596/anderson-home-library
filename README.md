@@ -23,6 +23,8 @@ It is a plain web page with no build step, no installation and no paid service.
 - [Latest activity](#latest-activity)
 - [Insights](#insights)
 - [Puzzles, movies and your own collections](#puzzles-movies-and-your-own-collections)
+- [Recipes](#recipes)
+- [Other libraries](#other-libraries)
 - [Check-up](#check-up)
 - [Corrections & archives](#corrections--archives)
 - [Backups & sharing](#backups--sharing)
@@ -139,6 +141,7 @@ Everyone else's reading moves to **The family is reading**. The reader is the sa
 | Series                 | `#/series`   | Every series in reading order, with what is missing               |
 | Year in review         | `#/review`   | A reader's or the family's year; and the library of all time      |
 | Loose ends             | `#/tidy`     | What is left to put right after scanning: doubles, strays, gaps   |
+| Other libraries        | `#/libraries` | A library kept in another house, to look through and not change  |
 | Settings               | `#/settings` | The way to the pages below                                        |
 | Check-up               | `#/checkup`  | How everything stands on this device, and what needs you          |
 | Profile                | `#/profile`  | Whose device it is, a reading goal, the look, the home panels     |
@@ -371,6 +374,8 @@ Things to know:
 
 On any book's page you can also set **Want to read**, **Reading** or **Finished** for any reader and save a note.
 
+**Reviews.** A rating can have words with it. On a device set to a reader, anything in any collection has **Write a review** on its page: a few lines or a few paragraphs, saved with that reader's stars and shown under the readers on that page, a long one folded until it is opened. **Change it** opens it again, and **Remove it** takes it away. The form for any reader's reading has a **Review** box as well. A reader's page lists **their reviews**, and Latest activity says who reviewed what. A kid's device writes its own reader's reviews and nobody else's.
+
 **Quick pass**, at the top of the Reading room, asks a reader what they have read, one book at a time and one press each: **Read this year**, **Read before**, **Reading now** or **Want to read**. It goes shelf by shelf in the order the books stand, one copy standing for every copy of the same book. A tick under a book of a series gives the same answer to the rest of the series still in the pile. **Skip** leaves a book for later, on this device only, and **Back** takes the latest answer back. Whatever has an answer has left the pile, so a pass can be stopped anywhere and picked up again. A book read this year counts towards the year's goal; one read before counts in no year, until its page is told when. At a keyboard the answers are also the keys 1 to 4.
 
 **What next?** works from ratings. In order, it suggests:
@@ -471,7 +476,7 @@ The catalog's original copies carry no date of their own, so "added" counts copi
 
 Open the picker at the top of the collection page to switch between Books, Puzzles and Movies, or to make your own.
 
-- **Create collection** starts from a blank layout or a template: Puzzles, Movies or Games. Fields can be text, number, date, photo, checkbox or choice. Choose which field is the card title, which photo is the cover, and up to three details to show on the card. The preview uses a saved item when there is one.
+- **Create collection** starts from a blank layout or a template: Puzzles, Movies, Games or Recipes (see [Recipes](#recipes)). Fields can be text, long text, number, date, photo, checkbox or choice. Choose which field is the card title, which photo is the cover, and up to three details to show on the card. The preview uses a saved item when there is one.
 - The Games template is for games bought to download: genre, how many play, a status, the platform, the day you got it, and ticks for all achievements and a favourite. It has no storage place, so its page counts games and how many are played instead of shelves and loans, and a game cannot be lent. A game that carries its **Steam app ID** (the number in its address in the Steam shop) has three links on its page. **Open in Steam** opens it in the Steam program, and is there on a computer only. **Steam store page** and **Steam news** open its page and its news in the Steam shop on the web, on any device; a phone set to open Steam's links in the Steam app shows them there.
 - **Fill in from Steam**, in a games collection's menu, reads the text of Steam's licences page: on Steam's website, **Account details**, then **View licenses and product key activations**, copied whole and pasted in. It gives each game it can name the day it was got, and lists what the account owns that is not in the collection, to be ticked and added. Nothing is sent anywhere and no password is asked for.
 - **Quick pass**, for a collection whose things have a **Status**: one thing at a time, with a button for each status and a tick for a favourite. It is in the collection's menu and beside the strip of stages, which says how many are left to sort.
@@ -492,6 +497,54 @@ Open the picker at the top of the collection page to switch between Books, Puzzl
 - Puzzles can record a missing piece and where the gap is.
 
 Books keeps its own specialized catalog, ISBN and reading tools. Every item in every collection has its own copy ID.
+
+## Recipes
+
+**Create collection → Recipes** makes a collection for the family's recipes: a photo of the dish, a course, how many it serves, how long it takes, who it is from, and three long texts: **Ingredients**, **Method** and **Notes**.
+
+- **Write one line for each ingredient and each step.** A line that ends with a colon (`Dough:`) becomes a heading. Steps are numbered for you, so a number typed in front of one is dropped.
+- **A recipe's page is laid out to cook from.** The dish's photo across the top when there is one, the facts under the title, the ingredients beside the method on a wide screen and above it on a phone. Press an ingredient to tick it off while you cook; the ticks are not saved.
+- **Add or arrange photos**, at the foot of the page, shows a **Photo here** button between every two steps, and one for the dish itself. Choose one photo or several: they are made smaller, as every photo is, and set into the method at that place. Each photo then has a caption to write, **Up** and **Down** to move it, and **Remove**. **Done with photos** puts the page back.
+- **A recipe with no photos has no empty frames.** The page is the title, the ingredients and the method, and nothing stands in for a picture that is not there.
+- In **Edit recipe**, a photo in the method shows as a line reading `[Photo 1]`, with its caption after it. Move that line to move the photo, and delete it to take the photo out.
+- A recipe can be put on a reader's list (**Want to make**), marked **Made it**, rated and reviewed like anything else.
+- On a kid's device a recipe can be read, ticked off, rated and reviewed; its text and its photos are a parent's to change.
+
+Any collection of your own can have **Long text** fields, for writing that runs to several lines.
+
+## Other libraries
+
+A second household can keep its own library with this same app, in its own private repository. Each household then **links** the other's and can look through it, knowing it is in another house.
+
+**What a linked library shows.** Its collections kept apart, as they are at home: Books, Puzzles, Recipes and whatever else that household made, each with its count and its own search. A book or a thing opens on a page of its own that says **At** that library, **in another house, not on your shelves**. The page has its details and photos, who there is reading it or has finished it, their stars and reviews, and whether it is **out on loan** there, without the borrower's name. The household's wish lists have a part of their own, and a wish for something you own says **You have this**. Something both houses own says **You have this too**, with a way to open yours. In Bookstore mode, a verdict adds which linked library has the book.
+
+**What it does not show, and cannot do.** Shelf codes and where things are kept, notes, borrowers' names, the reasons on wishes, the history and the parent code are left out. Nothing of a linked library is added to yours, counted in your numbers or sent to your repository. The app only ever reads a linked library: there is no button that changes one, and with a read-only key GitHub would refuse a change in any case.
+
+**Linking one** (More → Explore → Other libraries → **Link a library**) asks for three things: a name to show it under, its private repository as `owner/name`, and a **read-only key** its owner made for you.
+
+**Making a read-only key** is done by the library's owner, on GitHub, signed in to the account that holds the library:
+
+1. Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+2. Repository access: **Only select repositories**, and that library's private repository alone.
+3. Repository permissions: **Contents → Read-only**. Nothing else.
+4. Give it an expiry date, generate it, and pass it on privately together with the repository's name.
+
+Things to know:
+
+- **A read-only key reads the whole repository**, not only what this app shows. Give one only to people you would hand the whole library to, and revoke it on GitHub to end the link from your side.
+- **Links are kept on the device**, sealed with everything else it saves, and are not shared with the household's other devices. Link it again on each phone that should see it.
+- **It is looked at when you open the page**, if a quarter of an hour has passed since the last look, and whenever you press **Look again**. What was seen last stays on the device, so it can be browsed without a connection; the page says when it was last looked at.
+- **When a key runs out**, the page says so and goes on showing what it had. **New key** takes the replacement.
+- **Unlink** removes the library and its key from the device.
+- On a kid's device a linked library can be looked through; linking, unlinking and changing a key take a parent.
+
+**Setting up a second household.** Whoever owns the GitHub account can do all of it, so the other household needs no account of its own:
+
+1. Create a second **private** repository, initialized with a README. It needs no catalog file: a library started without one is filled by adding copies by hand.
+2. Make a key with **Contents → Read and write** for that repository alone (see [Backups & sharing](#backups--sharing)). The other household signs in with that repository's name and this key, on this same site.
+3. Make a read-only key for each direction: one for their repository, which you link at home, and one for yours, which they link there.
+
+The two libraries never write to each other. Each household changes only its own, by signing in to its own repository, and that rests on the keys: a household holds a read-and-write key for its own library and a read-only one for the other.
 
 ## Check-up
 
@@ -608,6 +661,7 @@ For whoever changes the code: `node stamp.cjs` writes the release's fingerprint 
 - **UPCitemdb** receives a product barcode when you scan or look one up in a non-book collection.
 - **Steam** learns which game you opened only when you press **Open in Steam**, **Steam store page** or **Steam news** on a game: the link carries that game's number and nothing else, and the app asks Steam for nothing by itself.
 - **GitHub** receives your shared file and your photos when you sign in, and only in the private repository you chose. The catalog is read from that same repository.
+- **A linked library** (see [Other libraries](#other-libraries)) is read from GitHub with the read-only key kept on the device. Nothing is sent to it.
 
 The published site holds the app only. The catalog, the original files and everything the family records stay on the family's devices and in the private repository.
 
@@ -686,7 +740,7 @@ When a device that already holds personal edits receives a newer catalog, it fir
 
 **Layout.** Every script is a plain file; there are no modules and no bundler. `index.html` lists the scripts. `vault.js` encrypts what the device saves; `boot.js` asks for the password when the device is locked, loads the catalog saved on it and then runs the other scripts in order. `app.js` holds the catalog, storage and filtering, `navigation.js` the pages, `family-sync.js` shared updates, and the other scripts one feature each. The last four are about movement and touch: `endless.js` (the collection as one list, and its rail), `opening.js` (a copy's page out of its cover), `gestures.js` (swipes, the peek, pull to sync, the header, and the switches for them) and `moments.js` (celebrations, rings and counts); their styles are in `motion.css`. `loan-cards.js` draws a loan as a card and writes the reminders. `qr-label-code.js` is third-party (see `QR-LICENSE.txt`).
 
-**The shared library.** `history-store.js` says how the library lies in the private repository: the shared file in layout 3, without the history, and the history in its monthly files. (Layout 2 was the same without the parent code, and layout 1 kept the history inside the file; both are still read.) A device's history meets the shared one by a three-way merge, so an entry removed from the repository is removed on every device at its next sync, and is not put back by one that still held it. An app refuses a layout later than it knows and never writes over it, so one that would drop the parent code, or not keep to it, cannot sync until it has taken the update. `freshStart`, in the same file, clears a history down to what the app still goes by: the latest check of each place, readers, loans and each copy's day of arrival. It writes finish days onto the readers' own entries first, and leaves one entry for each year with the numbers the Year in review shows. It has no button in the app; it is meant to be run over the repository's files.
+**The shared library.** `history-store.js` says how the library lies in the private repository: the shared file in layout 4, without the history, and the history in its monthly files. (Layout 3 was the same before reviews, long text fields and photos set inside a text; layout 2 had no parent code, and layout 1 kept the history inside the file. All three are still read.) A device's history meets the shared one by a three-way merge, so an entry removed from the repository is removed on every device at its next sync, and is not put back by one that still held it. An app refuses a layout later than it knows and never writes over it, so one that would drop the parent code, or remove photos it does not know are in use, cannot sync until it has taken the update. `freshStart`, in the same file, clears a history down to what the app still goes by: the latest check of each place, readers, loans and each copy's day of arrival. It writes finish days onto the readers' own entries first, and leaves one entry for each year with the numbers the Year in review shows. It has no button in the app; it is meant to be run over the repository's files.
 
 **No inline code.** The Content-Security-Policy blocks inline scripts, inline event handlers and inline styles. Put behaviour in a script file and appearance in a stylesheet.
 

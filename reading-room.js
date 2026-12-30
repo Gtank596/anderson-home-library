@@ -222,10 +222,7 @@ function setReaderNote(id, name, note) {
         .slice(0, 280),
     });
   if (old?.note === entry.note) return false;
-  copy.readers = [
-    ...before.filter((n) => n !== old),
-    ...(entry.status || entry.note || entry.rating ? [entry] : []),
-  ];
+  copy.readers = [...before.filter((n) => n !== old), ...(readerSays(entry) ? [entry] : [])];
   next.history.push({
     id,
     action: 'reader note',
@@ -322,6 +319,12 @@ function drawReadingRoom() {
   const records = active(),
     today = localDay(),
     { lists, notes } = profileLists(records, name),
+    // Everything they wrote a review of, books or not (reviews.js).
+    reviewed = lendable()
+      .filter((r) =>
+        (r.readers || []).some((n) => n.review && readerKey(n.name) === readerKey(name)),
+      )
+      .sort((a, b) => copyTitle(a).localeCompare(copyTitle(b))),
     mine = readerKey(name) === bookmarkReader();
   const when = new Map(
     finishes(state.history, records)
@@ -426,6 +429,26 @@ function drawReadingRoom() {
         '’s words</h4><ul>' +
         notes
           .map(({ record, note }) => '<li>' + copyLink(record) + ' ' + esc(note) + '</li>')
+          .join('') +
+        '</ul>'
+      : '') +
+    (reviewed.length
+      ? '<h4>' +
+        esc(name) +
+        '’s reviews</h4><ul class="room-reviews">' +
+        reviewed
+          .map(
+            (record) =>
+              '<li>' +
+              copyLink(record) +
+              ' ' +
+              esc(
+                '★'.repeat(
+                  record.readers.find((n) => readerKey(n.name) === readerKey(name)).rating || 0,
+                ),
+              ) +
+              '</li>',
+          )
           .join('') +
         '</ul>'
       : '');

@@ -72,7 +72,11 @@ function itemPhotosInUse(records) {
   for (const r of records)
     if (r.collectionId)
       for (const value of Object.values(r.data || {}))
-        if (typeof value === 'string' && value.startsWith('item-photo/')) used.add(value);
+        if (typeof value !== 'string') continue;
+        // A photo field holds the key itself; a recipe's text names its photos among the
+        // lines (recipes.js).
+        else if (value.startsWith('item-photo/')) used.add(value);
+        else for (const key of value.match(/item-photo\/[0-9a-f-]{36}/g) || []) used.add(key);
   return used;
 }
 /** Whether a photo has been replaced and nothing uses it. A book's photo never is. */
