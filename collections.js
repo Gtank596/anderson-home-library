@@ -693,7 +693,7 @@ function drawLayout() {
 $('#builder-template').onchange = (e) => {
   const name = $('#builder-name').value.trim();
   draftSet = templateSchema(e.target.value);
-  if (name && !['Puzzles', 'Movies', 'Games'].includes(name)) draftSet.name = name;
+  if (name && !['Puzzles', 'Movies', 'Games', 'Recipes'].includes(name)) draftSet.name = name;
   drawBuilder();
 };
 $('#builder-icon').onchange = (e) => {
@@ -877,6 +877,8 @@ function openItemEditor(schema, record = null, prefill = {}, continuing = false,
   $('#item-fields').innerHTML = visible
     .map((f) => '<label>' + esc(f.label) + itemInput(f, record?.data || prefill) + '</label>')
     .join('');
+  // A new recipe can be pasted whole and sorted into these boxes (cooking.js).
+  if (typeof pasteRecipeInto === 'function') pasteRecipeInto(schema, record, form);
   for (const button of $('#item-fields').querySelectorAll('[data-camera]'))
     button.onclick = () => {
       const f = visible.find((x) => x.id === button.dataset.camera);

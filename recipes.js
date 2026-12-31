@@ -90,9 +90,6 @@ const recipeText = (parts) =>
           : part.text,
     )
     .join('\n');
-/** Whether a collection's things are recipes: they have a method written in lines. */
-const isRecipeSet = (schema) =>
-  !!schema?.fields.some((f) => f.id === 'method' && f.type === 'lines' && !f.hidden);
 /**
  * A method with photos put in before its part number `at` (the end, when there is none):
  * the text to keep.
@@ -123,21 +120,31 @@ function methodPhotoChanged(text, at, how, value = '') {
 }
 
 // ---- The page ----------------------------------------------------------------------------
-// The recipe whose photos are being arranged, and the ingredients ticked off on the one
-// that is open. Neither is saved: a tick is for this time at the stove.
+// The recipe whose photos are being arranged, the ingredients ticked off on the one that
+// is open, and how many times over it is being made (cooking.js). None is saved: a tick, and
+// a recipe doubled, are for this time at the stove.
 let recipeArranging = '',
-  recipeTicked = { id: '', done: new Set() };
+  recipeTicked = { id: '', done: new Set() },
+  recipeMaking = { id: '', by: 1 };
 /**
  * A recipe's page. `photoOf` gives a photo's address on this device, or nothing when the
  * photo has not arrived; `arranging` adds the places a photo can go and what can be done
- * to each; `ticked` is the ingredients ticked off, by their number.
+ * to each; `ticked` is the ingredients ticked off, by their number; `by` is how many times
+ * over it is being made, which changes the amounts shown and nothing that is kept.
  */
 function recipeHtml(
   copy,
   schema,
   // `title` and `marks` are for a recipe of another library (libraries.js): its name as
   // that library gives it, and none of the buttons that mark a copy of this one.
-  { photoOf = () => '', arranging = false, ticked = new Set(), title = '', marks = true } = {},
+  {
+    photoOf = () => '',
+    arranging = false,
+    ticked = new Set(),
+    title = '',
+    marks = true,
+    by = 1,
+  } = {},
 ) {
   const d = copy.data,
     shown = (id) => schema.fields.some((f) => f.id === id && !f.hidden),
@@ -145,8 +152,14 @@ function recipeHtml(
     hero = schema.cover && shown(schema.cover) ? photoOf(d[schema.cover]) : '',
     ingredients = recipeParts(said('ingredients')).filter((part) => part.kind !== 'photo'),
     method = recipeParts(said('method')),
+    // Amounts can be made for more or fewer when an ingredient names one.
+    scalable =
+      !arranging &&
+      typeof scaleLine === 'function' &&
+      ingredients.some((part) => part.kind === 'item' && scaleLine(part.text, 2) !== part.text),
+    making = scalable ? by : 1,
     facts = [
-      ['Serves', said('serves')],
+      ['Serves', making === 1 ? said('serves') : scaleServes(said('serves'), making)],
       ['Time', said('time')],
       ['From', said('source')],
     ].filter(([, value]) => value),
@@ -237,6 +250,14 @@ function recipeHtml(
         facts.map(([k, v]) => '<li><span>' + k + '</span> ' + esc(v) + '</li>').join('') +
         '</ul>'
       : '') +
+    (scalable || (method.some((part) => part.kind === 'item') && !arranging)
+      ? '<div class="recipe-tools">' +
+        (scalable ? scaleChips(making) : '') +
+        (method.some((part) => part.kind === 'item') && !arranging && typeof openCook === 'function'
+          ? '<button type="button" class="chip bookcase-done" data-cook>Start cooking</button>'
+          : '') +
+        '</div>'
+      : '') +
     (!marks || copy.deleted || typeof detailMarks !== 'function' ? '' : detailMarks(copy)) +
     '</div>' +
     (ingredients.length || method.length
@@ -244,7 +265,13 @@ function recipeHtml(
         (ingredients.length && method.length ? ' has-both' : '') +
         '">' +
         (ingredients.length
-          ? '<section class="recipe-ingredients"><h3>Ingredients</h3><ul>' +
+          ? '<section class="recipe-ingredients"><h3>Ingredients</h3>' +
+            (making === 1
+              ? ''
+              : '<p class="small recipe-made">Amounts for ' +
+                scaleName(making) +
+                ' the recipe. The method reads as it was written.</p>') +
+            '<ul>' +
             ingredients
               .map((part) =>
                 part.kind === 'head'
@@ -254,7 +281,7 @@ function recipeHtml(
                     '" aria-pressed="' +
                     ticked.has(item++) +
                     '">' +
-                    esc(part.text) +
+                    esc(making === 1 ? part.text : scaleLine(part.text, making)) +
                     '</button></li>',
               )
               .join('') +
@@ -285,6 +312,7 @@ function recipeHtml(
 function drawRecipePage(copy, schema) {
   if (recipeArranging !== copy.id) recipeArranging = '';
   if (recipeTicked.id !== copy.id) recipeTicked = { id: copy.id, done: new Set() };
+  if (recipeMaking.id !== copy.id) recipeMaking = { id: copy.id, by: 1 };
   const arranging = recipeArranging === copy.id,
     readers = readerLines(copy);
   $('#detail-body').innerHTML =
@@ -292,6 +320,7 @@ function drawRecipePage(copy, schema) {
       photoOf: (key) => photoUrls.get(key) || '',
       arranging,
       ticked: recipeTicked.done,
+      by: recipeMaking.by,
     }) +
     '<section class="copy-part"><h3>' +
     esc(doneWords(copy).done) +
@@ -348,7 +377,14 @@ function drawRecipePage(copy, schema) {
       if (on) recipeTicked.done.add(n);
       else recipeTicked.done.delete(n);
       button.setAttribute('aria-pressed', on);
-    } else if (d.slot !== undefined) {
+    } else if (d.scale) {
+      recipeMaking = { id: copy.id, by: Number(d.scale) || 1 };
+      const top = $('#detail').scrollTop;
+      redraw();
+      $('#detail').scrollTop = top;
+    } else if (d.cook !== undefined)
+      openCook(copy, schema, { photoOf: (key) => photoUrls.get(key) || '', by: recipeMaking.by });
+    else if (d.slot !== undefined) {
       goingTo = d.slot === 'cover' ? 'cover' : Number(d.slot);
       $('#recipe-file').value = '';
       $('#recipe-file').click();

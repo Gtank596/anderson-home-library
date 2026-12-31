@@ -617,6 +617,18 @@ function drawToday() {
       panel('Tonight', tonight, ['#/reading', 'More ways to pick in the Reading room']),
     );
 
+  // What the family wrote about what they read and watched lately (reviews.js).
+  const written =
+    typeof reviewsBlock === 'function' ? reviewsBlock(everything, state.history, today) : '';
+  if (written)
+    put(
+      'reviews',
+      panel('Family reviews', '<ul>' + written + '</ul>', [
+        '#/reading',
+        'More in the Reading room',
+      ]),
+    );
+
   // What changed in the library in the last seven days, on any device (activity.js).
   const week = typeof weekBlock === 'function' ? weekBlock() : '';
   if (week)

@@ -63,7 +63,13 @@ function linkedCopy(record, schema) {
       status: libraryStatuses.includes(n.status) ? n.status : '',
       ...(Number.isInteger(n.rating) && n.rating >= 1 && n.rating <= 5 ? { rating: n.rating } : {}),
       ...(typeof n.review === 'string' && n.review.trim()
-        ? { review: n.review.slice(0, 4000) }
+        ? {
+            review: n.review.slice(0, 4000),
+            ...(typeof n.reviewed === 'string' && /^\d{4}-\d\d-\d\d$/.test(n.reviewed)
+              ? { reviewed: n.reviewed }
+              : {}),
+            ...(n.spoiler === true ? { spoiler: true } : {}),
+          }
         : {}),
     }))
     .filter((n) => n.status || n.rating || n.review);
@@ -237,6 +243,107 @@ function libraryHas(library, isbn, title, author) {
   if (exact.length || !bookstoreWords(title).length) return exact;
   return books.filter((r) => wordMatch(title, r.data.Title) && wordMatch(author, r.data.Author));
 }
+/**
+ * The copies of another library that are what a wish asks for: a book by its ISBN or the
+ * words of its title and author; anything else by its name, in a collection of the same name.
+ */
+function libraryHasWish(library, wish, schemaOf = catalogSchema) {
+  if (!wish.collectionId)
+    return libraryHas(library, wish.isbn || '', wish.title, wish.author || '');
+  const own = schemaOf(wish.collectionId);
+  if (!own) return [];
+  return library.records.filter((r) => {
+    const schema = linkedSchema(library, r);
+    return (
+      schema &&
+      norm(schema.name) === norm(own.name) &&
+      norm(linkedTitle(library, r)).trim() === norm(wish.title).trim()
+    );
+  });
+}
+/**
+ * Which linked libraries have what a wish asks for: [{ id, name, copies, out }], `out`
+ * when every copy there is on loan.
+ */
+function wishElsewhere(wish, libraries, schemaOf = catalogSchema) {
+  return libraries
+    .filter((l) => l.library)
+    .map(({ id, name, library }) => {
+      const copies = libraryHasWish(library, wish, schemaOf);
+      return { id, name, copies, out: copies.length > 0 && copies.every((r) => r.onLoan) };
+    })
+    .filter((l) => l.copies.length);
+}
+/**
+ * The words that ask another household for something of theirs. The app sends nothing:
+ * they are for whoever asks to copy and send themselves.
+ */
+function borrowAsk(title, author = '', from = '') {
+  return (
+    'Hi! I saw you have “' +
+    title +
+    '”' +
+    (author ? ' by ' + author : '') +
+    ' in your library. Could I borrow it sometime? No rush. Thank you!' +
+    (from ? '\n' + from : '')
+  );
+}
+/**
+ * What a search of this library finds in the linked ones: a group of rows for each that
+ * has something, [{ title, rows }], three rows at most and then one that opens the rest.
+ */
+function findLinked(text, libraries) {
+  if (norm(text).trim().length < 2) return [];
+  return libraries
+    .filter((l) => l.library)
+    .map(({ id, name, library }) => {
+      const typed = norm(text).trim(),
+        found = searchLinked(library, library.records, text).sort(
+          (a, b) =>
+            Number(norm(linkedTitle(library, b)).startsWith(typed)) -
+              Number(norm(linkedTitle(library, a)).startsWith(typed)) ||
+            linkedTitle(library, a).localeCompare(linkedTitle(library, b), undefined, {
+              numeric: true,
+            }),
+        );
+      return {
+        title: 'At ' + name,
+        rows: [
+          ...found.slice(0, 3).map((r) => ({
+            go: 'linked',
+            value: r.id,
+            area: id,
+            title: linkedTitle(library, r),
+            detail: [
+              'In another house',
+              linkedSchema(library, r)?.name || 'Books',
+              linkedLine(library, r),
+              r.onLoan ? 'Out on loan there' : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          })),
+          ...(found.length > 3
+            ? [
+                {
+                  go: 'library',
+                  value: id,
+                  area: text.trim(),
+                  title: 'All ' + found.length + ' at ' + name,
+                  detail: 'Opens their library with this search',
+                },
+              ]
+            : []),
+        ],
+      };
+    })
+    .filter((group) => group.rows.length);
+}
+/** Whether a library was last looked at on an earlier day than `now`, or never. */
+const libraryStale = (lookedAt, now = new Date()) => {
+  const at = new Date(lookedAt || NaN);
+  return isNaN(at) || localDay(at) !== localDay(now);
+};
 /** In a few words, which of the libraries have what the Bookstore form asks about. */
 function elsewhereWords(libraries, isbn, title, author) {
   return libraries
@@ -270,6 +377,19 @@ function readLibraries() {
     }),
   );
   return librariesRead;
+}
+let librariesKnown = false;
+/**
+ * Whether what is kept of the linked libraries has been read on this device. When it has
+ * not, it is read, and `then` is called once it is here.
+ */
+function librariesAtHand(then) {
+  if (librariesKnown || !libraryLinks().length) return true;
+  readLibraries().then(() => {
+    librariesKnown = true;
+    then?.();
+  });
+  return false;
 }
 /** The linked libraries with what is held of each, for the pages that look into them. */
 const librariesNow = () =>
@@ -438,13 +558,15 @@ let libraryOpen = { id: '', part: '', query: '', shown: 60 },
   libraryBusy = '',
   libraryTrouble = new Map(),
   libraryForm = { open: false, said: '' };
+// The day is this device's own: a time is kept by the world's clock, where an evening
+// here is already tomorrow.
 const whenWords = (iso) => {
-  const day = String(iso || '').slice(0, 10);
-  return !day
+  const at = new Date(iso || NaN);
+  return isNaN(at)
     ? ''
-    : day === localDay()
+    : localDay(at) === localDay()
       ? 'today'
-      : new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+      : at.toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
 };
 const libraryGlyph = (icon) =>
   '<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#icon-' +
@@ -668,7 +790,7 @@ function libraryHtml(name, library, open, owned = () => 0, ownedWish = () => fal
   );
 }
 /** A copy of another library, on a page that says where it is. Nothing on it can be changed. */
-function linkedCopyHtml(name, library, record, { mine = [], photoOf = () => '' } = {}) {
+function linkedCopyHtml(name, library, record, { mine = [], photoOf = () => '', by = 1 } = {}) {
   const schema = linkedSchema(library, record),
     title = linkedTitle(library, record),
     d = record.data,
@@ -702,7 +824,7 @@ function linkedCopyHtml(name, library, record, { mine = [], photoOf = () => '' }
     esc(name) +
     '</strong></p><p>In another house, not on your shelves.' +
     (record.onLoan ? ' It is out on loan from there just now.' : '') +
-    '</p></div></div>' +
+    '</p><p><button type="button" class="chip" data-ask>Ask to borrow</button></p></div></div>' +
     (mine.length
       ? '<p class="linked-mine">' +
         (mine.length === 1 ? 'You have this too' : 'You have ' + mine.length + ' of this too') +
@@ -730,7 +852,13 @@ function linkedCopyHtml(name, library, record, { mine = [], photoOf = () => '' }
                 .filter(Boolean)
                 .join(' · '),
             ) +
-            (n.review ? '<p class="review-text">' + esc(n.review) + '</p>' : '') +
+            (n.review
+              ? n.spoiler
+                ? '<div class="review is-spoiler"><p class="review-warning">This review gives the story away. <button type="button" class="link-like" data-review-spoiler>Read it anyway</button></p><p class="review-text">' +
+                  esc(n.review) +
+                  '</p></div>'
+                : '<p class="review-text">' + esc(n.review) + '</p>'
+              : '') +
             '</li>',
         )
         .join('') +
@@ -739,7 +867,7 @@ function linkedCopyHtml(name, library, record, { mine = [], photoOf = () => '' }
   if (recipe)
     return (
       where +
-      recipeHtml({ id: record.id, data: d }, schema, { photoOf, title, marks: false }) +
+      recipeHtml({ id: record.id, data: d }, schema, { photoOf, title, marks: false, by }) +
       said
     );
   return (
@@ -833,6 +961,56 @@ function loadLinkedCovers(open) {
   );
   tiles.forEach((tile) => seen.observe(tile));
 }
+// The copy of another library whose page is open: what its buttons need (see the dialog below).
+let linkedShown = null;
+/** The words to send, in a box to copy them from. */
+function openBorrowAsk(title, author, libraryName, out = false) {
+  openWorkbench(
+    'Ask to borrow',
+    '<div class="borrower-page"><p class="borrower-line">' +
+      esc('“' + title + '” is at ' + libraryName + '.') +
+      (out ? ' It is out on loan from there just now.' : '') +
+      '</p><p class="small">The app sends nothing: copy the words and send them yourself.</p>' +
+      '<textarea id="ask-words" rows="5" aria-label="What to send">' +
+      esc(borrowAsk(title, author, devicePref('reader') || '')) +
+      '</textarea><p><button type="button" id="ask-copy" class="chip bookcase-done">Copy the words</button> ' +
+      '<button type="button" id="ask-share" class="chip" hidden>Send it with…</button></p>' +
+      '<p id="ask-said" class="small" role="status"></p></div>',
+  );
+  const words = () => $('#ask-words').value;
+  $('#ask-copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(words());
+      $('#ask-said').textContent = 'Copied. Paste it into a message to them.';
+    } catch {
+      $('#ask-words').select();
+      $('#ask-said').textContent = 'Select the words and copy them.';
+    }
+  };
+  if (navigator.share) {
+    $('#ask-share').hidden = false;
+    $('#ask-share').onclick = () => navigator.share({ text: words() }).catch(() => {});
+  }
+}
+/**
+ * Goes to a linked library from somewhere else in the app: to one of its copies, or to the
+ * library searched for `query`.
+ */
+async function showLinked(linkId, recordId = '', query = '') {
+  await readLibraries();
+  const library = librariesHeld.get(linkId),
+    record = recordId && library?.records.find((r) => r.id === recordId);
+  if (!library) return navigate('libraries');
+  libraryOpen = {
+    id: linkId,
+    part: record ? record.collectionId || 'books' : '',
+    query,
+    shown: 60,
+  };
+  if (view === 'libraries') drawLibraries();
+  else navigate('libraries');
+  if (record) openLinkedCopy(recordId);
+}
 /** Opens a copy of the library that is open, on its own page. */
 async function openLinkedCopy(id) {
   const open = librariesNow().find((l) => l.id === libraryOpen.id && l.library),
@@ -848,13 +1026,16 @@ async function openLinkedCopy(id) {
         photoKeysIn(record.data[f.id]),
       ),
     ],
+    photoOf = (key) => held.urls.get(key) || '',
     draw = () => {
       $('#library-item-body').innerHTML = linkedCopyHtml(open.name, open.library, record, {
         mine: mineLike(open.library, record, lendable()),
-        photoOf: (key) => held.urls.get(key) || '',
+        photoOf,
+        by: linkedShown.by,
       });
       dialog.dataset.copy = id;
     };
+  linkedShown = { name: open.name, library: open.library, record, schema, photoOf, draw, by: 1 };
   draw();
   if (!dialog.open) dialog.showModal();
   // Its photos arrive after the page is up, and are put in when they do.
@@ -896,7 +1077,35 @@ async function lookAtLibrary(id, quiet = false) {
   } finally {
     libraryBusy = '';
     if (view === 'libraries') drawLibraries();
+    // The wish list says which wishes a linked library has.
+    else if (view === 'wishes' && typeof drawWishPage === 'function') drawWishPage();
   }
+}
+// When each library was last asked for by itself, so that one that cannot be reached is
+// not asked for over and over.
+const libraryTried = new Map();
+/**
+ * Looks again at every linked library that has not been looked at today: once a day, by
+ * itself, when the app is opened or come back to. Nothing is said unless the Libraries page
+ * is open; a library that cannot be read keeps what was here.
+ */
+async function lookAtStaleLibraries(now = new Date()) {
+  if (
+    !libraryLinks().length ||
+    (typeof appLocked !== 'undefined' && appLocked) ||
+    (typeof navigator !== 'undefined' && navigator.onLine === false)
+  )
+    return 0;
+  await readLibraries();
+  librariesKnown = true;
+  let looked = 0;
+  for (const link of libraryLinks()) {
+    if (!libraryStale(librariesHeld.get(link.id)?.lookedAt, now)) continue;
+    if (now - (libraryTried.get(link.id) || 0) < 60 * 60 * 1000) continue;
+    libraryTried.set(link.id, +now);
+    if (await lookAtLibrary(link.id, true)) looked++;
+  }
+  return looked;
 }
 /** Opening the page: what is kept is shown at once, and anything not looked at lately is looked at. */
 async function openLibrariesPage() {
@@ -1034,6 +1243,12 @@ if ($('#libraries-body') && typeof $('#libraries-body').addEventListener === 'fu
       }
     }, 180);
   });
+  // Once a day each linked library is looked at again without being asked: a little after
+  // the app opens, and when it is come back to.
+  setTimeout(() => lookAtStaleLibraries().catch(() => {}), 6000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) lookAtStaleLibraries().catch(() => {});
+  });
   const dialog = $('#library-item');
   const shut = dialog.querySelector('.close');
   if (shut) shut.onclick = () => dialog.close();
@@ -1043,7 +1258,26 @@ if ($('#libraries-body') && typeof $('#libraries-body').addEventListener === 'fu
     if (button.dataset.mine) {
       dialog.close();
       detail(button.dataset.mine);
-    } else if (button.dataset.tick !== undefined)
+    } else if (button.dataset.ask !== undefined && linkedShown)
+      openBorrowAsk(
+        linkedTitle(linkedShown.library, linkedShown.record),
+        linkedShown.schema ? '' : linkedShown.record.data.Author,
+        linkedShown.name,
+        !!linkedShown.record.onLoan,
+      );
+    else if (button.dataset.scale && linkedShown) {
+      // A recipe of theirs made for more or fewer, on this device only (cooking.js).
+      linkedShown.by = Number(button.dataset.scale) || 1;
+      const top = dialog.scrollTop;
+      linkedShown.draw();
+      dialog.scrollTop = top;
+    } else if (button.dataset.cook !== undefined && linkedShown?.schema)
+      openCook({ id: linkedShown.record.id, data: linkedShown.record.data }, linkedShown.schema, {
+        photoOf: linkedShown.photoOf,
+        by: linkedShown.by,
+        title: linkedTitle(linkedShown.library, linkedShown.record),
+      });
+    else if (button.dataset.tick !== undefined)
       // Ticking off an ingredient is for this time at the stove: nothing is saved.
       button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') !== 'true');
   });

@@ -171,7 +171,17 @@ detail = function (id) {
     },
     tile = mine && canGrow() ? tileOf(mine) : null;
   if (!tile) return show();
-  growBetween(tile, show, () => dialog.querySelector('.copy-hero-cover .tile'));
+  growBetween(
+    tile,
+    () => {
+      // The cover is this page's way in, for as long as it stays open: without the mark,
+      // the rise every dialog opens with would play once the cover had finished growing,
+      // and the page would blink out and in again (motion.css).
+      dialog.toggleAttribute('data-grown', true);
+      show();
+    },
+    () => dialog.querySelector('.copy-hero-cover .tile'),
+  );
 };
 
 // Only on the page itself: the tests' stand-in for it has no buttons to wire.
@@ -181,6 +191,8 @@ if ($('#detail-run') && $('#detail').querySelector('.close')) {
   $('#detail-prev').onclick = () => stepDetail(-1);
   $('#detail-next').onclick = () => stepDetail(1);
   dialog.querySelector('.close').onclick = closeCopyPage;
+  // The next time it opens, it may open plainly and rise like any other.
+  dialog.addEventListener('close', () => dialog.removeAttribute('data-grown'));
   // Escape closes it the same way.
   dialog.addEventListener('cancel', (e) => {
     e.preventDefault();

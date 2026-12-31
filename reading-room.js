@@ -311,6 +311,8 @@ function actionTile(r, note, action = '') {
 function drawReadingRoom() {
   const name = $('#reader-name').value.trim(),
     box = $('#profile-lists');
+  // What anyone in the family wrote lately (reviews.js), whoever's page is open.
+  if (typeof drawRoomReviews === 'function') drawRoomReviews();
   if (!name) {
     box.innerHTML =
       '<p>Choose a reader above to see what they are reading, what is on their list, and what to read next.</p>';
@@ -325,6 +327,7 @@ function drawReadingRoom() {
         (r.readers || []).some((n) => n.review && readerKey(n.name) === readerKey(name)),
       )
       .sort((a, b) => copyTitle(a).localeCompare(copyTitle(b))),
+    reviewOf = (record) => record.readers.find((n) => readerKey(n.name) === readerKey(name)),
     mine = readerKey(name) === bookmarkReader();
   const when = new Map(
     finishes(state.history, records)
@@ -443,9 +446,12 @@ function drawReadingRoom() {
               copyLink(record) +
               ' ' +
               esc(
-                '★'.repeat(
-                  record.readers.find((n) => readerKey(n.name) === readerKey(name)).rating || 0,
-                ),
+                [
+                  '★'.repeat(reviewOf(record).rating || 0),
+                  reviewDayWords(reviewOf(record).reviewed || ''),
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
               ) +
               '</li>',
           )

@@ -73,6 +73,7 @@
     <link rel="preload" as="script" href="reading-room.js" />
     <link rel="preload" as="script" href="reviews.js" />
     <link rel="preload" as="script" href="recipes.js" />
+    <link rel="preload" as="script" href="cooking.js" />
     <link rel="preload" as="script" href="libraries.js" />
     <link rel="preload" as="script" href="shop.js" />
     <link rel="preload" as="script" href="together.js" />
@@ -633,6 +634,8 @@
           Quick pass: say what you have read
         </button>
         <section id="profile-lists" aria-live="polite"></section>
+        <!-- The newest reviews by anyone in the family (reviews.js). -->
+        <section id="room-reviews" class="room-latest"></section>
         <button id="family-timeline">
           <svg class="ui-icon" aria-hidden="true"><use href="#icon-archive"></use></svg> Family
           activity timeline
@@ -1911,6 +1914,21 @@
           Save collection
         </button>
       </form>
+    </dialog>
+    <!-- A recipe a step at a time, with the screen kept awake (cooking.js). -->
+    <dialog id="cook" class="cook" aria-label="Cooking">
+      <button
+        type="button"
+        class="close"
+        aria-label="Stop cooking"
+        title="Stop cooking"
+        data-icon-button="only"
+      >
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <div id="cook-body"></div>
     </dialog>
     <dialog id="library-item" class="library-item">
       <button type="button" class="close" aria-label="Close" title="Close" data-icon-button="only">

@@ -74,6 +74,7 @@ const homePanelNames = {
   reading: 'Reading now',
   list: 'Your list',
   picked: 'Picked for you',
+  reviews: 'Family reviews',
   series: 'Nearly complete',
   pins: 'What you pinned',
   shelves: 'Your shelves',
@@ -231,6 +232,9 @@ function validateBackup(x) {
             // Write what they thought of it at more length (reviews.js).
             (n.review !== undefined &&
               (typeof n.review !== 'string' || !n.review.trim() || n.review.length > 4000)) ||
+            // With the day it was written, and whether it gives the story away.
+            (n.reviewed !== undefined && !validLoanDate(n.reviewed)) ||
+            (n.spoiler !== undefined && n.spoiler !== true) ||
             // And say the year, or the day, they finished it.
             (n.finished !== undefined &&
               !(
@@ -333,6 +337,8 @@ function commit(next, undoLabel, message, foreign = false) {
   const ticked = !foreign && typeof tickWishes === 'function' ? tickWishes(state, next) : [];
   try {
     if (!foreign) signHistory(next);
+    // A standard collection that has just been used is written down (collections-model.js).
+    keepStandardSets(next);
     const saved = JSON.stringify(next);
     const change = undoLabel ? { label: undoLabel, before: state, after: next } : null;
     if (!foreign) undoChange = change;

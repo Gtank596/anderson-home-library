@@ -1042,7 +1042,64 @@ var filled=migrateHandoff(begun);`);
       run("validateCatalogs({collections:[{...customFixture,details:['missing']}],records:[]})"),
     /card layout/,
   );
-  assert.equal(run("catalogSchemas([]).map(s=>s.name).join(',')"), 'Puzzles,Movies');
+  // Every library has Puzzles, Movies and Recipes without making them.
+  assert.equal(run("catalogSchemas([]).map(s=>s.name).join(',')"), 'Puzzles,Movies,Recipes');
+  assert.equal(
+    run("catalogSchemas(undefined).map(s=>s.id).join(',')"),
+    'set-puzzles,set-movies,set-recipes',
+  );
+  assert.equal(
+    run("isRecipeSet(catalogSchemas([])[2]) + ':' + catalogSchemas([])[2].icon"),
+    'true:recipe',
+  );
+  // A library that already made a recipe collection of its own is not given a second one...
+  assert.equal(
+    run(
+      "catalogSchemas([{ ...templateSchema('recipes'), id: 'set-own', name: 'Family recipes' }]).map(s=>s.name).join(',')",
+    ),
+    'Puzzles,Movies,Family recipes',
+  );
+  // ...any other collection of its own leaves the standard one where it is...
+  assert.equal(
+    run(
+      "catalogSchemas([{ ...templateSchema('games'), id: 'set-steam', name: 'Steam games' }]).map(s=>s.name).join(',')",
+    ),
+    'Puzzles,Movies,Recipes,Steam games',
+  );
+  // ...and once the standard one is in the library's own list, it stays beside another.
+  assert.equal(
+    run(
+      "catalogSchemas([{ ...templateSchema('recipes'), id: 'set-own', name: 'Baking' }, templateSchema('recipes')]).map(s=>s.name).join(',')",
+    ),
+    'Puzzles,Movies,Recipes,Baking',
+  );
+  // The first recipe, or the first wish for one, writes the standard collection into the
+  // library's list: a device on the release before this one finds it there.
+  assert.equal(
+    run(
+      "(() => { const x = { collections: [], records: [{ id: 'b1', data: { Title: 'A book' } }, { id: 'item-p', collectionId: 'set-puzzles', data: { Title: 'P' } }] }; keepStandardSets(x); return x.collections.length; })()",
+    ),
+    0,
+  );
+  assert.equal(
+    run(
+      "(() => { const x = { records: [{ id: 'item-r', collectionId: 'set-recipes', data: { Title: 'Soup' } }] }; keepStandardSets(x); keepStandardSets(x); validateCatalogs(x); return x.collections.map(s => s.id + ':' + s.name).join(); })()",
+    ),
+    'set-recipes:Recipes',
+  );
+  assert.equal(
+    run(
+      "(() => { const x = { records: [], wishes: [{ id: 'w', title: 'Stew', collectionId: 'set-recipes' }] }; keepStandardSets(x); return x.collections.length + ':' + (x.collections[0] !== catalogSchemas([])[2]); })()",
+    ),
+    '1:true',
+  );
+  // One a family renamed is left as it is.
+  assert.equal(
+    run(
+      "(() => { const x = { collections: [{ ...templateSchema('recipes'), name: 'Our kitchen' }], records: [{ id: 'item-r', collectionId: 'set-recipes', data: { Title: 'Soup' } }] }; keepStandardSets(x); return x.collections.map(s => s.name).join(); })()",
+    ),
+    'Our kitchen',
+  );
   // Games are a template of their own: what they are and how far along, and nowhere they
   // are kept. A collection of them is made from it, under any name.
   const steam = { ...run("templateSchema('games')"), id: 'set-steam', name: 'Steam games' };
@@ -1155,6 +1212,7 @@ var filled=migrateHandoff(begun);`);
     'reading-room.js',
     'reviews.js',
     'recipes.js',
+    'cooking.js',
     'libraries.js',
     'shop.js',
     'together.js',
@@ -2043,7 +2101,7 @@ var filled=migrateHandoff(begun);`);
   now("saveProfile({ hide: ['pick'], order: ['series', 'pick', 'no-such-panel'] })");
   assert.equal(
     now("homeLayout().map(p => p.name + (p.shown ? '' : '-off')).join()"),
-    'series,pick-off,review,collections,next,tonight,goal,due,reading,list,picked,pins,shelves,week,strip',
+    'series,pick-off,review,collections,next,tonight,goal,due,reading,list,picked,reviews,pins,shelves,week,strip',
   );
   assert.throws(
     () =>
@@ -7016,14 +7074,20 @@ var filled=migrateHandoff(begun);`);
     // A ticked ingredient is drawn ticked.
     assert.equal(
       go(
-        'recipeHtml(plain, recipes, { ticked: new Set([1]), marks: false }).match(/aria-pressed="(true|false)"/g).join()',
+        'recipeHtml(plain, recipes, { ticked: new Set([1]), marks: false }).match(/class="ingredient"[^>]*aria-pressed="(true|false)"/g).map((m) => m.slice(m.indexOf("aria"))).join()',
       ),
       'aria-pressed="false",aria-pressed="true"',
     );
 
     // In the library: a photo named in the method is in use, so syncing does not remove it.
-    go(
-      '(() => { const s = structuredClone(state); s.collections = [...(s.collections || []), recipes]; s.records.push(plain, rich); commit(s); })()',
+    // Saving the first recipes also writes the standard Recipes collection into the
+    // library's own list, once.
+    assert.equal(go("(state.collections || []).some((s) => s.id === 'set-recipes')"), false);
+    go('(() => { const s = structuredClone(state); s.records.push(plain); commit(s); })()');
+    go('(() => { const s = structuredClone(state); s.records.push(rich); commit(s); })()');
+    assert.equal(
+      go("state.collections.filter((s) => s.id === 'set-recipes').map((s) => s.name).join()"),
+      'Recipes',
     );
     assert.equal(go('validateBackup(structuredClone(state)).version'), 1);
     assert.equal(go('[...itemPhotosInUse(state.records)].sort().join()'), [k1, k3].join());
@@ -7345,6 +7409,463 @@ var filled=migrateHandoff(begun);`);
       assert.equal(/commit\(|state\.records\s*=|\.push\(.*state/.test(source), false);
       console.log(
         'PASS: a review beside a rating, a recipe’s steps and the photos among them, a tidy page with none, and another household’s library read without its private parts and with nothing that can change it.',
+      );
+    })();
+  }
+
+  // ---- Cooking from a recipe, reviews the family sees, and a linked library woven in ----
+  {
+    const x = withCatalog();
+    x.load(...everyPage.slice(0, everyPage.indexOf('space.js')), 'photo-sync.js');
+    x.load(...everyPage.slice(everyPage.indexOf('space.js')));
+    const go = x.run;
+    go('var said = []; toast = (words) => said.push(words); confirm = () => true');
+
+    // An amount made for more or fewer: whole numbers, fractions either way they are written,
+    // decimals kept as decimals, a range, and the word after it following along.
+    const scaled = (line, by) => go('scaleLine(' + JSON.stringify(line) + ', ' + by + ')');
+    assert.equal(scaled('2 cups flour', 2), '4 cups flour');
+    assert.equal(scaled('1/2 cup sugar', 2), '1 cup sugar');
+    assert.equal(scaled('1 1/2 cups milk', 2), '3 cups milk');
+    assert.equal(scaled('½ tsp salt', 3), '1½ tsp salt');
+    assert.equal(scaled('1¼ cups stock', 2), '2½ cups stock');
+    assert.equal(scaled('1.5 kg beef', 0.5), '0.75 kg beef');
+    assert.equal(scaled('3 eggs', 0.5), '1½ eggs');
+    assert.equal(scaled('2 eggs', 0.5), '1 egg');
+    assert.equal(scaled('1 egg', 3), '3 eggs');
+    assert.equal(scaled('1 pinch salt', 3), '3 pinches salt');
+    assert.equal(scaled('2 potatoes', 0.5), '1 potato');
+    assert.equal(scaled('2-3 tbsp oil', 2), '4-6 tbsp oil');
+    assert.equal(scaled('1-1/2 cups water', 2), '3 cups water');
+    assert.equal(scaled('1/3 cup oil', 0.5), '⅙ cup oil');
+    assert.equal(scaled('about 3 cups spinach', 3), 'about 9 cups spinach');
+    assert.equal(scaled('Juice of 1 lemon', 2), 'Juice of 2 lemons');
+    // The same amount said another way is changed with it; a size is not.
+    assert.equal(scaled('200 g (7 oz) flour', 2), '400 g (14 oz) flour');
+    assert.equal(scaled('1 (14 oz) can tomatoes', 2), '2 (14 oz) cans tomatoes');
+    assert.equal(scaled('1 pie crust (9 inch)', 2), '2 pie crust (9 inch)');
+    assert.equal(scaled('2 cups (2% milk)', 2), '4 cups (2% milk)');
+    assert.equal(scaled('1 cup plus 2 tablespoons flour', 0.5), '½ cup plus 1 tablespoon flour');
+    // A line with no amount, and a recipe made once, read as written.
+    assert.equal(scaled('Salt, to taste', 2), 'Salt, to taste');
+    assert.equal(scaled('2 cups flour', 1), '2 cups flour');
+    assert.equal(
+      go("scaleServes('4-6 people', 2) + '|' + scaleServes('Makes 12', 0.5)"),
+      '8-12 people|Makes 6',
+    );
+    assert.equal(
+      go('[amountWords(0.5), amountWords(2), amountWords(1.75), amountWords(2 / 3)].join()'),
+      '½,2,1¾,⅔',
+    );
+
+    // On the page: the buttons, the amounts and how many it serves; the method as written.
+    go("var recipes = catalogSchema('set-recipes')");
+    go(
+      "var soup = { id: 'item-soup', collectionId: 'set-recipes', deleted: false, data: { Title: 'Leek soup', serves: '4', ingredients: '2 leeks\\n1 tbsp butter\\nSalt', method: 'Melt the butter.\\nSimmer for 20 minutes.' } }",
+    );
+    go('var sheet = recipeHtml(soup, recipes, { marks: false })');
+    assert.equal(
+      go(
+        "sheet.includes('data-scale=\"2\"') + ':' + sheet.includes('data-scale=\"1\" aria-pressed=\"true\"') + ':' + sheet.includes('Amounts for') + ':' + sheet.includes('data-cook')",
+      ),
+      'true:true:false:true',
+    );
+    go('sheet = recipeHtml(soup, recipes, { marks: false, by: 2 })');
+    assert.equal(
+      go(
+        "sheet.includes('>4 leeks<') + ':' + sheet.includes('>2 tbsp butter<') + ':' + sheet.includes('>Salt<') + ':' + sheet.includes('<li><span>Serves</span> 8</li>') + ':' + sheet.includes('Amounts for 2× the recipe') + ':' + sheet.includes('data-scale=\"2\" aria-pressed=\"true\"') + ':' + sheet.includes('Simmer for 20 minutes.')",
+      ),
+      'true:true:true:true:true:true:true',
+    );
+    // Nothing kept is changed by it.
+    assert.equal(
+      go('soup.data.ingredients + "|" + soup.data.serves'),
+      '2 leeks\n1 tbsp butter\nSalt|4',
+    );
+    // A recipe with no amounts has no buttons for them; one being arranged has neither.
+    assert.equal(
+      go(
+        "recipeHtml({ id: 'a', data: { Title: 'Toast', ingredients: 'Bread\\nButter', method: 'Toast it.' } }, recipes, { marks: false, by: 2 }).includes('data-scale')",
+      ),
+      false,
+    );
+    assert.equal(
+      go(
+        '/data-scale|data-cook/.test(recipeHtml(soup, recipes, { marks: false, arranging: true }))',
+      ),
+      false,
+    );
+    assert.equal(
+      go(
+        "recipeHtml({ id: 'b', data: { Title: 'List', ingredients: '2 eggs' } }, recipes, { marks: false }).includes('data-cook')",
+      ),
+      false,
+    );
+
+    // The times a step names, as timers to offer.
+    const times = (text) => go('JSON.stringify(stepTimes(' + JSON.stringify(text) + '))');
+    assert.equal(
+      times('Simmer for 20 minutes, stirring.'),
+      '[{"seconds":1200,"words":"20 minutes"}]',
+    );
+    assert.equal(
+      times('Bake 1 hour 30 minutes at 180.'),
+      '[{"seconds":5400,"words":"1 hour 30 minutes"}]',
+    );
+    assert.equal(times('Cook for 1½ hours'), '[{"seconds":5400,"words":"1½ hours"}]');
+    assert.equal(
+      times('Rest 10-15 min then fry for 30 seconds each side'),
+      '[{"seconds":600,"words":"10-15 min"},{"seconds":30,"words":"30 seconds"}]',
+    );
+    assert.equal(
+      times('Mix 2 eggs and bake at 350 for 45 mins.'),
+      '[{"seconds":2700,"words":"45 mins"}]',
+    );
+    assert.equal(times('Stir in 3 cups of stock.'), '[]');
+    assert.equal(
+      go('[timerWords(725000), timerWords(3725000), timerWords(400), timerWords(-5)].join()'),
+      '12:05,1:02:05,0:01,0:00',
+    );
+    // The method as steps: a heading over its steps, and a photo with the step it follows.
+    const k1 = 'item-photo/11111111-1111-4111-8111-111111111111',
+      k2 = 'item-photo/22222222-2222-4222-8222-222222222222';
+    x.context.k1 = k1;
+    x.context.k2 = k2;
+    go(
+      "var steps = cookSteps('[photo:' + k2 + '] Before\\nThe dough:\\n1. Mix.\\n[photo:' + k1 + '] Mixed\\n2. Rest 1 hour.\\nTo bake:\\nBake 40 minutes.')",
+    );
+    assert.equal(
+      go(
+        "steps.map((s) => s.head + '>' + s.text + '>' + s.photos.map((p) => p.text).join('+') + '>' + s.times.length).join(' / ')",
+      ),
+      'The dough>Mix.>Before+Mixed>0 / The dough>Rest 1 hour.>>1 / To bake>Bake 40 minutes.>>1',
+    );
+    assert.equal(go("cookSteps('Only a heading:').length"), 0);
+    // The cooking screen: what is needed first, then a step, its photo and its timer.
+    go(
+      "var cook = { title: 'Bread', by: 2, need: recipeParts('2 cups flour\\nFor the top:\\n1 egg'), steps, at: -1, photoOf: (key) => (key === k1 ? 'blob:one' : ''), timers: [], ticked: new Set([1]) }",
+    );
+    go('var screen = cookHtml(cook, 1000)');
+    assert.equal(
+      go(
+        "screen.includes('Bread · 2×') + ':' + screen.includes('>4 cups flour<') + ':' + screen.includes('>2 eggs<') + ':' + screen.includes('step-head') + ':' + screen.includes('>Start<') + ':' + /data-cook-go=\"-1\" disabled/.test(screen) + ':' + screen.includes('data-tick=\"1\" aria-pressed=\"true\"')",
+      ),
+      'true:true:true:true:true:true:true',
+    );
+    go('cook.at = 0; screen = cookHtml(cook, 1000)');
+    assert.equal(
+      go(
+        "screen.includes('Step 1 of 3 · The dough') + ':' + screen.includes('blob:one') + ':' + screen.includes('Mixed</figcaption>') + ':' + screen.includes('data-timer=') + ':' + screen.includes('Next step')",
+      ),
+      'true:true:true:false:true',
+    );
+    go(
+      "cook.at = 2; cook.timers = [{ id: 't1', step: 1, words: '1 hour', ends: 3601000, over: false }, { id: 't2', step: 2, words: '40 minutes', ends: 0, over: true }]; screen = cookHtml(cook, 1000, false)",
+    );
+    assert.equal(
+      go(
+        "screen.includes('Start a timer: 40 minutes') + ':' + screen.includes('>1:00:00</strong> Step 2 · 1 hour') + ':' + screen.includes('Time is up') + ':' + screen.includes('>Done<') + ':' + screen.includes('may let the screen sleep')",
+      ),
+      'true:true:true:true:true',
+    );
+    // A recipe with nothing to do has no cooking screen.
+    assert.equal(
+      go("openCook({ id: 'c', data: { Title: 'List', ingredients: '2 eggs' } }, recipes)"),
+      false,
+    );
+
+    // A recipe pasted as text, sorted by its headings.
+    go(
+      "var pasted = recipeFromText('**Leek Soup**\\r\\nA cosy soup.\\nServes 4\\nPrep time: 10 min\\nCook time: 30 min\\n\\nIngredients\\n▢ 2 leeks\\n• 1 tbsp butter\\nFor the top\\n- chives\\n\\nInstructions\\n1. Melt the butter.\\nStep 2\\nAdd leeks and simmer 20 minutes.\\n\\nNutrition\\n200 kcal\\n\\nNotes\\nFreezes well.\\nhttps://example.com/soup')",
+    );
+    assert.equal(
+      go('JSON.stringify(pasted)'),
+      JSON.stringify({
+        title: 'Leek Soup',
+        serves: '4',
+        time: 'Prep 10 min · Cook 30 min',
+        source: 'https://example.com/soup',
+        ingredients: '2 leeks\n1 tbsp butter\nFor the top:\nchives',
+        method: 'Melt the butter.\nAdd leeks and simmer 20 minutes.',
+        notes: 'A cosy soup.\nFreezes well.',
+      }),
+    );
+    assert.equal(
+      go('sortedWords(pasted)'),
+      'Sorted into a name, 3 ingredients and 2 steps. Check the boxes below, then save.',
+    );
+    // With no headings: a line that begins with an amount is an ingredient, the rest the method.
+    go(
+      "pasted = recipeFromText('Pancakes\\n1 cup flour\\n2 eggs\\n1 1/2 cups milk\\nWhisk everything together.\\nFry in a hot pan until golden.')",
+    );
+    assert.equal(
+      go("[pasted.title, pasted.ingredients, pasted.method].join(' | ')"),
+      'Pancakes | 1 cup flour\n2 eggs\n1 1/2 cups milk | Whisk everything together.\nFry in a hot pan until golden.',
+    );
+    // With only one heading, numbered lines begin the method; a total time is the time.
+    go(
+      "pasted = recipeFromText('Toast\\nTotal time: 5 minutes\\nIngredients:\\n2 slices bread\\nbutter\\n1. Toast the bread.\\n2) Butter it.')",
+    );
+    assert.equal(
+      go("[pasted.time, pasted.ingredients, pasted.method].join(' | ')"),
+      '5 minutes | 2 slices bread\nbutter | Toast the bread.\nButter it.',
+    );
+    assert.match(go("sortedWords(recipeFromText('Just a thought'))"), /^No ingredients or steps/);
+    assert.equal(go("recipeFromText('').title + recipeFromText(null).method"), '');
+    // Only what is pasted is read: nothing in the file asks anywhere for anything.
+    assert.equal(/\bfetch\(|XMLHttpRequest|sendBeacon|import\(/.test(script('cooking.js')), false);
+    // The page allows no styles written into its markup: the bar's width is set by the script.
+    assert.equal(/style="/.test(script('cooking.js')), false);
+    assert.equal(go('cookHtml(cook, 1000).includes(\'data-share="100"\')'), true);
+
+    // ---- Reviews ----
+    go(
+      'var book = lendable().find((r) => !r.collectionId), other = lendable().filter((r) => !r.collectionId)[1], today = localDay()',
+    );
+    go(
+      'var entry = (name, id = book.id) => state.records.find((r) => r.id === id).readers.find((n) => n.name === name)',
+    );
+    // A review keeps the day it was written; one marked as giving the story away keeps that.
+    assert.equal(go("setReaderReview(book.id, 'Ann', 'The butler did it.', true)"), true);
+    assert.equal(go("entry('Ann').spoiler + '|' + (entry('Ann').reviewed === today)"), 'true|true');
+    assert.equal(go('validateBackup(structuredClone(state)).version'), 1);
+    // Saving the same again changes nothing; taking the mark off does, and the day stays.
+    assert.equal(go("setReaderReview(book.id, 'Ann', 'The butler did it.', true)"), false);
+    go(
+      "state.records.find((r) => r.id === book.id).readers.find((n) => n.name === 'Ann').reviewed = '2026-11-02'",
+    );
+    assert.equal(go("setReaderReview(book.id, 'Ann', 'The butler did it.', false)"), true);
+    assert.equal(
+      go("('spoiler' in entry('Ann')) + '|' + entry('Ann').reviewed"),
+      'false|2026-11-02',
+    );
+    go(
+      "setReaderReview(book.id, 'Ann', 'The butler did it.', true); setReaderRating(book.id, 'Ann', 4); setReaderStatus(book.id, 'Ann', 'Finished')",
+    );
+    assert.equal(
+      go(
+        "[entry('Ann').spoiler, entry('Ann').reviewed, entry('Ann').rating, entry('Ann').status].join('|')",
+      ),
+      'true|2026-11-02|4|Finished',
+    );
+    // New words are a new day; no words take the day and the mark away with them.
+    go("setReaderReview(book.id, 'Ann', 'The butler did it. Twice.', true)");
+    assert.equal(go("entry('Ann').reviewed === today"), true);
+    go(
+      "setReaderReview(book.id, 'Ben', 'Fine.'); setReaderStatus(book.id, 'Ben', 'Finished'); setReaderReview(book.id, 'Ben', '')",
+    );
+    assert.equal(go("Object.keys(entry('Ben')).join()"), 'name,status,note');
+    // What is saved is checked: a day that is not one, a mark that is not a plain yes.
+    for (const bad of ["reviewed = 'yesterday'", 'spoiler = false', "reviewed = '2026-13-40'"])
+      assert.throws(
+        () =>
+          go(
+            'var copyOf = structuredClone(state); copyOf.records.find((r) => r.id === book.id).readers[0].' +
+              bad +
+              '; validateBackup(copyOf)',
+          ),
+        /Invalid reader notes/,
+      );
+    // Folded for everyone but whoever wrote it.
+    go("var annSays = copyReviews(state.records.find((r) => r.id === book.id), 'Ann')[0]");
+    assert.equal(
+      go(
+        "reviewHtml(annSays, false).includes('is-spoiler') + ':' + reviewHtml(annSays, false).includes('data-review-spoiler') + ':' + reviewHtml(annSays, true).includes('is-spoiler') + ':' + reviewHtml(annSays, true).includes('folded for everyone else')",
+      ),
+      'true:true:false:true',
+    );
+    assert.equal(
+      go(
+        "reviewsHtml(state.records.find((r) => r.id === book.id), 'Ann', true).includes('name=\"spoiler\" checked')",
+      ),
+      true,
+    );
+    assert.equal(
+      go(
+        "reviewDayWords('') + '|' + /2019/.test(reviewDayWords('2019-03-04')) + '|' + /\\d{4}/.test(reviewDayWords(today))",
+      ),
+      '|true|false',
+    );
+    // The newest first, with a day from the history for a review written before days were kept.
+    go("setReaderReview(other.id, 'Cy', 'Older words.')");
+    go(
+      "var cy = state.records.find((r) => r.id === other.id).readers.find((n) => n.name === 'Cy'); delete cy.reviewed; state.history.at(-1).at = '2026-10-05T12:00:00.000Z'; state.history.at(-1).after.forEach((n) => delete n.reviewed)",
+    );
+    go(
+      "var third = lendable().filter((r) => !r.collectionId)[2]; state.records.find((r) => r.id === third.id).readers = [{ name: 'Dee', status: '', note: '', review: 'No day at all.' }]",
+    );
+    assert.equal(
+      go(
+        "latestReviews(lendable(), state.history).map((r) => r.name + ':' + (r.day === today ? 'today' : r.day)).join()",
+      ),
+      'Ann:today,Cy:2026-10-05,Dee:',
+    );
+    // The home page lists the last three weeks' reviews, and never the words of one that is folded.
+    go('var block = reviewsBlock(lendable(), state.history, today)');
+    assert.equal(
+      go(
+        "(block.match(/today-row/g) || []).length + ':' + block.includes('Gives the story away') + ':' + block.includes('butler') + ':' + block.includes('data-copy=\"' + book.id + '\"')",
+      ),
+      '1:true:false:true',
+    );
+    assert.equal(
+      go("reviewsBlock(lendable(), state.history, '2026-10-20').includes('Older words.')"),
+      true,
+    );
+    assert.equal(go("reviewsBlock(lendable(), state.history, '2027-06-01')"), '');
+    assert.equal(
+      go(
+        "reviewSnippet('word '.repeat(80)).length < 175 && reviewSnippet('word '.repeat(80)).endsWith('…')",
+      ),
+      true,
+    );
+    assert.equal(go("Object.keys(homePanelNames).includes('reviews')"), true);
+    // The Reading room lists them all, each with what it is about; your own is not folded for you.
+    go("var room = roomReviewsHtml(lendable(), state.history, 'Ann')");
+    assert.equal(
+      go(
+        "(room.match(/<article class=\"review/g) || []).length + ':' + room.includes('is-spoiler') + ':' + room.includes('data-copy=\"' + other.id + '\"') + ':' + roomReviewsHtml(lendable(), state.history, 'Cy').includes('is-spoiler')",
+      ),
+      '3:false:true:true',
+    );
+    assert.equal(go('roomReviewsHtml([], [])'), '');
+
+    // ---- A linked library, woven in ----
+    go(`var theirs = linkedLibrary(null, {
+      version: sharedLayout,
+      collections: [{ ...templateSchema('movies'), id: 'set-films', name: 'Movies' }],
+      records: [
+        { id: 'their-1', deleted: false, data: { Title: book.data.Title, Author: book.data.Author }, loan: { borrower: 'Private Person', date: '2026-12-01' },
+          readers: [{ name: 'Sam', status: 'Finished', note: '', rating: 4, review: 'She dies at the end.', spoiler: true, reviewed: '2026-12-01' }, { name: 'Lee', status: 'Finished', note: '', rating: 2 }] },
+        { id: 'their-2', deleted: false, data: { Title: 'Tidewater', Author: 'Jonas Reed', ISBN: '9780306406157' } },
+        { id: 'their-3', deleted: false, data: { Title: 'Tidewater Two', Author: 'Jonas Reed' } },
+        { id: 'their-4', deleted: false, data: { Title: 'Tidewater Three', Author: 'Jonas Reed' } },
+        { id: 'their-5', deleted: false, data: { Title: 'Tidewater Four', Author: 'Jonas Reed' } },
+        { id: 'their-6', collectionId: 'set-films', deleted: false, data: { Title: 'Alien' } },
+      ],
+    })`);
+    go(
+      "var linked = [{ id: 'L1', name: 'Sam’s library', library: theirs }, { id: 'L2', name: 'Not read yet', library: null }]",
+    );
+    // A linked copy keeps the day and the mark of a review, and nothing else new.
+    assert.equal(
+      go("JSON.stringify(theirs.records.find((r) => r.id === 'their-1').readers[0])"),
+      '{"name":"Sam","status":"Finished","rating":4,"review":"She dies at the end.","reviewed":"2026-12-01","spoiler":true}',
+    );
+    // What they said of the same book, under this library's own reviews, folded as theirs was.
+    go('var there = elsewhereReviews(state.records.find((r) => r.id === book.id), linked)');
+    assert.equal(
+      go(
+        "there.length + ':' + there[0].name + ':' + there[0].stars.average + ':' + there[0].stars.count + ':' + there[0].reviews.map((r) => r.name + r.spoiler).join()",
+      ),
+      '1:Sam’s library:3:2:Samtrue',
+    );
+    assert.equal(go('elsewhereReviews(third, linked).length'), 0);
+    go("var under = reviewsHtml(state.records.find((r) => r.id === book.id), '', false, there)");
+    assert.equal(
+      go(
+        "under.includes('At Sam’s library') + ':' + under.includes('Rated ★ 3 there by 2 readers') + ':' + under.includes('is-spoiler') + ':' + under.includes('Private Person')",
+      ),
+      'true:true:true:false',
+    );
+    assert.equal(go("reviewsHtml(third, '', false, []).includes('At ')"), false);
+    // Their own page of it folds the review too, and offers the words to ask for it.
+    go(
+      "var theirPage = linkedCopyHtml('Sam’s library', theirs, theirs.records.find((r) => r.id === 'their-1'))",
+    );
+    assert.equal(
+      go(
+        "theirPage.includes('data-review-spoiler') + ':' + theirPage.includes('data-ask') + ':' + theirPage.includes('out on loan from there')",
+      ),
+      'true:true:true',
+    );
+    // The search finds what is on their shelves, under their name, three and then the rest.
+    go("var groups = findLinked('tidewater', linked)");
+    assert.equal(
+      go(
+        "groups.length + ':' + groups[0].title + ':' + groups[0].rows.map((r) => r.go + '>' + r.title).join('|')",
+      ),
+      '1:At Sam’s library:linked>Tidewater|linked>Tidewater Four|linked>Tidewater Three|library>All 4 at Sam’s library',
+    );
+    assert.equal(
+      go(
+        "groups[0].rows[0].detail + ' / ' + groups[0].rows[0].area + ' / ' + groups[0].rows[3].area",
+      ),
+      'In another house · Books · Jonas Reed / L1 / tidewater',
+    );
+    assert.equal(go("findLinked('alien', linked)[0].rows[0].detail"), 'In another house · Movies');
+    assert.equal(
+      go("findLinked(book.data.Title, linked)[0].rows[0].detail.endsWith('Out on loan there')"),
+      true,
+    );
+    assert.equal(
+      go("findLinked('t', linked).length + findLinked('nothing like it', linked).length"),
+      0,
+    );
+    assert.equal(
+      go(
+        'findRow(groups[0].rows[0]).includes(\'class="find-elsewhere"\') && findRow(groups[0].rows[0]).includes(\'data-area="L1"\')',
+      ),
+      true,
+    );
+    // A wish they already have says so: a book by its ISBN or its words, anything else by name.
+    assert.equal(
+      go(
+        "wishElsewhere({ title: 'Something else', author: '', isbn: '978-0-306-40615-7' }, linked).map((l) => l.name + l.copies.length + l.out).join()",
+      ),
+      'Sam’s library1false',
+    );
+    assert.equal(
+      go("wishElsewhere({ title: 'Tidewater', author: 'Jonas Reed' }, linked)[0].copies[0].id"),
+      'their-2',
+    );
+    assert.equal(
+      go('wishElsewhere({ title: book.data.Title, author: book.data.Author }, linked)[0].out'),
+      true,
+    );
+    assert.equal(
+      go("wishElsewhere({ title: 'Never heard of it', author: 'Nobody' }, linked).length"),
+      0,
+    );
+    assert.equal(
+      go(
+        "wishElsewhere({ title: 'alien', collectionId: 'set-movies' }, linked).length + ':' + wishElsewhere({ title: 'Alien', collectionId: 'set-puzzles' }, linked).length",
+      ),
+      '1:0',
+    );
+    // The words to send: the app only writes them.
+    assert.equal(
+      go("borrowAsk('Dune', 'Frank Herbert', 'Ann')"),
+      'Hi! I saw you have “Dune” by Frank Herbert in your library. Could I borrow it sometime? No rush. Thank you!\nAnn',
+    );
+    assert.equal(
+      go("borrowAsk('Alien').includes(' by ') + ':' + borrowAsk('Alien').includes('\\n')"),
+      'false:false',
+    );
+    // Looked at once a day: stale when last looked at on an earlier day here, or never.
+    go('var noon = new Date(2026, 11, 30, 12, 0)');
+    assert.equal(
+      go(
+        "[libraryStale('', noon), libraryStale('not a date', noon), libraryStale(new Date(2026, 11, 30, 0, 5).toISOString(), noon), libraryStale(new Date(2026, 11, 29, 23, 55).toISOString(), noon)].join()",
+      ),
+      'true,true,false,true',
+    );
+    // With no library linked there is nothing to look at, and nothing is asked for.
+    (async () => {
+      let asked = 0;
+      x.context.fetch = async () => {
+        asked++;
+        throw Error('no');
+      };
+      assert.equal(await go('lookAtStaleLibraries()'), 0);
+      assert.equal(asked, 0);
+      // Still nothing in the file that can send anything, or put theirs into this library.
+      const source = script('libraries.js');
+      assert.equal(/method\s*:|'PUT'|'POST'|'PATCH'|'DELETE'|\bbody\s*:/.test(source), false);
+      assert.equal((source.match(/\bfetch\(/g) || []).length, 1);
+      assert.equal(/commit\(|state\.records\s*=|\.push\(.*state/.test(source), false);
+      console.log(
+        'PASS: a recipe made for more or fewer, cooked a step at a time with timers, and sorted from a paste; reviews with their day, folded when they give the story away, on the home page and in the Reading room; and a linked library in the search, on the wish list and looked at once a day.',
       );
     })();
   }

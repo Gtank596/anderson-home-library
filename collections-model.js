@@ -314,9 +314,22 @@ function templateSchema(template) {
   schema.details = puzzle ? ['pieces', 'brand', 'location'] : ['year', 'format', 'location'];
   return schema;
 }
-const defaultSets = ['puzzles', 'movies'].map(templateSchema);
+// The collections every library has without making them: Puzzles, Movies and Recipes.
+const defaultSets = ['puzzles', 'movies', 'recipes'].map(templateSchema);
+/** Whether a collection's things are recipes: they have a method written in lines. */
+const isRecipeSet = (schema) =>
+  !!schema?.fields.some((f) => f.id === 'method' && f.type === 'lines' && !f.hidden);
 function catalogSchemas(overrides) {
   const sets = new Map(defaultSets.map((s) => [s.id, s]));
+  // A library that made a recipe collection of its own keeps that one, and is not given a
+  // second, empty Recipes beside it. The standard one stays once it has something in it:
+  // it is in the library's own list from then on (keepStandardSets below).
+  const recipes = defaultSets[2].id;
+  if (
+    (overrides || []).some((s) => s.id !== recipes && isRecipeSet(s)) &&
+    !(overrides || []).some((s) => s.id === recipes)
+  )
+    sets.delete(recipes);
   for (const s of overrides || []) {
     if (s.id !== 'set-movies') {
       sets.set(s.id, s);
@@ -331,6 +344,19 @@ function catalogSchemas(overrides) {
 }
 function catalogSchema(id) {
   return catalogSchemas(state.collections).find((s) => s.id === id);
+}
+/**
+ * Writes the standard Recipes collection into a library's own list of collections, the
+ * first time something is put in it or wished for it. A device that has not taken this
+ * release yet knows Puzzles and Movies but not Recipes, and would refuse a library whose
+ * recipes belong to a collection it cannot find. Changes `next`.
+ */
+function keepStandardSets(next) {
+  const recipes = defaultSets[2];
+  if ((next.collections || []).some((s) => s.id === recipes.id)) return;
+  const used = (list) => (list || []).some((x) => x?.collectionId === recipes.id);
+  if (used(next.records) || used(next.wishes))
+    next.collections = [...(next.collections || []), structuredClone(recipes)];
 }
 function validateCatalogs(backup) {
   const sets = backup.collections === undefined ? [] : backup.collections,

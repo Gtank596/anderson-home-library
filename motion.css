@@ -198,9 +198,13 @@ body.scrolled .brand span {
   html.cover-moving::view-transition-new(root) {
     animation-duration: 240ms;
   }
-  /* The page does not also rise the way other dialogs do: the cover is its way in. */
+  /* The page does not also rise the way other dialogs do: the cover is its way in. The
+     mark stays for as long as the page is open (opening.js): taking the rule away when the
+     cover has arrived would start the rise then, and the page would blink. */
   html.cover-moving dialog[open],
-  html.cover-moving dialog[open]::backdrop {
+  html.cover-moving dialog[open]::backdrop,
+  dialog[open][data-grown],
+  dialog[open][data-grown]::backdrop {
     animation: none;
   }
 }

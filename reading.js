@@ -175,8 +175,12 @@ function readerEntry(old, name, changes) {
     rating: old?.rating,
     finished: old?.finished,
     review: old?.review,
+    spoiler: old?.spoiler,
     ...changes,
   };
+  // The day a review was written, or last changed (reviews.js).
+  const reviewed =
+    all.review && all.review === old?.review ? old?.reviewed : changes.reviewed || localDay();
   return {
     name: all.name,
     status: all.status,
@@ -185,6 +189,8 @@ function readerEntry(old, name, changes) {
     ...(all.finished && all.status === 'Finished' ? { finished: all.finished } : {}),
     // What they wrote about it at length (reviews.js).
     ...(all.review ? { review: all.review } : {}),
+    ...(all.review && reviewed ? { reviewed } : {}),
+    ...(all.review && all.spoiler ? { spoiler: true } : {}),
   };
 }
 /** Whether a reader's entry says anything at all: one that does not is not kept. */
@@ -202,6 +208,7 @@ function readerForm(id) {
     form.elements.rating.value = entry?.rating || '';
     form.elements.note.value = entry?.note || '';
     form.elements.review.value = entry?.review || '';
+    form.elements.spoiler.checked = !!entry?.spoiler;
   }
   loadEntry();
   form.elements.reader.oninput = loadEntry;
@@ -224,6 +231,7 @@ function readerForm(id) {
         note,
         rating: rating || undefined,
         review: review || undefined,
+        spoiler: form.elements.spoiler.checked || undefined,
       });
     if (readerSays(entry)) copy.readers.push(entry);
     next.history.push({

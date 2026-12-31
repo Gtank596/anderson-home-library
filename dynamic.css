@@ -757,6 +757,7 @@
 
 /* In the home panels and the activity list a book's name reads as a line of text. */
 .today-panel .copy-link,
+.room-latest .copy-link,
 .activity-row .copy-link {
   display: inline;
   margin: 0;
@@ -773,6 +774,7 @@
   text-underline-offset: 3px;
 }
 .today-panel .copy-link:hover,
+.room-latest .copy-link:hover,
 .activity-row .copy-link:hover {
   background: none;
   text-decoration-color: var(--accent);

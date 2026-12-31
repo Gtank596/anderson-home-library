@@ -196,6 +196,10 @@ function findEverything(text) {
     3,
   );
 
+  // What linked libraries have, each under its own name: in another house (libraries.js).
+  if (typeof findLinked === 'function' && librariesAtHand(drawSearchAgain))
+    for (const group of findLinked(text, librariesNow())) groups.push(group);
+
   add(
     'Readers',
     ranked(
@@ -247,9 +251,19 @@ function findEverything(text) {
   return groups.sort((a, b) => exact(b) - exact(a));
 }
 
+/** Draws what the search found again, wherever it is open: something it looks into has arrived. */
+function drawSearchAgain() {
+  if ($('#search-dialog').open) drawHomeMatches($('#quick-query'), $('#quick-results'));
+  else if (view === 'home') drawHomeMatches();
+}
+
 // ---- Going where a row leads -----------------------------------------------------------------
 function goFind(go, value, area) {
   switch (go) {
+    case 'linked':
+      return showLinked(area, value);
+    case 'library':
+      return showLinked(value, '', area);
     case 'copy':
       return detail(value);
     case 'series':
@@ -298,6 +312,7 @@ function findRow(row) {
     esc(row.value) +
     '"' +
     (row.area ? ' data-area="' + esc(row.area) + '"' : '') +
+    (row.go === 'linked' || row.go === 'library' ? ' class="find-elsewhere"' : '') +
     '>' +
     (row.reader && typeof faceHtml === 'function' ? faceHtml(row.reader) + ' ' : '') +
     '<strong>' +

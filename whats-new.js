@@ -5,6 +5,19 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2026-12-30T18:43',
+    notes: [
+      'Start cooking, on a recipe, shows it one step at a time in large type with that step’s photo. The screen stays awake, a swipe goes to the next step, and a step that names a time, such as “simmer for 20 minutes”, has a timer you start with one press.',
+      '½×, 2× and 3×, on a recipe, change every amount in the ingredients and how many it serves. The recipe that is saved stays as it was written.',
+      'Paste a recipe, at the top of Add item in Recipes: paste the text of a recipe from anywhere and it is sorted into its name, ingredients and steps for you to check before saving. Only what you paste is read.',
+      'Reviews show the day they were written, and the newest are on the home page (Family reviews) and in the Reading room. Tick “It gives the story away” on yours and it stays folded until someone asks to read it.',
+      'With a linked library: a copy’s page shows what they said about the same title; the search finds what is on their shelves, marked as in another house; and a wish they already own says so, with Ask to borrow, which writes a message for you to copy and send yourself.',
+      'A linked library is looked at again by itself once a day, so Look again is only for when you cannot wait.',
+      'Recipes is a collection every library has now, beside Puzzles and Movies: choose it from the collection menu and add your first recipe. A library that already made its own keeps that one.',
+      'Fixed: a page opened from its cover no longer blinks out and in again once it has opened.',
+    ],
+  },
+  {
     at: '2026-12-30T10:30',
     notes: [
       'Recipes: a new kind of collection, with a page laid out to cook from. Write one line for each ingredient and each step, and press an ingredient to tick it off.',

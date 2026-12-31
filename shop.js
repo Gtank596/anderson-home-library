@@ -285,8 +285,15 @@ function drawWishPage() {
     ? shown + (shown === 1 ? ' wish' : ' wishes') + (wishFor ? ' for ' + wishFor : '')
     : '';
   $('#wish-hand-open').hidden = !open.length;
+  // Which linked libraries have what is wished for (libraries.js), once they are at hand.
+  const linked =
+    typeof librariesAtHand === 'function' &&
+    librariesAtHand(() => view === 'wishes' && drawWishPage())
+      ? librariesNow()
+      : [];
   const card = (w) => {
-    const set = w.collectionId ? catalogSchema(w.collectionId) : null;
+    const set = w.collectionId ? catalogSchema(w.collectionId) : null,
+      there = w.found || !linked.length ? [] : wishElsewhere(w, linked);
     return (
       '<article class="card wish-card' +
       (w.found ? ' wish-found' : '') +
@@ -308,6 +315,18 @@ function drawWishPage() {
       ) +
       '</p>' +
       (w.reason ? '<p class="card-loan">' + esc(w.reason) + '</p>' : '') +
+      there
+        .map(
+          (l) =>
+            '<p class="wish-elsewhere">' +
+            esc(l.name + ' has this' + (l.out ? ' (out on loan there)' : '') + '.') +
+            ' <button type="button" class="link-like" data-borrow="' +
+            esc(w.id) +
+            '" data-from="' +
+            esc(l.id) +
+            '">Ask to borrow</button></p>',
+        )
+        .join('') +
       '<div class="card-actions">' +
       (w.found
         ? '<button type="button" class="row-action" data-again="' +
@@ -359,7 +378,11 @@ $('#wish-groups').onclick = (e) => {
   const d = e.target.closest('button')?.dataset;
   if (!d) return;
   if (d.edit) editWish(d.edit);
-  else if (d.found) foundWish(d.found);
+  else if (d.borrow) {
+    const wish = (state.wishes || []).find((w) => w.id === d.borrow),
+      there = wish && wishElsewhere(wish, librariesNow()).find((l) => l.id === d.from);
+    if (there) openBorrowAsk(wish.title, wish.author || '', there.name, there.out);
+  } else if (d.found) foundWish(d.found);
   else if (d.again) {
     if (changeWish(d.again, { found: false })) render();
   } else if (d.top) {
