@@ -4751,6 +4751,43 @@ dialog.cook {
 .paste-recipe[open] summary {
   margin-bottom: 0.6rem;
 }
+/* What a pasted recipe left out: the page's own lines, there to be read and copied back. */
+.paste-left {
+  margin: -0.4rem 0 1rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.paste-left p {
+  margin: 0 0 0.5rem;
+}
+.paste-left > :last-child,
+.paste-left details > :last-child {
+  margin-bottom: 0;
+}
+.paste-left q {
+  font-style: italic;
+}
+.paste-left .chip {
+  margin-left: 0.25rem;
+}
+.paste-left summary {
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.paste-left details[open] summary {
+  margin-bottom: 0.4rem;
+}
+.paste-left ul {
+  max-height: 14rem;
+  margin: 0 0 0.5rem;
+  padding-left: 1.2rem;
+  overflow: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
 
 /* ---- Reviews with a day, folded when they give the story away, and from another house ---- */
 .review-form label.check-line,

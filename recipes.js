@@ -61,10 +61,17 @@ function photoLinesKept(typed, keys = []) {
 /**
  * A recipe's text in parts, a line each: [{ kind, text }] with kind `item` (an ingredient
  * or a step, any number or dash it began with taken off), `head` (a line that ends with a
- * colon) or `photo` (with its `key`, and the caption as `text`). Empty lines are left out.
+ * colon and has an ingredient or a step under it) or `photo` (with its `key`, and the
+ * caption as `text`). Empty lines are left out.
+ *
+ * A heading stands over something. A line that ends with a colon and has nothing under it
+ * before the next heading or the end, as when every line was typed with one, is an
+ * ingredient or a step itself: an `item` with `colon` set, so that it is written back as
+ * it was typed.
  */
 function recipeParts(text) {
-  return String(text ?? '')
+  const numbering = /^(?:\d{1,2}[.)]|step \d{1,2}[.:)]?|[-*•])\s+/i;
+  const parts = String(text ?? '')
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
@@ -73,11 +80,14 @@ function recipeParts(text) {
       if (photo) return { kind: 'photo', key: photo[1], text: photo[2].trim() };
       if (/[:：]$/.test(line) && line.length > 1)
         return { kind: 'head', text: line.replace(/[:：]$/, '').trim() };
-      return {
-        kind: 'item',
-        text: line.replace(/^(?:\d{1,2}[.)]|step \d{1,2}[.:)]?|[-*•])\s+/i, ''),
-      };
+      return { kind: 'item', text: line.replace(numbering, '') };
     });
+  return parts.map((part, at) => {
+    if (part.kind !== 'head') return part;
+    for (let next = at + 1; next < parts.length && parts[next].kind !== 'head'; next++)
+      if (parts[next].kind === 'item') return part;
+    return { kind: 'item', text: part.text.replace(numbering, ''), colon: true };
+  });
 }
 /** Parts written back as a text. */
 const recipeText = (parts) =>
@@ -85,7 +95,7 @@ const recipeText = (parts) =>
     .map((part) =>
       part.kind === 'photo'
         ? '[photo:' + part.key + ']' + (part.text ? ' ' + part.text : '')
-        : part.kind === 'head'
+        : part.kind === 'head' || part.colon
           ? part.text + ':'
           : part.text,
     )

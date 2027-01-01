@@ -814,8 +814,8 @@ function itemInput(f, data) {
       (f.id === 'ingredients' || f.id === 'method'
         ? '<small class="field-hint">' +
           (f.id === 'method'
-            ? 'One step on each line. A line that ends with a colon is a heading. Photos are added on the recipe’s own page.'
-            : 'One on each line. A line that ends with a colon is a heading.') +
+            ? 'One step on each line. A line that ends with a colon is a heading over the steps after it. Photos are added on the recipe’s own page.'
+            : 'One on each line. A line that ends with a colon is a heading over the lines after it.') +
           '</small>'
         : '')
     );
@@ -877,7 +877,7 @@ function openItemEditor(schema, record = null, prefill = {}, continuing = false,
   $('#item-fields').innerHTML = visible
     .map((f) => '<label>' + esc(f.label) + itemInput(f, record?.data || prefill) + '</label>')
     .join('');
-  // A new recipe can be pasted whole and sorted into these boxes (cooking.js).
+  // A new recipe can be pasted whole and sorted into these boxes (recipe-paste.js).
   if (typeof pasteRecipeInto === 'function') pasteRecipeInto(schema, record, form);
   for (const button of $('#item-fields').querySelectorAll('[data-camera]'))
     button.onclick = () => {

@@ -1,3 +1,3 @@
 'use strict';
 // Written by stamp.cjs: which release this is, and when it was made. Do not edit by hand.
-const appVersion = { id: '5b911082ec23', at: '2026-12-31T01:43Z' };
+const appVersion = { id: 'b5935e461284', at: '2027-01-01T21:45Z' };

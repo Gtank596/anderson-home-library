@@ -5,6 +5,18 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2027-01-01T14:45',
+    notes: [
+      'Paste a recipe now copes with a recipe copied from a website, whichever website it is. The page’s own lines are left out: its menu, buttons such as Save, Print and Rate, star ratings, a label that came without its value, the words that stand in for a picture, nutrition, comments and other recipes.',
+      'A pasted recipe also loses the price beside each ingredient, says a time once where the page said it twice (“5 minutes mins”), and drops a first step that only says to gather the ingredients, because Start cooking begins with them. From a shop’s page, the product listed under each ingredient goes too.',
+      'Where a paste has no line for the recipe’s name, the name is worked out from what the page calls it, and the form asks you to check it.',
+      'Left out, under the paste box, lists every line that was not put in a box, so nothing goes missing unseen. What the page says about the dish is shown there with Put this in Notes.',
+      'Recipes from anywhere else are read better too: a message or a letter (its hello and goodbye are left out, and whoever signed it goes under From), an e-mail or a chat copied whole (only whoever wrote the recipe out is read, and no e-mail address is kept), a comment or a forum post, a chat assistant’s answer, a caption from a social post, a page of a cookbook or a magazine, a filled-in recipe card, and a recipe typed with no headings at all.',
+      'However it was written: a method in one paragraph becomes a step for each sentence, a list written on one line (“2 cups flour, 1 tsp salt and 3 eggs”) becomes a line for each thing, and a recipe dictated in one breath is parted into what you need and what you do.',
+      'Fixed: Start cooking and the ½×, 2× and 3× buttons were missing from a recipe whose lines were typed with a colon at the end. A line that ends with a colon is a heading only when it has ingredients or steps under it.',
+    ],
+  },
+  {
     at: '2026-12-30T18:43',
     notes: [
       'Start cooking, on a recipe, shows it one step at a time in large type with that step’s photo. The screen stays awake, a swipe goes to the next step, and a step that names a time, such as “simmer for 20 minutes”, has a timer you start with one press.',

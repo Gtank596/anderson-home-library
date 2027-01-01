@@ -1213,6 +1213,7 @@ var filled=migrateHandoff(begun);`);
     'reviews.js',
     'recipes.js',
     'cooking.js',
+    'recipe-paste.js',
     'libraries.js',
     'shop.js',
     'together.js',
@@ -6950,6 +6951,40 @@ var filled=migrateHandoff(begun);`);
       ),
       '0:0',
     );
+    // A heading stands over something. A line with a colon and nothing under it before the
+    // next heading or the end, as when every line was typed with one, is an ingredient or a
+    // step itself, and it is written back as it was typed.
+    go(
+      "var told = (text) => recipeParts(text).map((p) => p.kind + '=' + p.text + (p.colon ? ':' : '')).join(' / ')",
+    );
+    assert.equal(go("told('1 whole egg:')"), 'item=1 whole egg:');
+    assert.equal(
+      go("told('Crack egg and cook in pan for 2 minutes:')"),
+      'item=Crack egg and cook in pan for 2 minutes:',
+    );
+    assert.equal(
+      go("told('Dough:\\n1. Mix.\\n2. Rest:\\nTo finish:')"),
+      'head=Dough / item=Mix. / item=Rest: / item=To finish:',
+    );
+    assert.equal(
+      go("told('Sauce:\\nTopping:\\n1 egg')"),
+      'item=Sauce: / head=Topping / item=1 egg',
+    );
+    // A photo is not what a heading stands over; a step is, with a photo between them or not.
+    assert.equal(go("told('Bake:\\n[photo:' + k1 + '] Golden')"), 'item=Bake: / photo=Golden');
+    assert.equal(
+      go("told('Bake:\\n[photo:' + k1 + '] Golden\\nBake until golden.')"),
+      'head=Bake / photo=Golden / item=Bake until golden.',
+    );
+    assert.equal(
+      go("recipeText(recipeParts('Dough:\\nMix.\\nRest:\\nTo finish:'))"),
+      'Dough:\nMix.\nRest:\nTo finish:',
+    );
+    // So a photo set into such a method leaves its lines as they were typed.
+    assert.equal(
+      go("methodWithPhotos('Crack egg and cook in pan for 2 minutes:', undefined, [k2])"),
+      'Crack egg and cook in pan for 2 minutes:\n[photo:' + k2 + ']',
+    );
     // The form shows a photo's line as [Photo 1] and puts the photo back on saving.
     go('var shown = photoLinesShown(method)');
     assert.equal(
@@ -7540,7 +7575,26 @@ var filled=migrateHandoff(begun);`);
       ),
       'The dough>Mix.>Before+Mixed>0 / The dough>Rest 1 hour.>>1 / To bake>Bake 40 minutes.>>1',
     );
-    assert.equal(go("cookSteps('Only a heading:').length"), 0);
+    // A line with a colon and nothing under it is a step to cook from, with its timer.
+    assert.equal(
+      go(
+        "cookSteps('Crack egg and cook in pan for 2 minutes:').map((s) => s.head + '>' + s.text + '>' + s.times.map((t) => t.seconds).join()).join(' / ')",
+      ),
+      '>Crack egg and cook in pan for 2 minutes>120',
+    );
+    assert.equal(go("cookSteps('Only a heading:').map((s) => s.text).join()"), 'Only a heading');
+    assert.equal(go("cookSteps('').length + cookSteps('[photo:' + k1 + ']').length"), 0);
+    // And a recipe written that way can be cooked from, and made for more.
+    go(
+      "var egg = { id: 'egg', collectionId: recipes.id, data: { Title: 'Test', ingredients: '1 whole egg:', method: 'Crack egg and cook in pan for 2 minutes:' } }",
+    );
+    go('var eggs = recipeHtml(egg, recipes, { marks: false })');
+    assert.equal(
+      go(
+        "eggs.includes('data-cook') + ':' + eggs.includes('data-scale=\"2\"') + ':' + eggs.includes('step-head') + ':' + eggs.includes('<li class=\"step\">Crack egg and cook in pan for 2 minutes</li>') + ':' + eggs.includes('>1 whole egg<')",
+      ),
+      'true:true:false:true:true',
+    );
     // The cooking screen: what is needed first, then a step, its photo and its timer.
     go(
       "var cook = { title: 'Bread', by: 2, need: recipeParts('2 cups flour\\nFor the top:\\n1 egg'), steps, at: -1, photoOf: (key) => (key === k1 ? 'blob:one' : ''), timers: [], ticked: new Set([1]) }",
@@ -7574,7 +7628,9 @@ var filled=migrateHandoff(begun);`);
       false,
     );
 
-    // A recipe pasted as text, sorted by its headings.
+    // ---- A recipe pasted as text ----
+    // Sorted by its headings. A card's tick box is a sign of a website, so what the page
+    // says of the dish is set aside, and what stood under Nutrition is passed over.
     go(
       "var pasted = recipeFromText('**Leek Soup**\\r\\nA cosy soup.\\nServes 4\\nPrep time: 10 min\\nCook time: 30 min\\n\\nIngredients\\n▢ 2 leeks\\n• 1 tbsp butter\\nFor the top\\n- chives\\n\\nInstructions\\n1. Melt the butter.\\nStep 2\\nAdd leeks and simmer 20 minutes.\\n\\nNutrition\\n200 kcal\\n\\nNotes\\nFreezes well.\\nhttps://example.com/soup')",
     );
@@ -7582,12 +7638,19 @@ var filled=migrateHandoff(begun);`);
       go('JSON.stringify(pasted)'),
       JSON.stringify({
         title: 'Leek Soup',
+        course: '',
         serves: '4',
         time: 'Prep 10 min · Cook 30 min',
         source: 'https://example.com/soup',
         ingredients: '2 leeks\n1 tbsp butter\nFor the top:\nchives',
         method: 'Melt the butter.\nAdd leeks and simmer 20 minutes.',
-        notes: 'A cosy soup.\nFreezes well.',
+        notes: 'Freezes well.',
+        about: 'A cosy soup.',
+        guessed: false,
+        left: [],
+        prices: 0,
+        under: ['Nutrition'],
+        unread: 0,
       }),
     );
     assert.equal(
@@ -7612,10 +7675,1186 @@ var filled=migrateHandoff(begun);`);
     );
     assert.match(go("sortedWords(recipeFromText('Just a thought'))"), /^No ingredients or steps/);
     assert.equal(go("recipeFromText('').title + recipeFromText(null).method"), '');
-    // Only what is pasted is read: nothing in the file asks anywhere for anything.
-    assert.equal(/\bfetch\(|XMLHttpRequest|sendBeacon|import\(/.test(script('cooking.js')), false);
+    // A paste far longer than a recipe (a whole site, a whole book) is read only so far,
+    // and the form says that it was.
+    go(
+      "pasted = recipeFromText('Toast\\n2 slices bread\\n1 knob butter\\n\\nToast the bread.\\nButter it.\\n' + 'Somebody said something else down here.\\n'.repeat(3000))",
+    );
+    assert.equal(
+      go('[pasted.title, pasted.ingredients, pasted.unread].join()'),
+      ['Toast', '2 slices bread\n1 knob butter', 506].join(),
+    );
+    assert.match(go('sortedWords(pasted)'), /only the first part of it was read\. Check/);
+    assert.equal(
+      go("recipeFromText('Toast\\n2 slices bread\\n1 knob butter\\n\\nToast the bread.').unread"),
+      0,
+    );
+    assert.match(
+      go("sortedWords(recipeFromText('word '.repeat(40000)))"),
+      /^That is a great deal of text, and no ingredients or steps/,
+    );
+
+    // A recipe copied from a website brings the page with it. A line is judged by the kind
+    // of line it is: a button, a label that came without its value, the words that stand in
+    // for a picture, a price, a step that only says to get the ingredients out.
+    go(
+      'pasted = recipeFromText("This is the BEST lentil soup recipe. Lentil soup is a cosy supper made from the cupboard.\\nStep-by-step photos are below the recipe card.\\nAUTHOR: Robin Vale\\na pot of lentil soup with a ladle in it\\nSERVINGS\\n servings (1 bowl each)\\nPREP\\n10 minutes mins\\nCOOK\\n35 minutes mins\\nTOTAL\\n45 minutes mins\\nSAVE RECIPE\\nPRINT RECIPE\\nRATE THE RECIPE\\nINGREDIENTS\\n▢ 1 Tbsp olive oil ($0.22)\\n▢ 1 (150 g) onion (diced, $0.40)\\n▢ 2 cups (400 g) red lentils ($1.10*)\\nSPICE MIX\\n▢ 1 tsp ground cumin ($0.10)\\n▢ ½ tsp salt ($0.02)\\nADD TO SHOPPING FAVORITES\\nVIDEO\\nINSTRUCTIONS\\nGather and prepare all ingredients.\\nWarm the oil in a pot and soften the onion for 5 minutes.\\nAdd the lentils, the spice mix and 6 cups of water. Simmer for 30 minutes.")',
+    );
+    assert.equal(
+      go('JSON.stringify(pasted)'),
+      JSON.stringify({
+        // No line of it is the name, so the name is what the page calls the recipe.
+        title: 'Lentil Soup',
+        course: '',
+        // The count was a box on the page, and did not come with the paste.
+        serves: '',
+        time: '45 minutes',
+        source: 'Robin Vale',
+        ingredients:
+          '1 Tbsp olive oil\n1 (150 g) onion (diced)\n2 cups (400 g) red lentils\nSpice mix:\n1 tsp ground cumin\n½ tsp salt',
+        method:
+          'Warm the oil in a pot and soften the onion for 5 minutes.\nAdd the lentils, the spice mix and 6 cups of water. Simmer for 30 minutes.',
+        notes: '',
+        about:
+          'This is the BEST lentil soup recipe. Lentil soup is a cosy supper made from the cupboard.',
+        guessed: true,
+        left: [
+          'Step-by-step photos are below the recipe card.',
+          'a pot of lentil soup with a ladle in it',
+          'SERVINGS',
+          'servings (1 bowl each)',
+          'SAVE RECIPE',
+          'PRINT RECIPE',
+          'RATE THE RECIPE',
+          'ADD TO SHOPPING FAVORITES',
+          'Gather and prepare all ingredients.',
+        ],
+        prices: 5,
+        under: [],
+        unread: 0,
+      }),
+    );
+    assert.equal(
+      go('sortedWords(pasted)'),
+      'Sorted into a name, 5 ingredients and 2 steps. The name was worked out from what is said of it, so check it. Check the boxes below, then save.',
+    );
+    // What was left out is shown, with a way to keep what the page says of the dish.
+    go('var aside = leftOutHtml(pasted)');
+    assert.equal(
+      go(
+        "aside.includes('<q>This is the BEST lentil soup recipe.') + ':' + aside.includes('data-about') + ':' + aside.includes('<summary>Left out: 9 lines that are no part of the recipe and 5 prices beside the ingredients</summary>') + ':' + aside.includes('<li>SAVE RECIPE</li>') + ':' + (aside.match(/<li>/g) || []).length",
+      ),
+      'true:true:true:true:9',
+    );
+    // Every way a card writes a price beside an ingredient, and nothing else of the line.
+    assert.equal(
+      go(
+        "['2 lb ground beef ($8.99)', '1 onion, diced – $0.50', '2 cups milk $1.20', '3 eggs (€0.90)', '1 (15 oz) can beans ($0.89 each)', '2 (5 oz) fillets (about $6.00)', '1 lime ($0.33*)', '1 tsp salt', '$1.25'].map((line) => pasteWithoutPrices(line)).map((p) => p.text + '=' + p.taken).join(' | ')",
+      ),
+      '2 lb ground beef=1 | 1 onion, diced=1 | 2 cups milk=1 | 3 eggs=1 | 1 (15 oz) can beans=1 | 2 (5 oz) fillets=1 | 1 lime=1 | 1 tsp salt=0 | =1',
+    );
+
+    // A card with each label over its value, its buttons side by side, and a question to
+    // whoever cooked it, where the recipe ends. A step loses only its "gather the ingredients".
+    go(
+      'pasted = recipeFromText("Oat Bars\\n4.8 from 212 votes\\nPrint Recipe Pin Recipe\\nPrep Time\\n15 mins\\nCook Time\\n25 mins\\nCourse\\nSnack\\nServings\\n12 bars\\nCalories\\n180 kcal\\nIngredients\\n1x2x3x\\n2 cups rolled oats\\n1/2 cup honey\\nPinch of salt\\nInstructions\\nCook Mode Prevent your screen from going dark\\nGather the ingredients and heat the oven to 350°F.\\nStir the oats, honey and salt together.\\nPress into a tin and bake for 25 minutes.\\nDid you make this recipe?\\nTag @oatbarsdaily on Instagram!")',
+    );
+    assert.equal(
+      go('JSON.stringify(pasted)'),
+      JSON.stringify({
+        title: 'Oat Bars',
+        course: 'Snack',
+        serves: '12 bars',
+        time: 'Prep 15 mins · Cook 25 mins',
+        source: '',
+        ingredients: '2 cups rolled oats\n1/2 cup honey\nPinch of salt',
+        method:
+          'Heat the oven to 350°F.\nStir the oats, honey and salt together.\nPress into a tin and bake for 25 minutes.',
+        notes: '',
+        about: '',
+        guessed: false,
+        left: [
+          '4.8 from 212 votes',
+          'Print Recipe Pin Recipe',
+          'Calories',
+          '180 kcal',
+          '1x2x3x',
+          'Cook Mode Prevent your screen from going dark',
+          'Did you make this recipe?',
+        ],
+        prices: 0,
+        under: ['Did you make this recipe?'],
+        unread: 0,
+      }),
+    );
+    // What a page calls a course, as the form's own choices call it.
+    go("var courses = recipes.fields.find((f) => f.id === 'course').choices");
+    assert.equal(
+      go(
+        "['Main Course, Dinner', 'dessert', 'Appetizer & Snack', 'Brunch', 'Soup', ''].map((said) => pasteCourse(said, courses)).join()",
+      ),
+      'Main,Dessert,Starter,Breakfast,,',
+    );
+
+    // Amounts in a column of their own, as some pages are copied: each goes with its line.
+    go(
+      'pasted = recipeFromText("Weeknight Rice\\nIngredients\\n2 cups\\nbasmati rice\\n1\\nlemon, juiced\\n3\\ntbsp\\nbutter\\nMethod\\nRinse the rice until the water runs clear.\\nSimmer for 12 minutes, then stir in the butter and lemon.")',
+    );
+    assert.equal(
+      go(
+        "[pasted.title, pasted.ingredients, pasted.method.split('\\n').length, pasted.left.length].join(' | ')",
+      ),
+      'Weeknight Rice | 2 cups basmati rice\n1 lemon, juiced\n3 tbsp butter | 2 | 0',
+    );
+
+    // A whole page: its story, then its card. The recipe is where the list with the amounts
+    // is, the name is the line the page says twice, and the comments are passed over.
+    go(
+      'pasted = recipeFromText("Home › Recipes › Dinner\\nSkillet Gnocchi\\nBy Dana Wren\\nPublished March 3, 2026\\nJump to Recipe\\nThis skillet gnocchi is on our table most weeks. It began as a way to use up a bag of spinach.\\nWhy you’ll love it\\nIt takes one pan. The sauce makes itself.\\nIngredients\\nYou only need a few things: shelf-stable gnocchi, a tin of tomatoes and a bag of spinach.\\nHow to make it\\nBrown the gnocchi, then simmer it all together. The step-by-step photos below show how.\\nSkillet Gnocchi\\nCrisp gnocchi in a quick tomato sauce.\\nPrep Time: 5 minutes\\nCook Time: 15 minutes\\nServings: 4\\nIngredients\\n1 lb gnocchi\\n1 (14 oz) can chopped tomatoes\\n4 cups spinach\\nInstructions\\nBrown the gnocchi in a little oil for 5 minutes.\\nAdd the tomatoes and spinach and simmer for 10 minutes.\\nNotes\\nKeeps for 2 days in the fridge.\\nNutrition\\nCalories: 320kcal\\nDid you make this?\\nLeave a comment below.\\nComments\\nMaya says: We loved it!")',
+    );
+    assert.equal(
+      go(
+        "[pasted.title, pasted.guessed, pasted.source, pasted.serves, pasted.time, pasted.ingredients, pasted.method, pasted.notes, pasted.about, pasted.left.length, pasted.under.join('+')].join(' | ')",
+      ),
+      'Skillet Gnocchi | false | Dana Wren | 4 | Prep 5 minutes · Cook 15 minutes | 1 lb gnocchi\n1 (14 oz) can chopped tomatoes\n4 cups spinach | Brown the gnocchi in a little oil for 5 minutes.\nAdd the tomatoes and spinach and simmer for 10 minutes. | Keeps for 2 days in the fridge. | Crisp gnocchi in a quick tomato sauce. | 10 | Nutrition+Comments',
+    );
+
+    // Written out by an assistant: pictures on its headings, and talk before and after.
+    go(
+      'pasted = recipeFromText("Sure! Here’s a simple recipe for banana bread:\\n\\n## 🍌 Banana Bread\\n\\n**⏱️ Prep time:** 10 minutes\\n**🍽️ Serves:** 8\\n\\n### 🧂 Ingredients\\n- 3 ripe bananas\\n- 2 cups flour\\n- 1 egg\\n\\n### 👩‍🍳 Instructions\\n1. Mash the bananas in a bowl.\\n2. Stir in the flour and the egg.\\n3. Bake at 350°F for 50 minutes.\\n\\nEnjoy your banana bread! Let me know if you’d like a version with nuts.")',
+    );
+    assert.equal(
+      go(
+        "[pasted.title, pasted.guessed, pasted.serves, pasted.time, pasted.ingredients, pasted.method, pasted.notes, pasted.left.join(' + ')].join(' | ')",
+      ),
+      'Banana Bread | false | 8 | Prep 10 minutes | 3 ripe bananas\n2 cups flour\n1 egg | Mash the bananas in a bowl.\nStir in the flour and the egg.\nBake at 350°F for 50 minutes. |  | Sure! Here’s a simple recipe for banana bread: + Enjoy your banana bread! + Let me know if you’d like a version with nuts.',
+    );
+
+    // Typed by hand, with no sign of a website in it: every line of it is kept, also one
+    // a card would have ("Difficulty") and one that sounds like a button ("Share with…").
+    go(
+      'pasted = recipeFromText("Gran’s Shortbread\\nMakes about 20\\nDifficulty: easy\\n\\n6 oz plain flour\\n4 oz butter\\n2 oz caster sugar\\npinch of salt\\n\\nRub the butter into the flour and sugar.\\nPress into a tin, prick all over\\nBake 40 minutes at 150C\\nShare with the neighbours.")',
+    );
+    assert.equal(
+      go('JSON.stringify(pasted)'),
+      JSON.stringify({
+        title: 'Gran’s Shortbread',
+        course: '',
+        serves: 'about 20',
+        time: '',
+        // A name that says whose it is fills "From" too.
+        source: 'Gran',
+        ingredients: '6 oz plain flour\n4 oz butter\n2 oz caster sugar\npinch of salt',
+        method:
+          'Rub the butter into the flour and sugar.\nPress into a tin, prick all over\nBake 40 minutes at 150C\nShare with the neighbours.',
+        notes: 'Difficulty: easy',
+        about: '',
+        guessed: false,
+        left: [],
+        prices: 0,
+        under: [],
+        unread: 0,
+      }),
+    );
+    assert.equal(go('leftOutHtml(pasted)'), '');
+
+    // Pastes of many kinds, each invented for what it shows: what is said of it, the paste,
+    // and what the sorter is to make of it.
+    const sorts = (text) =>
+      JSON.parse(go('JSON.stringify(recipeFromText(' + JSON.stringify(text) + '))'));
+    for (const [why, text, want] of [
+      [
+        'no headings: what goes in without an amount, and a step that begins with the same word',
+        'Brown Butter Biscuits\n2 cups flour\nBrown sugar\nPinch of salt\n1 stick butter\nBrown the butter in a pan.\nStir in the sugar, salt and flour.\nBake 12 minutes at 350.',
+        {
+          title: 'Brown Butter Biscuits',
+          ingredients: '2 cups flour\nBrown sugar\nPinch of salt\n1 stick butter',
+          method:
+            'Brown the butter in a pan.\nStir in the sugar, salt and flour.\nBake 12 minutes at 350.',
+        },
+      ],
+      [
+        'a step with its label run into it',
+        'Tomato Rice\nPrint\nIngredients\n1 cup rice\n1 can tomatoes\nInstructions\nStep 1In a large skillet, toast the rice for 2 minutes.\nStep 2Add the tomatoes and simmer for 15 minutes.',
+        {
+          ingredients: '1 cup rice\n1 can tomatoes',
+          method:
+            'In a large skillet, toast the rice for 2 minutes.\nAdd the tomatoes and simmer for 15 minutes.',
+          left: ['Print'],
+        },
+      ],
+      [
+        'a card line that says "Method" beside its others',
+        'Bean Stew\nCategory: Dinner\nMethod: Stovetop\nCuisine: Italian\nIngredients\n2 cans beans\n1 onion\nInstructions\nSoften the onion.\nAdd the beans and simmer 20 minutes.',
+        {
+          course: 'Dinner',
+          method: 'Soften the onion.\nAdd the beans and simmer 20 minutes.',
+          notes: 'Method: Stovetop\nCuisine: Italian',
+        },
+      ],
+      [
+        'a page: the recipe ends where its readers begin',
+        'Plum Cake\nJump to Recipe\nIngredients\n6 plums\n1 cup flour\nInstructions\nHalve the plums.\nBake 40 minutes.\nReviews\nPat\nI added cinnamon. Lovely!\nIngredients were easy to find.\nYou might also like\nPear Cake',
+        {
+          method: 'Halve the plums.\nBake 40 minutes.',
+          left: ['Jump to Recipe'],
+          under: ['Reviews'],
+        },
+      ],
+      [
+        'a book page: lines broken by the page, and set in',
+        '112  CAKES AND BAKES\n\nHoney Loaf\n\nServes 8\n\n250 g plain flour, sifted with a pinch\n   of salt\n150 g runny honey, plus extra\n   to glaze\n2 eggs\n\n1  Heat the oven to 170C and line a\nloaf tin with paper.\n2  Beat everything together until\nsmooth, then pour into the tin.\n3  Bake for 45 minutes.',
+        {
+          title: 'Honey Loaf',
+          serves: '8',
+          ingredients:
+            '250 g plain flour, sifted with a pinch of salt\n150 g runny honey, plus extra to glaze\n2 eggs',
+          method:
+            'Heat the oven to 170C and line a loaf tin with paper.\nBeat everything together until smooth, then pour into the tin.\nBake for 45 minutes.',
+          left: ['112 CAKES AND BAKES'],
+        },
+      ],
+      [
+        'step numbers on lines of their own',
+        'Pea Soup\nIngredients\n2 cups peas\n1 onion\nDirections\n1\nSoften the onion.\n2\nAdd the peas and simmer for 10 minutes.\n3\nBlend.',
+        { method: 'Soften the onion.\nAdd the peas and simmer for 10 minutes.\nBlend.' },
+      ],
+      [
+        'a caption: a picture after the name, tags, keycap numbers',
+        'CRISPY CHILI NOODLES 🍜 the ones you keep asking for!! #noodles #easydinner\n\nYou need:\n200g noodles\n2 tbsp chili oil\n1 clove garlic\n\nTo make:\n1️⃣ boil the noodles\n2️⃣ fry the garlic in the oil\n3️⃣ toss it all together\n\nfollow for more 🔥',
+        {
+          title: 'Crispy Chili Noodles',
+          guessed: false,
+          ingredients: '200g noodles\n2 tbsp chili oil\n1 clove garlic',
+          method: 'boil the noodles\nfry the garlic in the oil\ntoss it all together',
+          left: ['the ones you keep asking for!!', 'follow for more', '#noodles #easydinner'],
+        },
+      ],
+      [
+        'typed: Equipment and Comments are the cook’s own',
+        'Sunday Roast Potatoes\n\nEquipment\nRoasting tin\n\nIngredients\n1 kg potatoes\n3 tbsp oil\n\nMethod\nParboil the potatoes for 8 minutes.\nRoast for 45 minutes.\n\nComments\nDad likes them extra crisp.',
+        {
+          ingredients: '1 kg potatoes\n3 tbsp oil',
+          method: 'Parboil the potatoes for 8 minutes.\nRoast for 45 minutes.',
+          notes: 'Equipment:\nRoasting tin\nComments:\nDad likes them extra crisp.',
+        },
+      ],
+      [
+        'a letter: hello, the name over the list, goodbye',
+        'Hi Sam,\nHere is the soup you asked about.\n\nPotato Soup\n6 potatoes, peeled\n1 onion\n4 cups stock\n\nBoil everything until soft, about 20 minutes.\nMash a little and season.\n\nLove, Mum',
+        {
+          title: 'Potato Soup',
+          source: 'Mum',
+          ingredients: '6 potatoes, peeled\n1 onion\n4 cups stock',
+          method: 'Boil everything until soft, about 20 minutes.\nMash a little and season.',
+          left: ['Hi Sam,', 'Here is the soup you asked about.', 'Love, Mum'],
+        },
+      ],
+      [
+        'parts with colons, and a step of one word',
+        'Lemon Squares\nCrust:\n1 cup flour\n1/2 cup butter\nFilling:\n2 eggs\n1 cup sugar\nPress the crust into a tin.\nBake.\nPour the filling over and bake 20 minutes more.',
+        {
+          title: 'Lemon Squares',
+          ingredients: 'Crust:\n1 cup flour\n1/2 cup butter\nFilling:\n2 eggs\n1 cup sugar',
+          method:
+            'Press the crust into a tin.\nBake.\nPour the filling over and bake 20 minutes more.',
+        },
+      ],
+      [
+        'steps counted past nine',
+        'Stew\nIngredients\n1 onion\nMethod\n9. Stir.\n10. Simmer for 10 minutes.\n11. Serve.',
+        { method: 'Stir.\nSimmer for 10 minutes.\nServe.' },
+      ],
+      [
+        'steps that begin "Verb:", and one with arrows',
+        'Flatbread\n2 cups flour\n1 cup yogurt\n\nMix: flour and yogurt into a dough\nRest: 10 minutes\nRoll out → cook 2 minutes a side → brush with butter',
+        {
+          time: '',
+          ingredients: '2 cups flour\n1 cup yogurt',
+          method:
+            'Mix: flour and yogurt into a dough\nRest: 10 minutes\nRoll out → cook 2 minutes a side → brush with butter',
+        },
+      ],
+      [
+        'a card on one line',
+        'Lemon Chicken\nPrep 15 min | Cook 20 min | Total 35 min | Serves 4\n\nIngredients\n4 chicken thighs\n1 lemon\n\nMethod\nBrown the chicken.\nAdd the lemon and roast for 20 minutes.',
+        { serves: '4', time: '35 min', left: [] },
+      ],
+      [
+        'steps under the list with no heading of their own',
+        'Pesto\nIngredients:\n2 cups basil\n1/2 cup pine nuts\n1 clove garlic\n\nBlitz everything in a blender.\nLoosen with oil.',
+        {
+          ingredients: '2 cups basil\n1/2 cup pine nuts\n1 clove garlic',
+          method: 'Blitz everything in a blender.\nLoosen with oil.',
+        },
+      ],
+      [
+        'amounts in words',
+        'Garlic Toast\nhalf a baguette\na knob of butter\ntwo cloves of garlic\nMash the garlic into the butter.\nSpread and grill for 3 minutes.',
+        {
+          title: 'Garlic Toast',
+          ingredients: 'half a baguette\na knob of butter\ntwo cloves of garlic',
+          method: 'Mash the garlic into the butter.\nSpread and grill for 3 minutes.',
+        },
+      ],
+      [
+        'amounts run into their words',
+        'Garlic Pasta\nIngredients\n1(16-ounce) package spaghetti\n3garlic cloves, sliced\n1lemon, cut into wedges\nInstructions\nBoil the pasta.\nFry the garlic and toss.',
+        {
+          ingredients:
+            '1 (16-ounce) package spaghetti\n3 garlic cloves, sliced\n1 lemon, cut into wedges',
+        },
+      ],
+      [
+        'a shop: what it sells under each line, with its price',
+        'Home → Recipes → Chicken Traybake\nChicken Traybake\nPrep 10 min | Cook 40 min | Serves 4\nIngredients (4)\nShop this recipe\n4 chicken thighs\nGreenway Farm Chicken Thighs, 1 kg\n£4.50\nAdd to basket\n2 red onions\nGreenway Red Onions, each\n45p\nAdd to basket\n1 tbsp olive oil\nGreenway Olive Oil, 500 ml\n£3.20\nAdd to basket\n1 lemon\nGreenway Lemons, each\n40p\nAdd to basket\nAdd all 4 items to basket\nMethod\nHeat the oven to 200C.\nRoast everything in a tray for 40 minutes.',
+        {
+          title: 'Chicken Traybake',
+          serves: '4',
+          time: 'Prep 10 min · Cook 40 min',
+          ingredients: '4 chicken thighs\n2 red onions\n1 tbsp olive oil\n1 lemon',
+          method: 'Heat the oven to 200C.\nRoast everything in a tray for 40 minutes.',
+          prices: 0,
+          left: [
+            'Home → Recipes → Chicken Traybake',
+            'Shop this recipe',
+            'Greenway Farm Chicken Thighs, 1 kg',
+            '£4.50',
+            'Add to basket',
+            'Greenway Red Onions, each',
+            '45p',
+            'Add to basket',
+            'Greenway Olive Oil, 500 ml',
+            '£3.20',
+            'Add to basket',
+            'Greenway Lemons, each',
+            '40p',
+            'Add to basket',
+            'Add all 4 items to basket',
+          ],
+        },
+      ],
+      [
+        'typed: steps said twice are done twice',
+        'Rough Puff\n2 cups flour\n1 cup butter\nRoll out the dough.\nFold in thirds.\nChill 20 minutes.\nRoll out the dough.\nFold in thirds.\nChill 20 minutes.',
+        {
+          method:
+            'Roll out the dough.\nFold in thirds.\nChill 20 minutes.\nRoll out the dough.\nFold in thirds.\nChill 20 minutes.',
+        },
+      ],
+      [
+        'tick boxes, headings between dashes, square bullets',
+        '— INGREDIENTS —\n- [ ] 2 eggs\n- [x] 1 cup milk\n☐ 1 cup flour\n— METHOD —\n▪️ Whisk it all together.\n▪️ Fry in a hot pan.',
+        {
+          title: '',
+          ingredients: '2 eggs\n1 cup milk\n1 cup flour',
+          method: 'Whisk it all together.\nFry in a hot pan.',
+        },
+      ],
+      [
+        'how many and how long, in brackets',
+        'Cinnamon Buns\n(serves 12, takes 2 hours start to finish)\n4 cups flour\n1 cup milk\nKnead the dough.\nBake 25 minutes.',
+        {
+          title: 'Cinnamon Buns',
+          serves: '12',
+          time: '2 hours',
+          ingredients: '4 cups flour\n1 cup milk',
+        },
+      ],
+      [
+        'how many, and more said with it',
+        'Bean Chili\nfeeds 4 and freezes fine\n2 cans beans\n1 can tomatoes\nSimmer everything for 30 minutes.',
+        {
+          serves: '4',
+          method: 'Simmer everything for 30 minutes.',
+          notes: 'feeds 4 and freezes fine',
+        },
+      ],
+      [
+        'one word that could head a part is the name when it stands alone',
+        'Meatballs\n1 lb mince\n1 egg\nRoll into balls.\nFry for 10 minutes.',
+        { title: 'Meatballs', ingredients: '1 lb mince\n1 egg' },
+      ],
+      [
+        'two parts and no name',
+        'Crust\n1 cup flour\n1/2 cup butter\n\nFilling\n2 eggs\n1 cup sugar\n\nPress the crust into a pan and bake 15 minutes.\nPour the filling over and bake 20 minutes more.',
+        {
+          title: '',
+          ingredients: 'Crust:\n1 cup flour\n1/2 cup butter\nFilling:\n2 eggs\n1 cup sugar',
+          method:
+            'Press the crust into a pan and bake 15 minutes.\nPour the filling over and bake 20 minutes more.',
+        },
+      ],
+      [
+        'the name said in passing',
+        'Okay, this is the flapjack recipe from school.\n\n250g oats\n125g butter\n\nMelt the butter and stir in the oats.\nBake 20 minutes.',
+        {
+          title: 'Flapjack',
+          guessed: true,
+          left: ['Okay, this is the flapjack recipe from school.'],
+        },
+      ],
+      [
+        'typed: a last line that sounds like a button',
+        'Print Shop Cookies\n(the ones Dad brought to work every Friday)\n\n2 cups flour\n1 cup sugar\n\nMix and bake 10 minutes.\nShare with friends',
+        {
+          title: 'Print Shop Cookies',
+          method: 'Mix and bake 10 minutes.',
+          notes: '(the ones Dad brought to work every Friday)',
+          left: ['Share with friends'],
+        },
+      ],
+      [
+        'what goes in "to fill"',
+        'Victoria Sponge\nIngredients\n200g butter\n200g sugar\n4 eggs\njam and cream to fill\nMethod\nBeat everything together.\nBake 25 minutes.',
+        { ingredients: '200g butter\n200g sugar\n4 eggs\njam and cream to fill' },
+      ],
+      [
+        'bought things with no amount',
+        'Chicken Stir Fry\nIngredients\n2 chicken breasts\n1 red pepper\nSoy sauce\nRice\nMethod\nFry the chicken and pepper.\nSplash in the soy sauce and serve over rice.',
+        { ingredients: '2 chicken breasts\n1 red pepper\nSoy sauce\nRice' },
+      ],
+      [
+        '"Rice" over a part of the list',
+        'Chicken and Rice\nIngredients\nFor the chicken\n2 chicken breasts\n1 tsp paprika\n\nRice\n1 cup rice\n2 cups water\nMethod\nRoast the chicken for 25 minutes.\nSimmer the rice for 12 minutes.',
+        {
+          ingredients:
+            'For the chicken:\n2 chicken breasts\n1 tsp paprika\nRice:\n1 cup rice\n2 cups water',
+        },
+      ],
+      [
+        'a method in one paragraph',
+        'Tuna Bake\n1 pkg noodles\n2 cans tuna\n1 can soup\n\nMix noodles, tuna and soup in a casserole. Spread crackers over the top. It will look dry. Bake 45 minutes.',
+        {
+          method:
+            'Mix noodles, tuna and soup in a casserole.\nSpread crackers over the top. It will look dry.\nBake 45 minutes.',
+        },
+      ],
+      [
+        'a method in lines of several sentences each',
+        'Barley Stew\n\nIngredients\n1 onion\n1 cup barley\n\nInstructions\nSoften. Cook the onion in a little oil for 5 minutes.\nSimmer. Add the barley and 4 cups of water. Bring to a boil.\nFinish. Cook for 40 minutes. Season well.',
+        {
+          method:
+            'Soften. Cook the onion in a little oil for 5 minutes.\nSimmer. Add the barley and 4 cups of water. Bring to a boil.\nFinish. Cook for 40 minutes. Season well.',
+        },
+      ],
+      [
+        'a page: who wrote it beside the day, what it sells, and what goes with it',
+        'Hearth & Crumb\nHome » Baking » Oat Muffins\nOat Muffins\nPublished: Mar 4, 2026 · Modified: Aug 19, 2026 by Marta Lind · This post may contain affiliate links\nJump to Recipe\nIngredients\n1 cup Golden Acre Rolled Oats\n1 cup buttermilk\n1 egg\nBUY NOW\nGolden Acre Rolled Oats\nInstructions\nSoak the oats in the buttermilk.\nStir in the egg and bake for 20 minutes.\nNotes\nFreeze for up to 3 months.\nGoes well with\nSpiced apple butter\nHoney whipped cream',
+        {
+          title: 'Oat Muffins',
+          source: 'Marta Lind',
+          ingredients: '1 cup Golden Acre Rolled Oats\n1 cup buttermilk\n1 egg',
+          notes: 'Freeze for up to 3 months.',
+          under: ['Goes well with'],
+          left: [
+            'Hearth & Crumb',
+            'Home » Baking » Oat Muffins',
+            'Published: Mar 4, 2026 · Modified: Aug 19, 2026 by Marta Lind · This post may contain affiliate links',
+            'Jump to Recipe',
+            'BUY NOW',
+            'Golden Acre Rolled Oats',
+          ],
+        },
+      ],
+      [
+        'an assistant: talk, then the name over what a card says',
+        'Absolutely! Flatbread pizza is easier than it sounds. Here’s a reliable version:\n\n**Skillet Flatbread Pizzas**\n*Makes 4 small pizzas · about 45 minutes*\n\n**For the dough**\n* 2 cups flour\n* 3/4 cup yogurt\n\n**Toppings**\n* 1 cup mozzarella\n\n**Instructions**\n1. Stir the flour and yogurt into a dough.\n2. Cook in a dry skillet for 2 minutes per side.\n\nWould you like a gluten-free option? Just let me know!',
+        {
+          title: 'Skillet Flatbread Pizzas',
+          serves: '4 small pizzas',
+          time: 'about 45 minutes',
+          ingredients: 'For the dough:\n2 cups flour\n3/4 cup yogurt\nToppings:\n1 cup mozzarella',
+          method:
+            'Stir the flour and yogurt into a dough.\nCook in a dry skillet for 2 minutes per side.',
+          notes: 'Flatbread pizza is easier than it sounds.',
+          left: [
+            'Absolutely!',
+            'Here’s a reliable version:',
+            'Would you like a gluten-free option?',
+            'Just let me know!',
+          ],
+        },
+      ],
+      [
+        'a note straight after the last step',
+        'Honey Dressing\njuice of 2 limes\n1 T honey\n3 T olive oil\n\nShake in a jar.\nKeeps a week in the fridge.',
+        { method: 'Shake in a jar.', notes: 'Keeps a week in the fridge.' },
+      ],
+      [
+        'a chat: only what the one who wrote most of it said, and what was said in passing',
+        '[18/10, 17:40] Jo: mum can you send the bean thing\n[18/10, 17:42] Mum: ok here goes\n[18/10, 17:42] Mum: 2 tins butter beans\n1 onion\nbig spoon of paprika\n[18/10, 17:43] Mum: fry the onion, add the rest and simmer 15 min\n[18/10, 17:44] Jo: thanks!!\n[18/10, 17:45] Mum: will do. feeds 4 by the way',
+        {
+          title: '',
+          serves: '4',
+          time: '',
+          source: 'Mum',
+          ingredients: '2 tins butter beans\n1 onion\nbig spoon of paprika',
+          method: 'fry the onion, add the rest and simmer 15 min',
+          notes: '',
+          left: [
+            '[18/10, 17:40] Jo: mum can you send the bean thing',
+            '[18/10, 17:44] Jo: thanks!!',
+            'ok here goes',
+            'will do.',
+          ],
+        },
+      ],
+      [
+        'cells out of a spreadsheet',
+        'Cheese Scones\t\t\nServes\t8\t\nQty\tUnit\tIngredient\n225\tg\tself-raising flour\n50\tg\tbutter\n100\tg\tcheddar, grated\n120\tml\tmilk\nStep\tWhat to do\t\n1\tRub the butter into the flour.\t\n2\tStir in the cheese and milk.\t\n3\tBake for 12 minutes.\t',
+        {
+          title: 'Cheese Scones',
+          serves: '8',
+          time: '',
+          source: '',
+          ingredients: '225 g self-raising flour\n50 g butter\n100 g cheddar, grated\n120 ml milk',
+          method:
+            'Rub the butter into the flour.\nStir in the cheese and milk.\nBake for 12 minutes.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'a clipping: words the page broke in two, and a method that runs on',
+        'Plum and Almond Traybake\nServes 12\n200g butter, softened\n200g caster sugar\n3 eggs\n175g self-raising flour\n6 plums, stoned and quar-\ntered\nHeat the oven to 180C and line a heavy-\nbased tin with baking paper. Beat the but-\nter and sugar until pale, then add the eggs\none at a time. Fold in the flour, spoon into\nthe tin and press the plums on top. Bake for\n40 minutes until golden. Cool before cut-\nting into squares.\nPictured overleaf',
+        {
+          title: 'Plum and Almond Traybake',
+          serves: '12',
+          time: '',
+          source: '',
+          ingredients:
+            '200g butter, softened\n200g caster sugar\n3 eggs\n175g self-raising flour\n6 plums, stoned and quartered',
+          method:
+            'Heat the oven to 180C and line a heavy-based tin with baking paper.\nBeat the butter and sugar until pale, then add the eggs one at a time.\nFold in the flour, spoon into the tin and press the plums on top.\nBake for 40 minutes until golden.\nCool before cutting into squares.',
+          notes: '',
+          left: ['Pictured overleaf'],
+        },
+      ],
+      [
+        'a handout: what stands at the head and foot of each page',
+        'Riverside Cookery School\nPage 1 of 2\n\nCardamom Buns\nMakes 12 buns\n\n500 g strong flour\n7 g yeast\n300 ml milk\n\nRiverside Cookery School\nPage 2 of 2\n\n1. Knead everything to a soft dough.\n2. Shape into 12 buns and leave to rise.\n3. Bake for 15 minutes.\n\nFor class use only. Please do not copy or share.',
+        {
+          title: 'Cardamom Buns',
+          serves: '12 buns',
+          time: '',
+          source: '',
+          ingredients: '500 g strong flour\n7 g yeast\n300 ml milk',
+          method:
+            'Knead everything to a soft dough.\nShape into 12 buns and leave to rise.\nBake for 15 minutes.',
+          notes: '',
+          left: [
+            'Riverside Cookery School',
+            'Page 1 of 2',
+            'Riverside Cookery School',
+            'Page 2 of 2',
+            'For class use only. Please do not copy or share.',
+          ],
+        },
+      ],
+      [
+        'a letter: who signed it, and what the tablet added',
+        'Hi Priya,\n\nHere is the chutney you liked.\n\nApple Chutney\n1 kg apples, chopped\n2 onions\n300 ml vinegar\n250 g sugar\n\nSimmer everything for an hour, stirring now and then. Pot while hot.\n\nLots of love,\nAunt Meera\n\nSent from my tablet',
+        {
+          title: 'Apple Chutney',
+          serves: '',
+          time: '',
+          source: 'Aunt Meera',
+          ingredients: '1 kg apples, chopped\n2 onions\n300 ml vinegar\n250 g sugar',
+          method: 'Simmer everything for an hour, stirring now and then.\nPot while hot.',
+          notes: '',
+          left: [
+            'Hi Priya,',
+            'Here is the chutney you liked.',
+            'Lots of love,',
+            'Aunt Meera',
+            'Sent from my tablet',
+          ],
+        },
+      ],
+      [
+        'a page: what it says of each piece, and what it sells',
+        'Oat Bars\nIngredients for 12 pieces\n200 g oats\n100 g honey\nPreparation\nMix the oats and honey.\nBake for 20 minutes.\nNutritional values per piece\nEnergy 120 kcal\nFat 4 g\nFeatured products\nMeadow Oats 1 kg',
+        {
+          title: 'Oat Bars',
+          serves: '12 pieces',
+          time: '',
+          source: '',
+          ingredients: '200 g oats\n100 g honey',
+          method: 'Mix the oats and honey.\nBake for 20 minutes.',
+          notes: '',
+          left: [],
+          under: ['Nutritional values per piece', 'Featured products'],
+        },
+      ],
+      [
+        'how many, as a main and as a side',
+        'Roast Squash Salad\nServes 2 as a main, 4 as a side\n1 squash\n2 handfuls rocket\nRoast the squash for 40 minutes.\nToss with the rocket.',
+        {
+          title: 'Roast Squash Salad',
+          serves: '2 as a main, 4 as a side',
+          time: '',
+          source: '',
+          ingredients: '1 squash\n2 handfuls rocket',
+          method: 'Roast the squash for 40 minutes.\nToss with the rocket.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'how many, in brackets after the name',
+        'Cheese scones (makes 8)\n225g flour\n50g butter\n100g cheese\nRub in the butter.\nBake 12 minutes.',
+        {
+          title: 'Cheese scones',
+          serves: '8',
+          time: '',
+          source: '',
+          ingredients: '225g flour\n50g butter\n100g cheese',
+          method: 'Rub in the butter.\nBake 12 minutes.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'a name with its label',
+        'Recipe for: Ginger Loaf\n200g flour\n2 tsp ground ginger\n100g treacle\nMix and bake for 45 minutes.',
+        {
+          title: 'Ginger Loaf',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '200g flour\n2 tsp ground ginger\n100g treacle',
+          method: 'Mix and bake for 45 minutes.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'a page: its name on the tab, and who cooked and who took the picture',
+        'Spiced Carrot Soup | The Tin Kettle\nHome\nRecipes\nSpiced Carrot Soup\nRecipe: Nell Ashby\nPhotograph: Tom Reed\nIngredients\n500 g carrots\n1 tsp cumin\nMethod\nSimmer the carrots with the cumin for 20 minutes.\nBlend until smooth.',
+        {
+          title: 'Spiced Carrot Soup',
+          serves: '',
+          time: '',
+          source: 'Nell Ashby',
+          ingredients: '500 g carrots\n1 tsp cumin',
+          method: 'Simmer the carrots with the cumin for 20 minutes.\nBlend until smooth.',
+          notes: '',
+          left: [
+            'Spiced Carrot Soup | The Tin Kettle',
+            'Home',
+            'Recipes',
+            'Recipe: Nell Ashby',
+            'Photograph: Tom Reed',
+          ],
+        },
+      ],
+      [
+        'a card on one line, with how hard it is',
+        'Fish Pie\nPrep 30 mins | Cook 45 mins | Serves 6 | Easy\nIngredients\n500 g white fish\n1 kg potatoes\nMethod\nPoach the fish.\nTop with mash and bake.',
+        {
+          title: 'Fish Pie',
+          serves: '6',
+          time: 'Prep 30 mins · Cook 45 mins',
+          source: '',
+          ingredients: '500 g white fish\n1 kg potatoes',
+          method: 'Poach the fish.\nTop with mash and bake.',
+          notes: 'Difficulty: Easy',
+          left: [],
+        },
+      ],
+      [
+        'what else is needed is a note',
+        'Lemon Tart\nIngredients\n1 sheet pastry\n3 lemons\n3 eggs\nYou will also need: a 23cm tart tin\nMethod\nLine the tin with the pastry.\nFill and bake for 30 minutes.',
+        {
+          title: 'Lemon Tart',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '1 sheet pastry\n3 lemons\n3 eggs',
+          method: 'Line the tin with the pastry.\nFill and bake for 30 minutes.',
+          notes: 'You will also need: a 23cm tart tin',
+          left: [],
+        },
+      ],
+      [
+        'headings with a dash for their colon',
+        'Flapjacks\nIngredients -\n250g oats\n125g butter\ngolden syrup\nMethod -\nMelt butter and syrup. Stir in oats.\nBake 20 min at 180.\nNotes-\nkeeps a week in a tin',
+        {
+          title: 'Flapjacks',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '250g oats\n125g butter\ngolden syrup',
+          method: 'Melt butter and syrup. Stir in oats.\nBake 20 min at 180.',
+          notes: 'keeps a week in a tin',
+          left: [],
+        },
+      ],
+      [
+        'a newsletter: who sent it, and what stands under it',
+        'From: Saltmarsh Kitchen <hello@saltmarsh.example>\nSubject: This week: leek and potato soup\nView in browser\n\nLeek and Potato Soup\nServes 4\n\n3 leeks, sliced\n2 potatoes, diced\n1 litre stock\n\nSoften the leeks in butter.\nAdd the potatoes and stock and simmer for 20 minutes.\n\nUntil next week,\nRowan\n\nYou are receiving this because you signed up at saltmarsh.example.\nUnsubscribe',
+        {
+          title: 'Leek and Potato Soup',
+          serves: '4',
+          time: '',
+          source: 'Saltmarsh Kitchen',
+          ingredients: '3 leeks, sliced\n2 potatoes, diced\n1 litre stock',
+          method:
+            'Soften the leeks in butter.\nAdd the potatoes and stock and simmer for 20 minutes.',
+          notes: '',
+          left: [
+            'From: Saltmarsh Kitchen <hello@saltmarsh.example>',
+            'Subject: This week: leek and potato soup',
+            'View in browser',
+            'Until next week,',
+            'Rowan',
+            'You are receiving this because you signed up at saltmarsh.example.',
+            'Unsubscribe',
+          ],
+        },
+      ],
+      [
+        'a range broken at its dash, and a hyphen only the page shows',
+        'Oat Biscuits\n100g oats\n50g butter\n2 tbsp golden syrup\nMix every­\nthing together. Bake for 10-\n12 minutes at 180C.',
+        {
+          title: 'Oat Biscuits',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '100g oats\n50g butter\n2 tbsp golden syrup',
+          method: 'Mix everything together.\nBake for 10-12 minutes at 180C.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'a comment under a page: who wrote it and when, and the buttons that end it',
+        'Marmalade Loaf - Comments\nHome\nRecipes\nComments (14)\nBrambleKate\nMarch 3, 2026 at 6:41 pm\nI make mine like this and it never fails.\nSeville Orange Loaf\n200 g self-raising flour\n100 g butter\n3 tbsp marmalade\n2 eggs\nRub the butter into the flour, stir in the rest and bake for 45 minutes at 170C.\nReply\nReport\nOldTomBakes\nMarch 4, 2026 at 8:02 am\nLovely, thank you!\nReply',
+        {
+          title: 'Seville Orange Loaf',
+          serves: '',
+          time: '',
+          source: 'BrambleKate',
+          ingredients: '200 g self-raising flour\n100 g butter\n3 tbsp marmalade\n2 eggs',
+          method:
+            'Rub the butter into the flour, stir in the rest and bake for 45 minutes at 170C.',
+          notes: '',
+          about: 'I make mine like this and it never fails.',
+          left: [
+            'Marmalade Loaf - Comments',
+            'Home',
+            'Recipes',
+            'BrambleKate',
+            'March 3, 2026 at 6:41 pm',
+            'Reply',
+          ],
+          under: ['Reply'],
+        },
+      ],
+      [
+        'a page of search results: a row of buttons, and a question that ends the method',
+        'All\nImages\nVideos\nShopping\nTools\nQuick Tomato Soup\nNettle & Crumb\n4.8 (212) · 25 min\nIngredients\n1 onion\n2 tins tomatoes\n500 ml stock\nInstructions\nSoften the onion in a little oil.\nAdd the tomatoes and stock and simmer for 15 minutes.\nBlend until smooth.\nRecipe may be summarized.\nCan you freeze tomato soup?\nYes, for up to three months.',
+        {
+          title: 'Quick Tomato Soup',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '1 onion\n2 tins tomatoes\n500 ml stock',
+          method:
+            'Soften the onion in a little oil.\nAdd the tomatoes and stock and simmer for 15 minutes.\nBlend until smooth.',
+          notes: '',
+          left: [
+            'All',
+            'Images',
+            'Videos',
+            'Shopping',
+            'Tools',
+            'Nettle & Crumb',
+            '4.8 (212) · 25 min',
+            'Recipe may be summarized.',
+            'Can you freeze tomato soup?',
+          ],
+          under: ['Can you freeze tomato soup?'],
+        },
+      ],
+      [
+        'how much it makes, said in the story',
+        'Elderflower Cordial\nThis is the cordial we make every June. Makes about 1 litre.\n20 elderflower heads\n1 kg sugar\n2 lemons\nSteep everything overnight.\nStrain and bottle.',
+        {
+          title: 'Elderflower Cordial',
+          serves: 'about 1 litre',
+          time: '',
+          source: '',
+          ingredients: '20 elderflower heads\n1 kg sugar\n2 lemons',
+          method: 'Steep everything overnight.\nStrain and bottle.',
+          notes: 'This is the cordial we make every June. Makes about 1 litre.',
+          left: [],
+        },
+      ],
+      [
+        'a chat with each name on a line of its own: what was asked names the dish',
+        'Dani\ncan you send me the recipe for those cheese straws\n\nYou\nsure!\n200g puff pastry\n100g grated cheddar\n1 egg, beaten\nroll the cheese into the pastry, cut into strips, brush with egg and bake 12 min at 200\n\nDani\namazing thanks x\n\nYou\nno problem',
+        {
+          title: 'Cheese Straws',
+          guessed: true,
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '200g puff pastry\n100g grated cheddar\n1 egg, beaten',
+          method:
+            'roll the cheese into the pastry, cut into strips, brush with egg and bake 12 min at 200',
+          notes: '',
+          left: [
+            'can you send me the recipe for those cheese straws',
+            'amazing thanks x',
+            'sure!',
+            'no problem',
+          ],
+        },
+      ],
+      [
+        'a list written on one line',
+        'Pancakes\n2 cups flour, 1 tsp salt, 3 eggs, 1 cup milk\nWhisk everything together and fry in a hot pan.',
+        {
+          title: 'Pancakes',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '2 cups flour\n1 tsp salt\n3 eggs\n1 cup milk',
+          method: 'Whisk everything together and fry in a hot pan.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'what is needed, said after a colon',
+        'Guacamole\nyou need: 3 ripe avocados, 1 lime, 1 small red onion, a handful of coriander\nMash everything together with a fork.',
+        {
+          title: 'Guacamole',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '3 ripe avocados\n1 lime\n1 small red onion\na handful of coriander',
+          method: 'Mash everything together with a fork.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'commas that count nothing off',
+        'Meatloaf\nIngredients\n1 onion, finely chopped\n3 eggs, 2 whole and 1 separated, at room temperature\n1 cup mixed nuts (almonds, walnuts, pecans)\nMethod\n2 tbsp oil, 1 onion, 2 carrots go in first. Fry gently.\nAdd the rest and bake 1 hour.',
+        {
+          title: 'Meatloaf',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients:
+            '1 onion, finely chopped\n3 eggs, 2 whole and 1 separated, at room temperature\n1 cup mixed nuts (almonds, walnuts, pecans)',
+          method:
+            '2 tbsp oil, 1 onion, 2 carrots go in first. Fry gently.\nAdd the rest and bake 1 hour.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'told in one breath, as it is spoken into a telephone',
+        'Ok so this is the leek and potato soup dad makes before I forget it. Serves four. You need three leeks, two potatoes, one onion and a litre of stock new line soften the leeks and onion in butter new line add the potatoes and stock and simmer twenty minutes. It freezes well.',
+        {
+          title: 'Leek and Potato Soup',
+          guessed: true,
+          serves: 'four',
+          time: '',
+          source: 'Dad',
+          ingredients: 'three leeks\ntwo potatoes\none onion\na litre of stock',
+          method:
+            'soften the leeks and onion in butter\nadd the potatoes and stock and simmer twenty minutes.',
+          notes: 'It freezes well.',
+          left: ['Ok so this is the leek and potato soup dad makes before I forget it.'],
+        },
+      ],
+      [
+        'what to cook with, before a list that has no heading',
+        "Gran's Dinner Rolls\n\nEquipment\nstand mixer\n2 loaf tins\n\n2 cups flour\n1 cup milk\n1 tbsp yeast\n\nMix everything and knead 10 minutes. Prove 1 hour. Bake 25 minutes.",
+        {
+          title: "Gran's Dinner Rolls",
+          serves: '',
+          time: '',
+          source: 'Gran',
+          ingredients: '2 cups flour\n1 cup milk\n1 tbsp yeast',
+          method: 'Mix everything and knead 10 minutes.\nProve 1 hour.\nBake 25 minutes.',
+          notes: 'Equipment:\nstand mixer\n2 loaf tins',
+          left: [],
+        },
+      ],
+      [
+        'the name, out of what was said with it',
+        "ok here's the dip recipe!!\n\n1 tub cream cheese\n1 cup salsa\n2 cups shredded cheese\n\nmix the cream cheese and salsa, top with the cheese and bake 20 min",
+        {
+          title: 'Dip',
+          guessed: true,
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '1 tub cream cheese\n1 cup salsa\n2 cups shredded cheese',
+          method: 'mix the cream cheese and salsa, top with the cheese and bake 20 min',
+          notes: '',
+          left: ["ok here's the dip recipe!!"],
+        },
+      ],
+      [
+        'parts named again over their steps',
+        'Lemon Layer Cake\n\nFor the cake\n2 cups flour\n1 cup sugar\n3 eggs\n\nFor the icing\n1 cup butter\n3 cups icing sugar\n\nFor the cake\nBeat the eggs and sugar.\nFold in the flour and bake 25 minutes.\n\nFor the icing\nBeat the butter until pale.\nAdd the icing sugar.',
+        {
+          title: 'Lemon Layer Cake',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients:
+            'For the cake:\n2 cups flour\n1 cup sugar\n3 eggs\nFor the icing:\n1 cup butter\n3 cups icing sugar',
+          method:
+            'For the cake:\nBeat the eggs and sugar.\nFold in the flour and bake 25 minutes.\nFor the icing:\nBeat the butter until pale.\nAdd the icing sugar.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'typed for a friend: who it is from, how many it is for, an aside, a goodbye',
+        "Sticky Ginger Cake - from Aunt Bea\n(for 6)\n\n225g self-raising flour\n1 tbsp ground ginger\n115g butter\n115g treacle\n\n1. Melt the butter and treacle together.\n(don't let it boil!)\n2. Stir into the flour and ginger.\n3. Bake for 45 minutes.\n\nEnjoy!\nBea x",
+        {
+          title: 'Sticky Ginger Cake',
+          serves: '6',
+          time: '',
+          source: 'Aunt Bea',
+          ingredients: '225g self-raising flour\n1 tbsp ground ginger\n115g butter\n115g treacle',
+          method:
+            "Melt the butter and treacle together. (don't let it boil!)\nStir into the flour and ginger.\nBake for 45 minutes.",
+          notes: '',
+          left: ['Enjoy!', 'Bea x'],
+        },
+      ],
+      [
+        'a letter sent on: it is from whoever wrote it first, and no address is kept',
+        'From: Sam Okafor <sam@okafor.example>\nSubject: Fwd: the flatbreads\n\n---------- Forwarded message ---------\nFrom: Nia Hart <nia@hart.example>\nDate: Sun, 4 Jan 2026\nSubject: the flatbreads\n\nHi Sam,\n\nYoghurt Flatbreads\n250 g self-raising flour\n250 g plain yoghurt\n1 tsp salt\n\nMix to a dough, roll out and fry in a dry pan for 2 minutes a side.\n\nNia',
+        {
+          title: 'Yoghurt Flatbreads',
+          serves: '',
+          time: '',
+          source: 'Nia Hart',
+          ingredients: '250 g self-raising flour\n250 g plain yoghurt\n1 tsp salt',
+          method: 'Mix to a dough, roll out and fry in a dry pan for 2 minutes a side.',
+          notes: '',
+          left: [
+            'From: Sam Okafor <sam@okafor.example>',
+            'Subject: Fwd: the flatbreads',
+            'Forwarded message',
+            'From: Nia Hart <nia@hart.example>',
+            'Date: Sun, 4 Jan 2026',
+            'Subject: the flatbreads',
+            'Hi Sam,',
+            'Nia',
+          ],
+        },
+      ],
+      [
+        'a page out of an old book: its head, two things to a row, who gave it, the next recipe',
+        '148 PUDDINGS\nQueen of Puddings\nMrs. D. Harlow, Thornby\n1 pint milk            2 oz. sugar\n2 oz. breadcrumbs      2 eggs\n3 tbsp. jam            rind of 1 lemon\nWarm the milk and pour over the crumbs. Add the yolks and rind and bake until set. Spread with jam, pile on the whisked whites and brown.\nServes 4.\nRice Mould\n2 oz. rice',
+        {
+          title: 'Queen of Puddings',
+          serves: '4',
+          time: '',
+          source: 'Mrs. D. Harlow',
+          ingredients:
+            '1 pint milk\n2 oz. breadcrumbs\n3 tbsp. jam\n2 oz. sugar\n2 eggs\nrind of 1 lemon',
+          method:
+            'Warm the milk and pour over the crumbs.\nAdd the yolks and rind and bake until set.\nSpread with jam, pile on the whisked whites and brown.',
+          notes: '',
+          left: ['148 PUDDINGS', 'Mrs. D. Harlow, Thornby', 'Rice Mould'],
+          under: ['Rice Mould'],
+        },
+      ],
+      [
+        'a card with blanks nobody filled in',
+        'Recipe: Cheese Scones\nFrom the kitchen of: Joyce\nServes: 8    Prep time: ______    Cook time: 12 min\nIngredients:\n225 g self-raising flour\n50 g butter\n100 g cheddar\nDirections:\nRub in the butter, add the cheese and bake.\nNotes: ______________',
+        {
+          title: 'Cheese Scones',
+          serves: '8',
+          time: 'Cook 12 min',
+          source: 'Joyce',
+          ingredients: '225 g self-raising flour\n50 g butter\n100 g cheddar',
+          method: 'Rub in the butter, add the cheese and bake.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'a page anyone can edit: what its headings and footnotes carry',
+        'Cookbook:Brown Bread\nFrom Open Larder, the cookbook anyone can edit\nJump to navigation\nJump to search\nIngredients[edit | edit source]\n500 g wholemeal flour[1]\n7 g yeast\n350 ml water\nProcedure[edit | edit source]\nMix everything to a dough.\nLeave to rise for an hour.[2]\nBake for 35 minutes.\nReferences[edit | edit source]\n1. Stoneground is best.\nCategory: Bread recipes',
+        {
+          title: 'Brown Bread',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '500 g wholemeal flour\n7 g yeast\n350 ml water',
+          method: 'Mix everything to a dough.\nLeave to rise for an hour.\nBake for 35 minutes.',
+          notes: '',
+          left: [
+            'From Open Larder, the cookbook anyone can edit',
+            'Jump to navigation',
+            'Jump to search',
+          ],
+          under: ['References'],
+        },
+      ],
+      [
+        'a magazine: a name on two lines, who made it, a quotation, a tip, the next page',
+        'WEEKNIGHT\nSMOKY BEAN\nHOTPOT\nServes 4 | Prep 10 mins | Cook 30 mins\nRECIPE Nell Ashby PHOTOGRAPH Tom Reed\n“The kind of supper that makes itself”\n1 onion, sliced\n2 tins butter beans\n1 tsp smoked paprika\n1 Soften the onion in a little oil.\n2 Add the beans and paprika and simmer for 25 minutes.\nGET AHEAD Make up to two days before and chill.\nTurn the page for more',
+        {
+          title: 'Smoky Bean Hotpot',
+          serves: '4',
+          time: 'Prep 10 mins · Cook 30 mins',
+          source: 'Nell Ashby',
+          ingredients: '1 onion, sliced\n2 tins butter beans\n1 tsp smoked paprika',
+          method:
+            'Soften the onion in a little oil.\nAdd the beans and paprika and simmer for 25 minutes.',
+          notes:
+            'WEEKNIGHT\n“The kind of supper that makes itself”\nGet ahead: Make up to two days before and chill.',
+          left: ['RECIPE Nell Ashby PHOTOGRAPH Tom Reed', 'Turn the page for more'],
+        },
+      ],
+      [
+        'a box of ingredients sent to the door: amounts for two sizes',
+        'Harissa Chicken Traybake\n2 | 4 servings\nIngredients\n2 | 4 chicken thighs\n1 | 2 red onions\n300 g | 600 g potatoes\nInstructions\nRoast everything for 35 minutes.',
+        {
+          title: 'Harissa Chicken Traybake',
+          serves: '2 servings',
+          time: '',
+          source: '',
+          ingredients: '2 chicken thighs\n1 red onions\n300 g potatoes',
+          method: 'Roast everything for 35 minutes.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'headings in another language',
+        'Tortilla de patatas\nIngredientes\n4 patatas\n6 huevos\n1 cebolla\nPreparación\nFreír las patatas y la cebolla.\nAñadir los huevos y cuajar.',
+        {
+          title: 'Tortilla de patatas',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '4 patatas\n6 huevos\n1 cebolla',
+          method: 'Freír las patatas y la cebolla.\nAñadir los huevos y cuajar.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'how many it makes, said at the end of the method',
+        'Oat Cookies\n1 cup butter\n2 cups oats\n1 cup sugar\nCream the butter and sugar. Stir in the oats.\nBake 10 minutes. Makes 3 dozen.',
+        {
+          title: 'Oat Cookies',
+          serves: '3 dozen',
+          time: '',
+          source: '',
+          ingredients: '1 cup butter\n2 cups oats\n1 cup sugar',
+          method: 'Cream the butter and sugar. Stir in the oats.\nBake 10 minutes.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'a page that names itself above its menu and below its recipe',
+        'The Tin Kettle\nHome\nRecipes\nAbout\nSpiced Plum Jam\nIngredients\n1 kg plums\n750 g sugar\nMethod\nSimmer the plums until soft.\nAdd the sugar and boil to a set.\n© 2026 The Tin Kettle',
+        {
+          title: 'Spiced Plum Jam',
+          serves: '',
+          time: '',
+          source: 'The Tin Kettle',
+          ingredients: '1 kg plums\n750 g sugar',
+          method: 'Simmer the plums until soft.\nAdd the sugar and boil to a set.',
+          notes: '',
+          left: ['The Tin Kettle', 'Home', 'Recipes', 'About', '© 2026 The Tin Kettle'],
+        },
+      ],
+      [
+        'a page: its days, what to cook with, a file to fetch, and more of its recipes',
+        'Courgette Fritters\nPublished: 12 May 2025\nUpdated: 3 June 2025\nKit\nLarge frying pan\nIngredients\n2 courgettes, grated\n100 g flour\n1 egg\nMethod\nMix everything together.\nFry spoonfuls until golden.\nDownload the recipe card (PDF)\nMore fritter recipes\nSweetcorn Fritters\nPea and Mint Fritters',
+        {
+          title: 'Courgette Fritters',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '2 courgettes, grated\n100 g flour\n1 egg',
+          method: 'Mix everything together.\nFry spoonfuls until golden.',
+          notes: '',
+          left: [
+            'Published: 12 May 2025',
+            'Updated: 3 June 2025',
+            'Download the recipe card (PDF)',
+          ],
+          under: ['Kit', 'More fritter recipes'],
+        },
+      ],
+      [
+        'out of an e-book: what the reader adds under what was copied',
+        'Pickled Red Onions\n2 red onions, thinly sliced\n150 ml cider vinegar\n1 tbsp sugar\nWarm the vinegar with the sugar and pour over the onions. Leave for an hour.\n\nExcerpt From\nThe Cold Pantry\nNell Ashby\nThis material may be protected by copyright.',
+        {
+          title: 'Pickled Red Onions',
+          serves: '',
+          time: '',
+          source: 'The Cold Pantry, Nell Ashby',
+          ingredients: '2 red onions, thinly sliced\n150 ml cider vinegar\n1 tbsp sugar',
+          method: 'Warm the vinegar with the sugar and pour over the onions.\nLeave for an hour.',
+          notes: '',
+          left: [],
+        },
+      ],
+      [
+        'notes under a longer heading, and where it was read',
+        'Soda Bread\nIngredients\n450 g flour\n1 tsp bicarbonate of soda\n400 ml buttermilk\nMethod\nMix quickly to a soft dough.\nBake for 40 minutes.\nNotes, tips, and variations\nAdd a handful of raisins for a tea loaf.\nReferences\n1. The Mill Book of Bread',
+        {
+          title: 'Soda Bread',
+          serves: '',
+          time: '',
+          source: '',
+          ingredients: '450 g flour\n1 tsp bicarbonate of soda\n400 ml buttermilk',
+          method: 'Mix quickly to a soft dough.\nBake for 40 minutes.',
+          notes: 'Add a handful of raisins for a tea loaf.\nReferences:\n1. The Mill Book of Bread',
+          left: [],
+        },
+      ],
+    ]) {
+      const got = sorts(text);
+      for (const [key, value] of Object.entries(want))
+        assert.deepStrictEqual(got[key], value, why + ': ' + key);
+    }
+
+    // The list of what was left out: nothing of the paste is read as markup, and a long
+    // list is cut short.
+    go(
+      "aside = leftOutHtml({ about: 'Good & <b>hot</b>.', left: ['SAVE <RECIPE>'], prices: 1, under: ['Nutrition', 'Comments'] })",
+    );
+    assert.equal(
+      go(
+        "aside.includes('<q>Good &amp; &lt;b&gt;hot&lt;/b&gt;.</q>') + ':' + aside.includes('<li>SAVE &lt;RECIPE&gt;</li>') + ':' + aside.includes('Left out: 1 line that is no part of the recipe, 1 price beside the ingredients and what stood under Nutrition and Comments') + ':' + aside.includes('<b>')",
+      ),
+      'true:true:true:false',
+    );
+    go(
+      "aside = leftOutHtml({ left: Array.from({ length: 45 }, (_, n) => 'Line ' + n), prices: 0, under: [] })",
+    );
+    assert.equal(
+      go("(aside.match(/<li>/g) || []).length + ':' + aside.includes('<li>and 5 more</li>')"),
+      '41:true',
+    );
+    // Only what is pasted is read: nothing in either file asks anywhere for anything.
+    for (const file of ['cooking.js', 'recipe-paste.js'])
+      assert.equal(/\bfetch\(|XMLHttpRequest|sendBeacon|import\(/.test(script(file)), false);
     // The page allows no styles written into its markup: the bar's width is set by the script.
-    assert.equal(/style="/.test(script('cooking.js')), false);
+    for (const file of ['cooking.js', 'recipe-paste.js'])
+      assert.equal(/style="/.test(script(file)), false);
     assert.equal(go('cookHtml(cook, 1000).includes(\'data-share="100"\')'), true);
 
     // ---- Reviews ----
