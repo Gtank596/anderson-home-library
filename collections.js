@@ -193,6 +193,7 @@ function renderCollections() {
       : '');
   if (!custom) {
     if (typeof drawGlobalSearch === 'function') drawGlobalSearch(false);
+    for (const id of ['#custom-kitchen', '#custom-puzzles']) $(id).hidden = true;
     return;
   }
   $('#custom-search-label').textContent = 'Search ' + schema.name;
@@ -302,6 +303,8 @@ function renderCollections() {
       stages[at][0] === '' ? 'none' : String(Math.min(5, stage.choices.indexOf(stages[at][0])));
   }
   drawTonight(schema, rows);
+  if (typeof drawKitchen === 'function') drawKitchen(schema, rows);
+  if (typeof drawPuzzleNext === 'function') drawPuzzleNext(schema, rows);
   // Two ways to narrow the collection, each shown only while it would find something.
   const info = cardInfo();
   const chips = [

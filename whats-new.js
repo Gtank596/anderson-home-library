@@ -5,6 +5,19 @@
 // releases on one day are told apart by the time.
 const releaseNotes = [
   {
+    at: '2027-01-01T21:05',
+    notes: [
+      'Shopping list, at the top of the Recipes page: Add to shopping list, on a recipe, puts its ingredients on one list for the whole family, at the size you are making (at 2× the amounts are doubled). The same thing from several recipes is added up, so 2 onions and 1 onion are 3 onions. Press a line to tick it off in the shop. Copy as text gives you the list to send yourself.',
+      'This week’s meals, on the Recipes page: put a recipe on a day with + Add, or with Plan it on the recipe. Fill the week suggests something for every empty day, favourites and Want to make first, and Add the week to the shopping list does the shopping for all of it in one press.',
+      'Dinner and shopping, on the home page, says what is planned for tonight, with Start cooking beside it, and how much is left to buy.',
+      'What can I make?, on the Recipes page: tick what is in the house and the recipes are listed by how little they still need, each naming what is missing.',
+      'A recipe cooked to the last step of Start cooking is counted: its page says how often it has been made and when last.',
+      'Puzzles: Start this puzzle, on a puzzle’s page, notes the day and who is doing it, and Completed today records how many days it took. Puzzle next, on the Puzzles page, shows what is on the table and deals three to do next by size and by who has not done them. Lending a puzzle with pieces missing asks first.',
+      'What stands out, above the charts on All time, says what the numbers show in a sentence each, with a button that opens the books, recipes or puzzles behind it. Recipes and puzzles have charts of what was cooked and completed.',
+      'The shopping list and the week’s meals are kept in the shared library, so every device needs this version to keep syncing. A device that is behind says so and updates by itself when it is next opened with a connection.',
+    ],
+  },
+  {
     at: '2027-01-01T14:45',
     notes: [
       'Paste a recipe now copes with a recipe copied from a website, whichever website it is. The page’s own lines are left out: its menu, buttons such as Save, Print and Rate, star ratings, a label that came without its value, the words that stand in for a picture, nutrition, comments and other recipes.',

@@ -35,6 +35,8 @@ const waitingParts = {
   profiles: 'A reader’s look and choices',
   layouts: 'How a bookcase is arranged',
   locks: 'The parent code',
+  shopping: 'The shopping list',
+  meals: 'The week’s meals',
 };
 /**
  * Everything waiting to be shared, a line each. `mine` and `base` are what this device

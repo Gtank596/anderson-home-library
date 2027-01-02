@@ -51,6 +51,9 @@ const sharedParts = [
   'layouts',
   // The parent code, scrambled (parent-code.js).
   'locks',
+  // What to buy, and what is for dinner on which day (kitchen.js).
+  'shopping',
+  'meals',
 ];
 // How the library can be made to look, and the panels of the home page by name.
 const lookChoices = {
@@ -69,6 +72,7 @@ const homePanelNames = {
   collections: 'Your collections',
   next: 'What next?',
   tonight: 'Tonight',
+  dinner: 'Dinner and shopping',
   goal: 'Reading goal',
   due: 'Due back',
   reading: 'Reading now',
@@ -186,6 +190,17 @@ function validateBackup(x) {
       (!validLoanDate(h.date) || ['people', 'note', 'photo'].some((k) => typeof h[k] !== 'string'))
     )
       throw Error('Invalid activity.');
+    // A puzzle put on the table (puzzle-log.js), and a recipe cooked (kitchen.js).
+    if (
+      h.action === 'puzzle started' &&
+      (!validLoanDate(h.date) || typeof h.people !== 'string' || typeof h.at !== 'string')
+    )
+      throw Error('Invalid puzzle start.');
+    if (
+      h.action === 'cooked' &&
+      (typeof h.id !== 'string' || typeof h.at !== 'string' || !Number.isFinite(Date.parse(h.at)))
+    )
+      throw Error('Invalid cooking.');
     if (
       h.action === 'shelf check' &&
       (typeof h.at !== 'string' ||
@@ -204,6 +219,7 @@ function validateBackup(x) {
   validateProfiles(x.profiles);
   validateLayouts(x.layouts);
   validateLocks(x.locks);
+  validateKitchen(x.shopping, x.meals);
   validateCatalogs(x);
   const seen = new Set();
   for (const r of x.records) {
@@ -270,7 +286,7 @@ function validateBackup(x) {
 // The last change that offered an undo: { label, before, after }, both whole states.
 let undoChange = null;
 /** The parts of the library an undo puts back. The history and the sync bookkeeping stay. */
-const undoParts = ['records', 'wishes', 'collections', 'shelves', 'layouts'];
+const undoParts = ['records', 'wishes', 'collections', 'shelves', 'layouts', 'shopping', 'meals'];
 /**
  * Takes back the last change that offered an undo. It still applies after the change has
  * been shared, as long as nothing else has changed the library since.
@@ -1066,6 +1082,38 @@ function validateLists(lists, items) {
         (i.note === undefined || (typeof i.note === 'string' && !!i.note && i.note.length <= 200)),
     );
   return known;
+}
+/**
+ * The kitchen's two lists (kitchen.js). `shopping` is what to buy, a line each, with the
+ * recipe it is for and whether it is in the basket. `meals` is what is for dinner on which
+ * day: a recipe, or a few words for a meal that has none.
+ */
+function validateKitchen(shopping, meals) {
+  if (shopping !== undefined)
+    uniqueIds(
+      shopping,
+      'shopping list line',
+      (s) =>
+        typeof s.text === 'string' &&
+        !!s.text.trim() &&
+        s.text.length <= 200 &&
+        (s.recipe === undefined || (typeof s.recipe === 'string' && !!s.recipe)) &&
+        (s.got === undefined || s.got === true),
+    );
+  if (meals !== undefined)
+    uniqueIds(
+      meals,
+      'meal',
+      (m) =>
+        validLoanDate(m.day) &&
+        (typeof m.recipe === 'string' && !!m.recipe
+          ? m.words === undefined && m.id === m.day + '|' + m.recipe
+          : typeof m.words === 'string' &&
+            !!m.words.trim() &&
+            m.words.length <= 80 &&
+            m.recipe === undefined &&
+            m.id.startsWith(m.day + '|w|')),
+    );
 }
 /** Reading goals: how many books one reader means to finish in one year. */
 function validateGoals(items) {

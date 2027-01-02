@@ -98,7 +98,7 @@ function linkedLibrary(catalog, main) {
       throw Error(
         'That library was saved by a newer version of this app. Take the update here first: Settings, then Check for a new version.',
       );
-    if (![1, 2, 3, sharedLayout].includes(main.version)) throw odd();
+    if (![1, 2, 3, 4, sharedLayout].includes(main.version)) throw odd();
   }
   let sets;
   try {

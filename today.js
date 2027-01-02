@@ -617,6 +617,10 @@ function drawToday() {
       panel('Tonight', tonight, ['#/reading', 'More ways to pick in the Reading room']),
     );
 
+  // Dinner tonight and on the days after, and what is still to buy (kitchen.js).
+  const dinner = typeof dinnerBlock === 'function' ? dinnerBlock(today) : '';
+  if (dinner) put('dinner', panel('Dinner and shopping', dinner));
+
   // What the family wrote about what they read and watched lately (reviews.js).
   const written =
     typeof reviewsBlock === 'function' ? reviewsBlock(everything, state.history, today) : '';
@@ -857,7 +861,9 @@ $('#today').onclick = (e) => {
   } else if (data.time) {
     tonightMinutes = Number(data.time);
     drawToday();
-  } else if (data.pinOpen) openPin(data.pinOpen, data.key);
+  } else if (data.cookNow) cookNow(data.cookNow);
+  else if (data.groceryOpen) openGrocery();
+  else if (data.pinOpen) openPin(data.pinOpen, data.key);
   else if (data.pinUp || data.pinOff) {
     // A pin moved up the page, or taken off it (personal.js).
     if (data.pinUp) raisePin(data.pinUp, data.key);

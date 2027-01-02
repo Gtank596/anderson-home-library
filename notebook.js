@@ -31,6 +31,11 @@ function saveLoans(ids, loan) {
   if (loan && (!loan.borrower.trim() || !validLoanDate(loan.date) || loan.date > todayForLoan()))
     return false;
   if (loan?.due !== undefined && (!validLoanDate(loan.due) || loan.due < loan.date)) return false;
+  // A puzzle with pieces missing is lent only once that has been said (puzzle-log.js).
+  if (loan && typeof puzzleLendWarning === 'function') {
+    const warning = puzzleLendWarning(copies);
+    if (warning && !confirm(warning)) return false;
+  }
   // A name the library already knows keeps the spelling it has (lending.js).
   if (loan && typeof borrowerSpelling === 'function')
     loan = {

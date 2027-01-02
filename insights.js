@@ -207,6 +207,353 @@ function monthColumns(title, note, rows, unit) {
     '</section>'
   );
 }
+// ---- What stands out --------------------------------------------------------------------------
+// A chart shows everything and leaves the reading of it to whoever looks. A finding is one
+// thing the numbers say, as a sentence, with the copies behind it a press away.
+const findingCount = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
+/** The longest loan among some copies, when it has run a fortnight: a finding, or null. */
+function loanFinding(rows, today) {
+  const out = rows
+    .filter((r) => r.loan && validLoanDate(r.loan.date))
+    .map((r) => ({ r, days: daysBetween(r.loan.date, today) }))
+    .sort((a, b) => b.days - a.days)[0];
+  return out && out.days >= 14
+    ? {
+        words:
+          copyTitle(out.r) +
+          ' has been with ' +
+          (out.r.loan.borrower || 'someone') +
+          ' for ' +
+          out.days +
+          ' days.',
+        ids: [out.r.id],
+      }
+    : null;
+}
+/**
+ * What the books say: [{ words, ids }], at most four. The month the most were finished, the
+ * author and the genre the family has taken to, the fullest shelf nobody has read from, and
+ * the loan that has been out longest.
+ */
+function bookFindings(books, history, today = localDay()) {
+  const found = [],
+    months = new Set(recentMonths(today));
+  // The month the most books were finished in, of the last twelve.
+  const byMonth = new Map();
+  for (const f of finishes(history, books)) {
+    if (!f.exact || !months.has(f.day.slice(0, 7))) continue;
+    const month = f.day.slice(0, 7);
+    if (!byMonth.has(month)) byMonth.set(month, new Set());
+    byMonth.get(month).add(f.record.id);
+  }
+  const busiest = [...byMonth].sort((a, b) => b[1].size - a[1].size || b[0].localeCompare(a[0]))[0];
+  if (busiest && busiest[1].size >= 2)
+    found.push({
+      words:
+        monthName(busiest[0], true) +
+        ' was the month the most got read: ' +
+        findingCount(busiest[1].size, 'book') +
+        ' finished.',
+      ids: [...busiest[1]],
+    });
+  // The author, and the genre, with the most books somebody has finished.
+  const read = books.filter((r) => (r.readers || []).some((n) => n.status === 'Finished'));
+  const most = (field) => {
+    const groups = new Map();
+    for (const r of read) {
+      const value = String(r.data[field] ?? '')
+        .split('/')[0]
+        .trim();
+      if (!value) continue;
+      if (!groups.has(value)) groups.set(value, []);
+      groups.get(value).push(r.id);
+    }
+    return [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
+  };
+  const author = most('Author');
+  if (author && author[1].length >= 3)
+    found.push({
+      words: author[0] + ' is the most-read author here: ' + author[1].length + ' books finished.',
+      ids: author[1],
+    });
+  const genre = most('Genre');
+  if (genre && genre[1].length >= 3 && read.length > genre[1].length)
+    found.push({
+      words:
+        genre[0] +
+        ' is what gets read the most: ' +
+        genre[1].length +
+        ' of the ' +
+        read.length +
+        ' books finished.',
+      ids: genre[1],
+    });
+  // The fullest shelf that nobody has read anything from.
+  const shelves = new Map();
+  for (const r of books) {
+    const code = String(r.data['Shelf Code'] ?? '').trim();
+    if (!code) continue;
+    if (!shelves.has(code)) shelves.set(code, { ids: [], touched: false });
+    const shelf = shelves.get(code);
+    shelf.ids.push(r.id);
+    if ((r.readers || []).some((n) => ['Finished', 'Reading'].includes(n.status)))
+      shelf.touched = true;
+  }
+  const untouched = [...shelves]
+    .filter(([, s]) => !s.touched && s.ids.length >= 5)
+    .sort((a, b) => b[1].ids.length - a[1].ids.length || a[0].localeCompare(b[0]))[0];
+  // Only worth saying where the family does mark what it reads.
+  if (untouched && read.length >= 3)
+    found.push({
+      words:
+        'Nobody has read anything from ' +
+        untouched[0] +
+        ' yet: ' +
+        untouched[1].ids.length +
+        ' books.',
+      ids: untouched[1].ids,
+    });
+  const loan = loanFinding(books, today);
+  if (loan) found.push(loan);
+  return found.slice(0, 4);
+}
+/**
+ * What one of the other collections says: [{ words, ids }], at most four. A recipe
+ * collection says what is cooked and what is not; the puzzles, what is on the table and
+ * what went quickest; any collection, what most of the family has done, what nobody has
+ * touched, and the loan that has been out longest.
+ */
+function setFindings(schema, rows, history, today = localDay()) {
+  const found = [],
+    things = norm(schema.name) || 'items';
+  if (isRecipeSet(schema) && typeof timesCooked === 'function') {
+    const cooked = rows
+      .map((r) => ({ r, times: timesCooked(r.id, history) }))
+      .filter((c) => c.times)
+      .sort((a, b) => b.times - a.times || copyTitle(a.r).localeCompare(copyTitle(b.r)));
+    if (cooked.length && cooked[0].times >= 2)
+      found.push({
+        words:
+          copyTitle(cooked[0].r) + ' is the most-cooked recipe: ' + cooked[0].times + ' times.',
+        ids: cooked.slice(0, 10).map((c) => c.r.id),
+      });
+    const never = rows.filter((r) => !lastMade(r, history));
+    if (cooked.length && never.length)
+      found.push({
+        words:
+          never.length +
+          ' of the ' +
+          findingCount(rows.length, 'recipe') +
+          (never.length === 1 ? ' has' : ' have') +
+          ' not been made yet.',
+        ids: never.map((r) => r.id),
+      });
+    const resting = rows.filter((r) => {
+      const last = lastMade(r, history);
+      return r.data.favourite === true && last && daysBetween(last, today) >= 30;
+    });
+    if (resting.length)
+      found.push({
+        words:
+          findingCount(resting.length, 'favourite') +
+          (resting.length === 1 ? ' has' : ' have') +
+          ' not been made for a month or more.',
+        ids: resting.map((r) => r.id),
+      });
+  }
+  if (schema.id === 'set-puzzles' && typeof puzzleTimes === 'function') {
+    const out = puzzlesOut(rows, history)[0];
+    if (out)
+      found.push({
+        words:
+          copyTitle(out.record) +
+          ' has been on the table for ' +
+          findingCount(daysBetween(out.start.date, today) + 1, 'day') +
+          '.',
+        ids: [out.record.id],
+      });
+    const timed = rows
+      .map((r) => ({
+        r,
+        days: Math.min(...puzzleTimes(r.id, history).map((t) => t.days || Infinity)),
+      }))
+      .filter((p) => Number.isFinite(p.days))
+      .sort((a, b) => a.days - b.days);
+    if (timed.length >= 2)
+      found.push({
+        words:
+          copyTitle(timed[0].r) +
+          ' was the quickest puzzle: ' +
+          findingCount(timed[0].days, 'day') +
+          '. ' +
+          copyTitle(timed[timed.length - 1].r) +
+          ' took the longest: ' +
+          findingCount(timed[timed.length - 1].days, 'day') +
+          '.',
+        ids: timed.map((p) => p.r.id),
+      });
+    const never = rows.filter(
+      (r) => !puzzleTimes(r.id, history).length && !puzzleDoneBy(r, history).size,
+    );
+    if (never.length && never.length < rows.length)
+      found.push({
+        words:
+          never.length +
+          ' of the ' +
+          findingCount(rows.length, 'puzzle') +
+          (never.length === 1 ? ' has' : ' have') +
+          ' never been completed.',
+        ids: never.map((r) => r.id),
+      });
+  }
+  // What the most readers have marked as done, when more than one has.
+  const done = rows
+    .map((r) => ({ r, by: (r.readers || []).filter((n) => n.status === 'Finished').length }))
+    .sort((a, b) => b.by - a.by || copyTitle(a.r).localeCompare(copyTitle(b.r)));
+  if (done.length && done[0].by >= 2)
+    found.push({
+      words:
+        copyTitle(done[0].r) +
+        ' is the one the most of you have marked “' +
+        doneWords(done[0].r).done +
+        '”: ' +
+        done[0].by +
+        ' of you.',
+      ids: done.filter((d) => d.by === done[0].by).map((d) => d.r.id),
+    });
+  const untouched = rows.filter((r) => !(r.readers || []).length);
+  if (rows.length >= 4 && untouched.length && untouched.length < rows.length)
+    found.push({
+      words:
+        untouched.length +
+        ' of the ' +
+        rows.length +
+        ' ' +
+        things +
+        (untouched.length === 1 ? ' has' : ' have') +
+        ' not been marked by anyone yet.',
+      ids: untouched.map((r) => r.id),
+    });
+  const loan = loanFinding(rows, today);
+  if (loan) found.push(loan);
+  return found.slice(0, 4);
+}
+// The findings on the page now: a press on one shows what is behind it.
+let insightFound = [];
+function drawFindings(found) {
+  insightFound = found;
+  const box = $('#insight-findings');
+  box.hidden = !found.length;
+  box.innerHTML = found.length
+    ? '<h2>What stands out</h2><ul class="finding-rows">' +
+      found
+        .map(
+          (f, i) =>
+            '<li><p>' +
+            esc(f.words) +
+            '</p><button type="button" class="chip" data-finding="' +
+            i +
+            '">' +
+            (f.ids.length === 1 ? 'Open it' : 'Show the ' + f.ids.length) +
+            '</button></li>',
+        )
+        .join('') +
+      '</ul>'
+    : '';
+}
+$('#insight-findings').onclick = (e) => {
+  const finding = insightFound[Number(e.target.closest('button')?.dataset.finding ?? -1)];
+  if (!finding) return;
+  if (finding.ids.length === 1) return detail(finding.ids[0]);
+  const byId = new Map(state.records.map((r) => [r.id, r])),
+    copies = finding.ids.map((id) => byId.get(id)).filter(Boolean);
+  $('#finding-heading').textContent = finding.words;
+  $('#finding-note').textContent =
+    copies.length > 60 ? 'The first 60 of ' + copies.length + '.' : '';
+  $('#finding-list').innerHTML = copies
+    .slice(0, 60)
+    .map(
+      (r) =>
+        '<li><button type="button" class="copy-link" data-copy="' +
+        esc(r.id) +
+        '">' +
+        esc(copyTitle(r)) +
+        '</button><span class="small">' +
+        esc(
+          r.collectionId
+            ? catalogSchema(r.collectionId)?.name || ''
+            : [r.data.Author, r.data['Shelf Code']].filter(Boolean).join(' · '),
+        ) +
+        '</span></li>',
+    )
+    .join('');
+  if (!$('#finding-items').open) $('#finding-items').showModal();
+};
+$('#finding-list').onclick = (e) => {
+  const id = e.target.closest('button')?.dataset.copy;
+  if (id) detail(id);
+};
+/**
+ * The charts only a kitchen or a puzzle shelf has: what is cooked the most, when, and on
+ * whose device; and when the puzzles were completed.
+ */
+function kitchenCharts(schema, rows, months) {
+  const ids = new Set(rows.map((r) => r.id)),
+    dated = (h) => typeof h.at === 'string' && Number.isFinite(Date.parse(h.at));
+  if (isRecipeSet(schema)) {
+    const cooked = state.history.filter((h) => h?.action === 'cooked' && ids.has(h.id) && dated(h));
+    if (!cooked.length) return '';
+    const count = (keyOf) => {
+      const counts = new Map();
+      for (const h of cooked) {
+        const key = keyOf(h);
+        if (key) counts.set(key, (counts.get(key) || 0) + 1);
+      }
+      return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    };
+    const titles = new Map(rows.map((r) => [r.id, copyTitle(r)])),
+      who = count((h) => (typeof h.by === 'string' ? h.by : ''));
+    return (
+      rankedBars(
+        'Cooked the most',
+        'Each time “Start cooking” was followed to its last step.',
+        count((h) => titles.get(h.id)),
+        '',
+      ) +
+      monthColumns(
+        'Cooked, month by month',
+        'Each time counted in the month it was cooked.',
+        perMonth(
+          cooked.map((h) => localDay(new Date(h.at))),
+          months,
+        ),
+        'cooked',
+      ) +
+      (who.length
+        ? rankedBars(
+            'Cooked, by whose device',
+            'The reader of the device it was cooked on.',
+            who,
+            '',
+          )
+        : '')
+    );
+  }
+  if (schema.id === 'set-puzzles') {
+    const days = state.history
+      .filter((h) => h?.action === 'family activity' && ids.has(h.id) && validLoanDate(h.date))
+      .map((h) => h.date);
+    return days.length
+      ? monthColumns(
+          'Completed, month by month',
+          'Each completion in the month it was finished.',
+          perMonth(days, months),
+          'completed',
+        )
+      : '';
+  }
+  return '';
+}
 // Which collection the charts are about: '' for the books.
 let insightSet = '';
 /** The charts of one of the other collections. */
@@ -264,6 +611,7 @@ function drawCollectionInsights(schema) {
           '',
         )
       : '') +
+    kitchenCharts(schema, rows, months) +
     (rows.length ? '' : '<p class="small">Nothing is in this collection yet.</p>');
 }
 function drawInsights() {
@@ -276,6 +624,15 @@ function drawInsights() {
     sets.map((s) => optionTag(s.id, s.name, insightSet)).join('');
   if (schema) drawCollectionInsights(schema);
   else drawBookInsights();
+  drawFindings(
+    schema
+      ? setFindings(
+          schema,
+          lendable().filter((r) => r.collectionId === schema.id),
+          state.history,
+        )
+      : bookFindings(active(), state.history),
+  );
   for (const bar of $('#insight-charts').querySelectorAll('.bar'))
     bar.style.width = bar.dataset.share + '%';
   for (const bar of $('#insight-charts').querySelectorAll('.column-bar'))

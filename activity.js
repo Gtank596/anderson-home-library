@@ -28,7 +28,15 @@ const activityGroups = {
     'save scanned ISBN',
     'undo',
   ],
-  checks: ['shelf check', 'family activity', 'missing piece', 'found piece'],
+  checks: [
+    'shelf check',
+    'family activity',
+    'missing piece',
+    'found piece',
+    'cooked',
+    'puzzle started',
+    'puzzle put away',
+  ],
 };
 const locationFields = ['Shelf Area', 'Shelf Code'];
 /** Where a set of fields says a book is: "Pretty Side · P12". */
@@ -161,6 +169,12 @@ function describeChange(h, title = 'a copy', collectionId = '') {
           (h.people ? ' · ' + h.people : ''),
         'checks',
       );
+    case 'cooked':
+      return say('Cooked ' + t, 'checks');
+    case 'puzzle started':
+      return say('Started the puzzle ' + t + (h.people ? ' · ' + h.people : ''), 'checks');
+    case 'puzzle put away':
+      return say('Put the puzzle ' + t + ' away unfinished', 'checks');
     case 'missing piece':
       return say('A missing piece was noted for ' + t, 'checks');
     case 'found piece':
@@ -294,7 +308,10 @@ function entryReaders(h) {
     case 'read before':
       return keys([h.reader]);
     case 'family activity':
+    case 'puzzle started':
       return keys(String(h.people || '').split(/,|&|\band\b/i));
+    case 'cooked':
+      return keys([h.by]);
     case 'lend':
       return keys([h.after?.borrower]);
     case 'return':

@@ -419,6 +419,7 @@ function openCook(copy, schema, { photoOf = () => '', by = 1, title = '' } = {})
     (part) => part.kind !== 'photo',
   );
   cooking = {
+    id: copy.id,
     title: title || copyTitle(copy),
     by,
     need,
@@ -457,7 +458,13 @@ function closeCook() {
 function cookGo(by) {
   if (!cooking) return;
   const to = cooking.at + by;
-  if (to >= cooking.steps.length) return void closeCook();
+  if (to >= cooking.steps.length) {
+    // Done on the last step: the recipe was cooked (kitchen.js writes it down).
+    const id = cooking.id;
+    closeCook();
+    if (typeof recordCooked === 'function' && recordCooked(id)) render();
+    return;
+  }
   if (to < (cooking.need.length ? -1 : 0)) return;
   cooking.at = to;
   drawCook();

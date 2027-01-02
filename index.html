@@ -75,6 +75,8 @@
     <link rel="preload" as="script" href="recipes.js" />
     <link rel="preload" as="script" href="cooking.js" />
     <link rel="preload" as="script" href="recipe-paste.js" />
+    <link rel="preload" as="script" href="kitchen.js" />
+    <link rel="preload" as="script" href="puzzle-log.js" />
     <link rel="preload" as="script" href="libraries.js" />
     <link rel="preload" as="script" href="shop.js" />
     <link rel="preload" as="script" href="together.js" />
@@ -353,6 +355,10 @@
         <div id="custom-next" hidden></div>
         <!-- Three games for tonight, by how many are playing (collections.js). -->
         <div id="custom-tonight" hidden></div>
+        <!-- The shopping list, the week's meals and what can be made (kitchen.js). -->
+        <div id="custom-kitchen" class="custom-kitchen" hidden></div>
+        <!-- What is on the table, and a puzzle to do next (puzzle-log.js). -->
+        <div id="custom-puzzles" class="custom-kitchen" hidden></div>
         <!-- How far along the collection is, a stage at a time (collections.js). -->
         <div id="custom-stages" class="custom-stages" hidden></div>
         <!-- Bookmarked, and out on loan: shown while they would find something. -->
@@ -914,6 +920,8 @@
             >Charts of<select id="insight-set"></select
           ></label>
           <div id="insight-figures" class="stats"></div>
+          <!-- A few things the numbers say, each opening what is behind it (insights.js). -->
+          <section id="insight-findings" class="findings" hidden></section>
           <div id="insight-charts" class="insight-grid"></div>
         </div>
         <div id="review-yearly">
@@ -1930,6 +1938,78 @@
         </svg>
       </button>
       <div id="cook-body"></div>
+    </dialog>
+    <!-- What to buy: the recipes' ingredients added up, ticked off in the shop (kitchen.js). -->
+    <dialog id="grocery" class="grocery" aria-labelledby="grocery-heading">
+      <button type="button" class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="grocery-heading">Shopping list</h2>
+      <p id="grocery-count" class="small" role="status"></p>
+      <ul id="grocery-rows" class="grocery-rows"></ul>
+      <form id="grocery-form" class="grocery-form">
+        <label
+          >Add something<input
+            name="text"
+            maxlength="200"
+            autocomplete="off"
+            placeholder="milk, bread, 6 eggs"
+        /></label>
+        <button>Add</button>
+      </form>
+      <div class="shelf-chips">
+        <button type="button" class="chip" id="grocery-copy">Copy as text</button>
+        <button type="button" class="chip chip--plain" id="grocery-clear-got">
+          Clear what is ticked
+        </button>
+        <button type="button" class="chip chip--plain" id="grocery-clear">Clear the list</button>
+      </div>
+      <p id="grocery-said" class="small" role="status"></p>
+      <textarea
+        id="grocery-text"
+        rows="6"
+        readonly
+        hidden
+        aria-label="The shopping list"
+      ></textarea>
+    </dialog>
+    <!-- A recipe for a day, or a day for a recipe (kitchen.js). -->
+    <dialog id="meal-pick" class="meal-pick" aria-labelledby="meal-pick-heading">
+      <button type="button" class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="meal-pick-heading"></h2>
+      <p id="meal-pick-what" class="small"></p>
+      <div id="meal-pick-days" class="shelf-chips" hidden></div>
+      <label id="meal-pick-find-label"
+        >Find a recipe<input type="search" id="meal-pick-find" autocomplete="off"
+      /></label>
+      <div id="meal-pick-list" class="meal-pick-list"></div>
+      <form id="meal-pick-form" class="grocery-form">
+        <label
+          >Or something with no recipe<input
+            name="words"
+            maxlength="80"
+            autocomplete="off"
+            placeholder="Leftovers, eating out"
+        /></label>
+        <button>Put it on the day</button>
+      </form>
+    </dialog>
+    <!-- The items behind one of the findings on Insights (insights.js). -->
+    <dialog id="finding-items" class="finding-items" aria-labelledby="finding-heading">
+      <button type="button" class="close" aria-label="Close" title="Close" data-icon-button="only">
+        <svg class="ui-icon" aria-hidden="true" focusable="false">
+          <use href="#icon-close"></use>
+        </svg>
+      </button>
+      <h2 id="finding-heading"></h2>
+      <p id="finding-note" class="small"></p>
+      <ul id="finding-list" class="finding-list"></ul>
     </dialog>
     <dialog id="library-item" class="library-item">
       <button type="button" class="close" aria-label="Close" title="Close" data-icon-button="only">

@@ -154,6 +154,10 @@ function recipeHtml(
     title = '',
     marks = true,
     by = 1,
+    // On a recipe of this library: the buttons for the shopping list and the week, and how
+    // often it has been made (kitchen.js).
+    kitchen = false,
+    made = '',
   } = {},
 ) {
   const d = copy.data,
@@ -172,6 +176,8 @@ function recipeHtml(
       ['Serves', making === 1 ? said('serves') : scaleServes(said('serves'), making)],
       ['Time', said('time')],
       ['From', said('source')],
+      // After its label it reads as one phrase: "Made once, last on 1 Jan".
+      ['Made', made && made[0].toLowerCase() + made.slice(1)],
     ].filter(([, value]) => value),
     // Fields the family added to the collection themselves, and any the page has no place for.
     known = new Set([
@@ -260,11 +266,16 @@ function recipeHtml(
         facts.map(([k, v]) => '<li><span>' + k + '</span> ' + esc(v) + '</li>').join('') +
         '</ul>'
       : '') +
-    (scalable || (method.some((part) => part.kind === 'item') && !arranging)
+    (scalable || ((method.some((part) => part.kind === 'item') || kitchen) && !arranging)
       ? '<div class="recipe-tools">' +
         (scalable ? scaleChips(making) : '') +
         (method.some((part) => part.kind === 'item') && !arranging && typeof openCook === 'function'
           ? '<button type="button" class="chip bookcase-done" data-cook>Start cooking</button>'
+          : '') +
+        (kitchen && !arranging
+          ? (ingredients.some((part) => part.kind === 'item')
+              ? '<button type="button" class="chip" data-grocery>Add to shopping list</button>'
+              : '') + '<button type="button" class="chip" data-plan>Plan it</button>'
           : '') +
         '</div>'
       : '') +
@@ -331,6 +342,8 @@ function drawRecipePage(copy, schema) {
       arranging,
       ticked: recipeTicked.done,
       by: recipeMaking.by,
+      kitchen: typeof addRecipeToGrocery === 'function' && !copy.deleted,
+      made: typeof madeWords === 'function' ? madeWords(copy) : '',
     }) +
     '<section class="copy-part"><h3>' +
     esc(doneWords(copy).done) +
@@ -394,6 +407,9 @@ function drawRecipePage(copy, schema) {
       $('#detail').scrollTop = top;
     } else if (d.cook !== undefined)
       openCook(copy, schema, { photoOf: (key) => photoUrls.get(key) || '', by: recipeMaking.by });
+    else if (d.grocery !== undefined) {
+      if (addRecipeToGrocery(copy, recipeMaking.by)) render();
+    } else if (d.plan !== undefined) openMealPick({ recipe: copy.id });
     else if (d.slot !== undefined) {
       goingTo = d.slot === 'cover' ? 'cover' : Number(d.slot);
       $('#recipe-file').value = '';

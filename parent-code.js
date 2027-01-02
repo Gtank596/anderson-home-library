@@ -88,6 +88,10 @@ const kidHistory = [
   'undo',
   // A note to a parent (below). Answering one is a parent's; saying one was seen is anyone's.
   'ask',
+  // A recipe cooked to its last step (cooking.js), and a puzzle on the table (puzzle-log.js).
+  'cooked',
+  'puzzle started',
+  'puzzle put away',
 ];
 /**
  * Why a kid's device may not save a change, in a few words; '' for a change it may make.
@@ -148,6 +152,8 @@ function kidRefuses(before, after, reader = devicePref('reader') || '') {
     ['listItems', 'Changing the family’s lists'],
     ['layouts', 'Changing a bookcase'],
     ['locks', 'Changing the parent code'],
+    ['shopping', 'Changing the shopping list'],
+    ['meals', 'Changing the week’s meals'],
   ])
     if (changed(part).length) return words;
   // The history may only grow, and by what goes with the above.

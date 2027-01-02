@@ -1214,6 +1214,8 @@ var filled=migrateHandoff(begun);`);
     'recipes.js',
     'cooking.js',
     'recipe-paste.js',
+    'kitchen.js',
+    'puzzle-log.js',
     'libraries.js',
     'shop.js',
     'together.js',
@@ -2102,7 +2104,7 @@ var filled=migrateHandoff(begun);`);
   now("saveProfile({ hide: ['pick'], order: ['series', 'pick', 'no-such-panel'] })");
   assert.equal(
     now("homeLayout().map(p => p.name + (p.shown ? '' : '-off')).join()"),
-    'series,pick-off,review,collections,next,tonight,goal,due,reading,list,picked,reviews,pins,shelves,week,strip',
+    'series,pick-off,review,collections,next,tonight,dinner,goal,due,reading,list,picked,reviews,pins,shelves,week,strip',
   );
   assert.throws(
     () =>
@@ -4614,7 +4616,7 @@ var filled=migrateHandoff(begun);`);
     );
     assert.equal(
       hs('JSON.stringify(sharedMain(whole))'),
-      '{"wishes":[],"version":4,"catalogRevision":"2030-01-15","records":[]}',
+      '{"wishes":[],"version":5,"catalogRevision":"2030-01-15","records":[]}',
     );
     assert.equal(
       hs('JSON.stringify(sharedWhole(sharedMain(whole), whole.history)) === JSON.stringify(whole)'),
@@ -4630,13 +4632,13 @@ var filled=migrateHandoff(begun);`);
     // The layouts before this one are read too: the history inside the file, or beside it.
     assert.equal(
       hs(
-        '[1, 2, 3, 4].map(v => sharedWhole({ ...sharedMain(whole), version: v }, whole.history).history.length).join()',
+        '[1, 2, 3, 4, 5].map(v => sharedWhole({ ...sharedMain(whole), version: v }, whole.history).history.length).join()',
       ),
-      '2,2,2,2',
+      '2,2,2,2,2',
     );
     // A file this app cannot read is refused, and one from a newer app says to update.
     assert.throws(
-      () => hs('sharedWhole({ ...whole, version: 5 }, [])'),
+      () => hs('sharedWhole({ ...whole, version: 6 }, [])'),
       /newer version of this app/,
     );
     assert.throws(
@@ -5121,7 +5123,7 @@ var filled=migrateHandoff(begun);`);
     );
     assert.equal(
       go('sharedMain(lockedLibrary).version + "|" + sharedMain(lockedLibrary).locks.length'),
-      '4|1',
+      '5|1',
     );
     assert.match(script('index.html'), /id="parent-card"/);
     assert.match(script('index.html'), /<dialog id="parent-dialog"/);
@@ -5344,7 +5346,7 @@ var filled=migrateHandoff(begun);`);
     );
     assert.match(
       go("syncReportAbout().join(' / ')"),
-      /^Anderson Home Library · version [0-9a-f]+ · layout 4 \/ No parent code · \d+ copies · \d+ history entries$/,
+      /^Anderson Home Library · version [0-9a-f]+ · layout 5 \/ No parent code · \d+ copies · \d+ history entries$/,
     );
 
     // What was read back against what was written: the same, or how it differs.
@@ -7151,7 +7153,7 @@ var filled=migrateHandoff(begun);`);
     );
     assert.equal(go('[...itemPhotosInUse(state.records)].join()'), k3);
     // The shared file's layout went up with this, so an older app updates before it syncs.
-    assert.equal(go('sharedLayout + ":" + sharedMain(state).version'), '4:4');
+    assert.equal(go('sharedLayout + ":" + sharedMain(state).version'), '5:5');
 
     // ---- Other libraries ----
     // Another household's files: a catalog, and a shared file over it.
@@ -9107,6 +9109,529 @@ var filled=migrateHandoff(begun);`);
         'PASS: a recipe made for more or fewer, cooked a step at a time with timers, and sorted from a paste; reviews with their day, folded when they give the story away, on the home page and in the Reading room; and a linked library in the search, on the wish list and looked at once a day.',
       );
     })();
+  }
+
+  // ---- The kitchen, a puzzle on the table, and what the numbers say ------------------
+  {
+    const x = withCatalog();
+    x.load(...everyPage.slice(0, everyPage.indexOf('space.js')), 'photo-sync.js');
+    x.load(...everyPage.slice(everyPage.indexOf('space.js')));
+    const go = x.run;
+    go('var said = []; toast = (words) => said.push(words); confirm = () => true');
+
+    // An ingredient's line taken apart: the amount, what it is measured in, and the thing.
+    const parsed = (line) =>
+      go(
+        '(() => { const p = groceryParse(' +
+          JSON.stringify(line) +
+          '); return [isNaN(p.amount) ? "-" : p.amount, p.unit, p.key, p.ranged ? "range" : ""].join("|"); })()',
+      );
+    assert.equal(parsed('2 cups flour'), '2|cup|flour|');
+    assert.equal(parsed('1 1/2 cups of milk'), '1.5|cup|milk|');
+    assert.equal(parsed('½ tsp. salt'), '0.5|tsp|salt|');
+    assert.equal(parsed('2 tablespoons olive oil'), '2|tbsp|olive oil|');
+    assert.equal(parsed('200g flour'), '200|g|flour|');
+    assert.equal(parsed('3 large eggs'), '3||egg|');
+    assert.equal(parsed('1 onion, finely chopped'), '1||onion|');
+    assert.equal(parsed('2 Onions'), '2||onion|');
+    assert.equal(parsed('2 garlic cloves, minced'), '2|clove|garlic|');
+    assert.equal(parsed('1 clove garlic'), '1|clove|garlic|');
+    assert.equal(parsed('2 boneless, skinless chicken breasts'), '2||chicken breast|');
+    assert.equal(parsed('1 (14 oz) can tomatoes'), '1|can|tomato|');
+    assert.equal(parsed('2-3 tbsp oil'), '2|tbsp|oil|range');
+    assert.equal(parsed('1-1/2 cups water'), '1.5|cup|water|');
+    assert.equal(parsed('Salt, to taste'), '-||salt|');
+    assert.equal(parsed('about 3 cups spinach (optional)'), '3|cup|spinach|');
+    assert.equal(parsed('2 tomatoes:'), '2||tomato|');
+    assert.equal(
+      go(
+        '["berries", "cookies", "potatoes", "radishes", "glass", "hummus", "peas", "eggs"].map(groceryOne).join()',
+      ),
+      'berry,cookie,potato,radish,glass,hummus,pea,egg',
+    );
+
+    // The same thing from several recipes is one row with the amounts added up. A
+    // different measure, or a different kind, is a row of its own.
+    const rowsOf = (lines) =>
+      go(
+        'groceryRows(' +
+          JSON.stringify(lines.map((text, i) => ({ id: 'shop-' + i, text }))) +
+          ').map((r) => r.words + (r.ids.length > 1 ? " [" + r.ids.length + "]" : "")).join(" / ")',
+      );
+    assert.equal(rowsOf(['2 onions', '1 onion, chopped']), '3 onions [2]');
+    assert.equal(rowsOf(['1 onion', '1 large onion']), '2 onions [2]');
+    assert.equal(rowsOf(['1 cup flour', '1/2 cup flour']), '1½ cups flour [2]');
+    assert.equal(rowsOf(['½ cup milk', '½ cup milk']), '1 cup milk [2]');
+    assert.equal(rowsOf(['200 g butter', '150g butter']), '350 g butter [2]');
+    assert.equal(rowsOf(['2 tbsp butter', '1 cup butter']), '2 tbsp butter / 1 cup butter');
+    assert.equal(rowsOf(['1 onion', '1 red onion']), '1 onion / 1 red onion');
+    assert.equal(rowsOf(['Salt', 'Salt, to taste', '1 tsp salt']), 'Salt [2] / 1 tsp salt');
+    assert.equal(rowsOf(['2-3 tbsp oil', '2-3 tbsp oil']), '2-3 tbsp oil ×2 [2]');
+    assert.equal(rowsOf(['1 clove garlic', '2 garlic cloves']), '3 cloves garlic [2]');
+    assert.equal(
+      rowsOf(['1 (14 oz) can tomatoes', '1 (14 oz) can tomatoes', '1 (28 oz) can tomatoes']),
+      '2 cans (14 oz) tomatoes [2] / 1 (28 oz) can tomatoes',
+    );
+
+    // Three recipes in the library.
+    go(`(() => {
+      const next = structuredClone(state);
+      next.records.push(
+        { id: 'item-soup', collectionId: 'set-recipes', deleted: false, data: { Title: 'Leek soup', course: 'Main', favourite: true, ingredients: 'For the soup:\\n2 leeks\\n1 onion, chopped\\n1 tbsp butter\\nSalt', method: 'Melt the butter.\\nSimmer for 20 minutes.' } },
+        { id: 'item-pie', collectionId: 'set-recipes', deleted: false, data: { Title: 'Onion pie', course: 'Main', ingredients: '2 red onions\\n2 onions\\n3 eggs\\n100 g butter\\n1 pie crust', method: 'Bake.' } },
+        { id: 'item-cake', collectionId: 'set-recipes', deleted: false, data: { Title: 'Plain cake', course: 'Dessert', ingredients: '3 eggs\\n200 g butter\\n2 cups flour', method: 'Mix.\\nBake.' } },
+        { id: 'item-toast', collectionId: 'set-recipes', deleted: false, data: { Title: 'Toast', ingredients: 'Bread\\nButter', method: 'Toast it.' } },
+      );
+      commit(next);
+    })()`);
+    assert.equal(go('kitchenRecipes().length'), 4);
+    // A recipe goes on the list at the size it is being made, a line each, under its name.
+    assert.equal(go("addRecipeToGrocery(state.records.find((r) => r.id === 'item-soup'), 2)"), 4);
+    assert.equal(
+      go('state.shopping.map((i) => i.text + (i.recipe === "item-soup" ? "" : "?")).join(" / ")'),
+      '4 leeks / 2 onions, chopped / 2 tbsp butter / Salt',
+    );
+    assert.equal(go('said.pop()'), '4 things added to the shopping list for Leek soup.');
+    assert.equal(go('/^shop-[0-9a-f-]{36}$/.test(state.shopping[0].id)'), true);
+    go("addRecipeToGrocery(state.records.find((r) => r.id === 'item-pie'))");
+    go("addRecipeToGrocery(state.records.find((r) => r.id === 'item-cake'))");
+    go("addToGrocery(['Milk', '  ', '6 eggs'])");
+    assert.equal(
+      go('groceryRows().map((r) => r.words).join(" / ")'),
+      '4 leeks / 4 onions / 2 tbsp butter / Salt / 2 red onions / 12 eggs / 300 g butter / 1 pie crust / 2 cups flour / Milk',
+    );
+    assert.equal(go('groceryLeft() + ":" + state.shopping.length'), '10:14');
+    // Ticking a row ticks every line added up into it; the ticked go to the end.
+    go('var onions = groceryRows()[1]');
+    assert.equal(go('onions.ids.length + ":" + onions.recipes.join()'), '2:item-soup,item-pie');
+    assert.equal(go('tickGrocery(onions.ids, true)'), true);
+    assert.equal(go('state.shopping.filter((i) => i.got).length + ":" + groceryLeft()'), '2:9');
+    assert.equal(
+      go('groceryRows().at(-1).words + ":" + groceryRows().at(-1).got'),
+      '4 onions:true',
+    );
+    assert.equal(
+      go('groceryText().split("\\n").slice(0, 3).join("|")'),
+      'Shopping list|- 4 leeks|- 2 tbsp butter',
+    );
+    assert.equal(go('groceryText().includes("onions\\n")'), true);
+    assert.equal(go('groceryText().includes("4 onions")'), false);
+    go('tickGrocery(onions.ids, false)');
+    assert.equal(go('state.shopping.some((i) => "got" in i)'), false);
+    // The list as the dialog draws it.
+    go('drawGrocery()');
+    assert.equal(x.el('#grocery-count').textContent, '10 to get.');
+    assert.equal(
+      go(
+        "[$('#grocery-rows').innerHTML.split('data-grocery-tick').length - 1, $('#grocery-rows').innerHTML.includes('Leek soup, Onion pie'), $('#grocery-rows').innerHTML.includes('style=')].join()",
+      ),
+      '10,true,false',
+    );
+    // Adding a recipe that is on the list already asks first.
+    go('confirm = () => false');
+    assert.equal(go("addRecipeToGrocery(state.records.find((r) => r.id === 'item-soup'))"), 0);
+    go('confirm = () => true');
+    // What is ticked is cleared in one press, and the list is part of what is shared.
+    go('tickGrocery(groceryRows()[0].ids, true); dropGrocery([], true)');
+    assert.equal(go('state.shopping.length + ":" + groceryRows()[0].words'), '13:4 onions');
+    assert.equal(go('sharedParts.includes("shopping") && sharedParts.includes("meals")'), true);
+    assert.equal(go('sharedMain(state).shopping.length + ":" + sharedMain(state).version'), '13:5');
+    assert.equal(go('validateBackup(structuredClone(state)).shopping.length'), 13);
+    for (const bad of [
+      "[{ id: 'shop-1', text: '' }]",
+      "[{ id: 'shop-1', text: 'x'.repeat(201) }]",
+      "[{ id: 'shop-1', text: 'Milk', got: false }]",
+      "[{ id: 'shop-1', text: 'Milk' }, { id: 'shop-1', text: 'Eggs' }]",
+      "[{ id: 'shop-1', text: 'Milk', recipe: 7 }]",
+      "'milk'",
+    ])
+      assert.throws(() =>
+        go('validateBackup({ ...structuredClone(state), shopping: ' + bad + ' })'),
+      );
+    // A kid's device leaves the shopping list and the week to a parent's.
+    assert.equal(
+      go(
+        "kidRefuses(state, { ...state, shopping: [] }) + '|' + kidRefuses(state, { ...state, meals: [{ id: '2030-01-01|item-soup', day: '2030-01-01', recipe: 'item-soup' }] })",
+      ),
+      'Changing the shopping list|Changing the week’s meals',
+    );
+
+    // ---- The week's meals ----
+    go('var today = localDay(), tomorrow = mealDayAfter(today, 1)');
+    assert.equal(
+      go("mealDayAfter('2026-12-31', 1) + '|' + mealDayAfter('2027-03-01', -1)"),
+      '2027-01-01|2027-02-28',
+    );
+    assert.equal(
+      go(
+        "[mealDayName(today), mealDayName(tomorrow), mealDayName('2027-01-03', '2027-01-01'), mealDayShort('2027-01-03')].join()",
+      ),
+      'Today,Tomorrow,Sunday,3 Jan',
+    );
+    assert.equal(
+      go('mealWeek().length + ":" + mealWeek()[0].name + ":" + mealWeek()[6].day'),
+      '7:Today:' + go('mealDayAfter(today, 6)'),
+    );
+    assert.equal(go("planMeal(today, 'item-soup')"), true);
+    assert.equal(go("planMeal(today, 'item-soup')"), false);
+    assert.equal(go("planMeal(tomorrow, '', '  Leftovers  ')"), true);
+    assert.equal(go("planMeal(tomorrow, '', '   ') || planMeal('soon', 'item-pie')"), false);
+    assert.equal(
+      go(
+        'mealWeek().slice(0, 2).map((d) => d.meals.map((m) => m.title + (m.recipe ? "*" : "")).join()).join("|")',
+      ),
+      'Leek soup*|Leftovers',
+    );
+    assert.equal(
+      go(
+        "state.meals[0].id === today + '|item-soup' && state.meals[1].id.startsWith(tomorrow + '|w|')",
+      ),
+      true,
+    );
+    assert.equal(go('validateBackup(structuredClone(state)).meals.length'), 2);
+    for (const bad of [
+      "[{ id: 'x', day: '2030-01-01', recipe: 'item-soup' }]",
+      "[{ id: '2030-01-01|item-soup', day: '2030-13-01', recipe: 'item-soup' }]",
+      "[{ id: '2030-01-01|w|1', day: '2030-01-01', words: '' }]",
+      "[{ id: '2030-01-01|item-soup', day: '2030-01-01', recipe: 'item-soup', words: 'Soup' }]",
+    ])
+      assert.throws(() => go('validateBackup({ ...structuredClone(state), meals: ' + bad + ' })'));
+    // The week is filled from what the family likes: no desserts, nothing already on it.
+    assert.equal(go('mealSuggestions(today).map((s) => s.record.id).includes("item-cake")'), false);
+    assert.equal(
+      go('mealSuggestions(today)[0].record.id + ":" + mealSuggestions(today)[0].reason'),
+      'item-soup:A favourite',
+    );
+    assert.equal(go('fillWeek()'), 2);
+    assert.equal(
+      go('mealWeek().flatMap((d) => d.meals.map((m) => m.recipe)).filter(Boolean).sort().join()'),
+      'item-pie,item-soup,item-toast',
+    );
+    assert.equal(go('mealWeek().filter((d) => d.meals.length).length'), 4);
+    assert.equal(
+      go('fillWeek() + ":" + said.pop()'),
+      '0:There are no recipes to suggest yet. Add a few first.',
+    );
+    // The week goes to the shopping list: only the recipes not on it already.
+    go('said.length = 0');
+    assert.equal(go('weekToGrocery()'), 2);
+    assert.equal(
+      go('said.pop()'),
+      '2 things for 1 recipe added to the shopping list. 2 were on it already.',
+    );
+    assert.equal(
+      go('weekToGrocery() + ":" + said.pop()'),
+      '0:Everything for the week is on the shopping list already.',
+    );
+    // A recipe archived leaves the week; a meal a month gone is let go at the next change.
+    go(`(() => {
+      const next = structuredClone(state);
+      next.meals.push({ id: '2020-01-01|item-pie', day: '2020-01-01', recipe: 'item-pie' });
+      commit(next);
+    })()`);
+    assert.equal(
+      go(
+        "unplanMeal(state.meals.find((m) => m.words).id) + ':' + state.meals.some((m) => m.day === '2020-01-01' || m.words)",
+      ),
+      'true:false',
+    );
+    // The home page: dinner tonight with a button to start cooking, and what is left to buy.
+    go('var dinner = dinnerBlock()');
+    assert.equal(
+      go(
+        "[dinner.includes('data-cook-now=\"item-soup\"'), dinner.includes('Tonight'), dinner.includes('data-grocery-open'), dinner.split('data-cook-now').length - 1, /style=/.test(dinner)].join()",
+      ),
+      'true,true,true,1,false',
+    );
+    assert.equal(go("Object.keys(homePanelNames).includes('dinner')"), true);
+
+    // ---- Cooked ----
+    // Done on the last step writes it down, once in an evening.
+    go("var soup = state.records.find((r) => r.id === 'item-soup')");
+    assert.equal(go('madeWords(soup) + "|" + lastMade(soup) + "|" + timesCooked(soup.id)'), '||0');
+    // (The page's clock is stood in for: nothing is timed here.)
+    go('var setInterval = () => 0, clearInterval = () => {}');
+    go("openCook(soup, catalogSchema('set-recipes'), {})");
+    go('cookGo(1); cookGo(1); cookGo(1)');
+    assert.equal(go('cooking === null || !cooking'), true);
+    assert.equal(
+      go("state.history.filter((h) => h.action === 'cooked').map((h) => h.id).join()"),
+      'item-soup',
+    );
+    assert.equal(go('said.pop()'), 'Leek soup cooked for the first time.');
+    assert.equal(go('recordCooked(soup.id)'), false);
+    assert.equal(
+      go('recordCooked(soup.id, new Date(Date.now() + 4 * 3600 * 1000)) + "|" + said.pop()'),
+      'true|Leek soup cooked. That is 2 times now.',
+    );
+    assert.equal(go("recordCooked('no-such-recipe')"), false);
+    assert.equal(
+      go(
+        'timesCooked(soup.id) + "|" + (lastMade(soup) >= today) + "|" + madeWords(soup).startsWith("2 times, last on ")',
+      ),
+      '2|true|true',
+    );
+    // Made this week, it is not suggested for the week again.
+    assert.equal(go('mealSuggestions(today).at(-1).record.id'), 'item-soup');
+    assert.equal(
+      go(
+        "describeChange(state.history.find((h) => h.action === 'cooked'), 'Leek soup', 'set-recipes').text",
+      ),
+      'Cooked Leek soup',
+    );
+    // The recipe's page: the buttons for the list and the week, and how often it is made.
+    go(
+      "var sheet = recipeHtml(soup, catalogSchema('set-recipes'), { marks: false, kitchen: true, made: madeWords(soup) })",
+    );
+    assert.equal(
+      go(
+        "[sheet.includes('data-grocery'), sheet.includes('data-plan'), sheet.includes('<li><span>Made</span> 2 times, last on ')].join()",
+      ),
+      'true,true,true',
+    );
+    assert.equal(
+      go(
+        "/data-grocery|data-plan/.test(recipeHtml(soup, catalogSchema('set-recipes'), { marks: false }))",
+      ),
+      false,
+    );
+
+    // ---- What can I make? ----
+    assert.equal(
+      go(
+        '["Red onions", "unsalted butter", "chicken breasts", "bay leaves", "peanut butter", "Lemon juice", "kosher salt", "bell pepper", "coconut milk", "whole milk"].map(pantryCore).join()',
+      ),
+      'onion,butter,chicken,bay,peanut butter,lemon,salt,bell pepper,coconut milk,milk',
+    );
+    assert.equal(
+      go("recipeNeeds(state.records.find((r) => r.id === 'item-pie')).map((n) => n.core).join()"),
+      'onion,egg,butter,pie crust',
+    );
+    assert.equal(go('pantryThings()[0].join() + "|" + pantryThings().length'), 'butter,4|8');
+    assert.equal(go('pantryMatches().length'), 0);
+    go(
+      "setPantry('Butter', true); setPantry('eggs', true); setPantry('onions', true); setPantry('  ', true)",
+    );
+    assert.equal(go('[...pantryHave()].join()'), 'butter,egg,onion');
+    assert.equal(
+      go(
+        'pantryMatches().map((m) => copyTitle(m.record) + ":" + m.missing.map((n) => n.core).join("+")).join(" / ")',
+      ),
+      'Onion pie:pie crust / Plain cake:flour / Toast:bread / Leek soup:leek+salt',
+    );
+    go("setPantry('bread', true)");
+    assert.equal(
+      go('pantryMatches()[0].missing.length + ":" + copyTitle(pantryMatches()[0].record)'),
+      '0:Toast',
+    );
+    go("setPantry('bread', false)");
+    assert.equal(go('pantryHave().has("bread")'), false);
+    go('var fold = pantryHtml(kitchenRecipes())');
+    assert.equal(
+      go(
+        '[fold.includes(\'data-pantry="butter" aria-pressed="true"\'), fold.includes(\'data-pantry="leek" aria-pressed="false"\'), fold.includes(\'Still needs: pie crust.\'), fold.includes(\'data-pantry-buy="item-pie"\'), /style=/.test(fold)].join()',
+      ),
+      'true,true,true,true,false',
+    );
+    // None of it asks anything of anywhere else.
+    assert.equal(
+      /\bfetch\(|XMLHttpRequest|sendBeacon|\bimport\(/.test(script('kitchen.js')),
+      false,
+    );
+    // ---- A puzzle on the table ----
+    go(`(() => {
+      const next = structuredClone(state);
+      next.records.push(
+        { id: 'item-sea', collectionId: 'set-puzzles', deleted: false, data: { Title: 'The sea', pieces: 1000 }, readers: [{ name: 'Ann', note: '', status: 'Finished' }] },
+        { id: 'item-farm', collectionId: 'set-puzzles', deleted: false, data: { Title: 'Farm', pieces: 300 } },
+        { id: 'item-map', collectionId: 'set-puzzles', deleted: false, data: { Title: 'Old map', pieces: 2000, missing: 'One corner' } },
+        { id: 'item-cats', collectionId: 'set-puzzles', deleted: false, data: { Title: 'Cats', pieces: 500 } },
+      );
+      commit(next);
+    })()`);
+    go("var puzzles = () => lendable().filter((r) => r.collectionId === 'set-puzzles')");
+    // Started, it is on the table with the day and who is doing it; not twice, and not a book.
+    assert.equal(go("puzzleTable('item-farm') + '|' + puzzleStats('item-farm')"), 'null|');
+    assert.equal(go("startPuzzle('item-farm', ['Ann', 'Ben'], '2030-03-01')"), true);
+    assert.equal(
+      go("startPuzzle('item-farm', [], '2030-03-02') || startPuzzle(active()[0].id, [])"),
+      false,
+    );
+    assert.equal(
+      go(
+        "puzzleTable('item-farm').date + '|' + puzzleTable('item-farm').people + '|' + puzzlesOut().map((p) => p.record.id).join()",
+      ),
+      '2030-03-01|Ann, Ben|item-farm',
+    );
+    assert.equal(go('said.pop()'), 'Farm is on the table.');
+    // Completed: the entry the history form writes, with the days it took, first and last counted.
+    assert.equal(go("completePuzzle('item-farm', '2030-02-27')"), false);
+    assert.equal(go("completePuzzle('item-farm', '2030-03-05')"), true);
+    assert.equal(
+      go(
+        "(() => { const h = state.history.at(-1); return [h.action, h.date, h.people, h.note, h.days, h.photo === ''].join('|'); })()",
+      ),
+      'family activity|2030-03-05|Ann, Ben|Took 5 days.|5|true',
+    );
+    assert.equal(
+      go(
+        "state.records.find((r) => r.id === 'item-farm').data.completed + '|' + puzzleTable('item-farm') + '|' + puzzleStats('item-farm')",
+      ),
+      '2030-03-05|null|Completed once · fastest 5 days · last on 5 Mar 2030',
+    );
+    assert.equal(go('said.pop()'), 'Farm completed in 5 days.');
+    assert.equal(go('validateBackup(structuredClone(state)).history.length > 0'), true);
+    // Put away unfinished, it is off the table and counts as no completion.
+    go("startPuzzle('item-cats', [], '2030-03-10')");
+    assert.equal(
+      go(
+        "putAwayPuzzle('item-cats') + '|' + puzzleTable('item-cats') + '|' + puzzleTimes('item-cats').length + '|' + putAwayPuzzle('item-cats')",
+      ),
+      'true|null|0|false',
+    );
+    assert.equal(
+      go(
+        "[...puzzleDoneBy(puzzles().find((r) => r.id === 'item-farm'))].sort().join() + '|' + [...puzzleDoneBy(puzzles().find((r) => r.id === 'item-sea'))].join()",
+      ),
+      'ann,ben|ann',
+    );
+    // What to do next: new to whoever is sitting down first, pieces missing last.
+    assert.equal(
+      go(
+        "puzzlePicks(puzzles(), { pieces: '', who: new Set(['Ben']), deal: 0 }).map((p) => copyTitle(p.record) + ' (' + p.reason + ')').join(' / ')",
+      ),
+      'Cats (500 pieces · never completed) / The sea (1000 pieces · new to Ben) / Farm (300 pieces · last done 5 Mar 2030) / Old map (2000 pieces · pieces missing)',
+    );
+    assert.equal(
+      go(
+        "puzzlePicks(puzzles(), { pieces: 'small', who: new Set(), deal: 0 }).map((p) => p.record.id).sort().join()",
+      ),
+      'item-cats,item-farm',
+    );
+    go("startPuzzle('item-sea', ['Ann'])");
+    assert.equal(
+      go(
+        "puzzlePicks(puzzles(), { pieces: '', who: new Set(), deal: 0 }).some((p) => p.record.id === 'item-sea')",
+      ),
+      false,
+    );
+    go("drawPuzzleNext(catalogSchema('set-puzzles'), puzzles())");
+    assert.equal(
+      go(
+        "(() => { const h = $('#custom-puzzles').innerHTML; return [$('#custom-puzzles').hidden, h.includes('Puzzle next · 1 on the table'), h.includes('Day 1 · Ann'), h.includes('data-pieces=\"small\"'), /style=/.test(h)].join(); })()",
+      ),
+      'false,true,true,true,false',
+    );
+    go("drawPuzzleNext(catalogSchema('set-recipes'), kitchenRecipes())");
+    assert.equal(x.el('#custom-puzzles').hidden, true);
+    // A puzzle with pieces missing is lent only once that has been said.
+    assert.equal(
+      go("puzzleLendWarning(puzzles().filter((r) => r.id !== 'item-sea'))"),
+      'Old map has pieces missing. Lend it anyway?',
+    );
+    assert.equal(go('puzzleLendWarning([active()[0]])'), '');
+    go('var asked = []; confirm = (words) => (asked.push(words), false)');
+    assert.equal(
+      go("saveLoans(['item-map'], { borrower: 'Sam', date: todayForLoan() }) + '|' + asked.length"),
+      'false|1',
+    );
+    go('confirm = () => true');
+    assert.equal(go("saveLoans(['item-map'], { borrower: 'Sam', date: todayForLoan() })"), true);
+    assert.equal(
+      go(
+        "saveLoans(['item-cats'], { borrower: 'Sam', date: todayForLoan() }) + '|' + asked.length",
+      ),
+      'true|1',
+    );
+    // The history says it in words; a start with no day is refused from a backup.
+    assert.equal(
+      go(
+        "describeChange(state.history.find((h) => h.action === 'puzzle started'), 'Farm', 'set-puzzles').text + '|' + describeChange({ action: 'puzzle put away' }, 'Cats').text",
+      ),
+      'Started the puzzle Farm · Ann, Ben|Put the puzzle Cats away unfinished',
+    );
+    assert.throws(
+      () =>
+        go(
+          "validateBackup({ ...structuredClone(state), history: [{ id: 'item-farm', action: 'puzzle started', at: '2030-03-01T10:00:00.000Z', date: 'soon', people: '' }] })",
+        ),
+      /Invalid puzzle start/,
+    );
+    assert.throws(
+      () =>
+        go(
+          "validateBackup({ ...structuredClone(state), history: [{ id: 'item-soup', action: 'cooked', at: 'lately' }] })",
+        ),
+      /Invalid cooking/,
+    );
+    assert.equal(
+      go("['cooked', 'puzzle started', 'puzzle put away'].every((a) => kidHistory.includes(a))"),
+      true,
+    );
+
+    // ---- What stands out, on Insights ----
+    go(
+      "var found = setFindings(catalogSchema('set-recipes'), kitchenRecipes(), state.history).map((f) => f.words + ' [' + f.ids.length + ']')",
+    );
+    assert.equal(
+      go('found.join(" / ")'),
+      'Leek soup is the most-cooked recipe: 2 times. [1] / 3 of the 4 recipes have not been made yet. [3]',
+    );
+    go(
+      "found = setFindings(catalogSchema('set-puzzles'), puzzles(), state.history).map((f) => f.words + ' [' + f.ids.join() + ']')",
+    );
+    assert.equal(
+      go('found.slice(0, 2).join(" / ")'),
+      'The sea has been on the table for 1 day. [item-sea] / 2 of the 4 puzzles have never been completed. [item-map,item-cats]',
+    );
+    assert.equal(
+      go(
+        'found.some((f) => f.startsWith("3 of the 4 puzzles have not been marked by anyone yet."))',
+      ),
+      true,
+    );
+    // The books: the author and the genre the most finished, and the loan out longest.
+    go("for (const n of [6, 7, 8, 4]) setReaderStatus('source-row-' + n, 'Ann', 'Finished')");
+    go("saveLoans(['source-row-12'], { borrower: 'Sam', date: mealDayAfter(today, -20) })");
+    go(
+      'found = bookFindings(active(), state.history).map((f) => f.words + " [" + f.ids.length + "]")',
+    );
+    assert.match(go('found[0]'), /was the month the most got read: 4 books finished\. \[4\]$/);
+    assert.equal(
+      go('found.slice(1).join(" / ")'),
+      'Ines Kato is the most-read author here: 3 books finished. [3] / Manga is what gets read the most: 3 of the 4 books finished. [3] / Quantum Gardens has been with Sam for 20 days. [1]',
+    );
+    assert.equal(
+      go('bookFindings([], []).length + setFindings(catalogSchema("set-puzzles"), [], []).length'),
+      0,
+    );
+    // On the page: a sentence each with a button, and the charts only a kitchen has.
+    // (The menu of collections is drawn by the collection page's code, which is not loaded here.)
+    go("var optionTag = (value, label) => '<option>' + label + '</option>'");
+    go("insightSet = 'set-recipes'; drawInsights()");
+    assert.equal(
+      go(
+        "(() => { const h = $('#insight-findings').innerHTML; return [$('#insight-findings').hidden, h.includes('What stands out'), h.includes('data-finding=\"1\"'), h.includes('Show the 3'), h.includes('Open it'), /style=/.test(h)].join(); })()",
+      ),
+      'false,true,true,true,true,false',
+    );
+    assert.equal(
+      go(
+        "(() => { const h = $('#insight-charts').innerHTML; return [h.includes('Cooked the most'), h.includes('Cooked, month by month'), h.includes('Recipes by course')].join(); })()",
+      ),
+      'true,true,true',
+    );
+    go("insightSet = 'set-puzzles'; drawInsights()");
+    assert.equal(go("$('#insight-charts').innerHTML.includes('Completed, month by month')"), true);
+    go("insightSet = ''; drawInsights()");
+    assert.equal(go("$('#insight-findings').innerHTML.includes('Ines Kato')"), true);
+    assert.equal(
+      /\bfetch\(|XMLHttpRequest|sendBeacon|\bimport\(/.test(script('puzzle-log.js')),
+      false,
+    );
+    console.log(
+      'PASS: a shopping list added up from recipes and ticked off, the week’s meals and dinner tonight, what can be made from what is in the house, a puzzle on the table and the days it took, and what the numbers say in words.',
+    );
   }
 
   // ---- The page itself ---------------------------------------------------------

@@ -488,6 +488,8 @@ function drawItemPage(copy) {
   if (keptSomewhere(schema) || copy.loan) setupLoan(copy);
   activityLog(copy);
   puzzleCondition(copy);
+  // When it was started and who is doing it, while it is on the table (puzzle-log.js).
+  if (typeof puzzleTablePart === 'function') puzzleTablePart(copy);
 }
 /** Draws a copy's page into the dialog. Opening the dialog is detail()'s business (app.js). */
 function drawCopyPage(r) {
